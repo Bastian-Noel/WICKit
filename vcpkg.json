@@ -33,14 +33,18 @@
     },
     "pro": {
       "description": "img_pro: EXR, JPEG 2000, DPX, HDR",
-      "dependencies": [ "openexr" ]
+      "dependencies": [ "openexr", "openjpeg" ]
     },
     "layers": {
       "description": "img_layers: PSD, PSB, XCF, KRA, ORA",
-      "dependencies": [ "minizip-ng", "libspng" ]
+      "dependencies": [
+        { "name": "minizip-ng", "default-features": false, "features": [ "zlib" ] },
+        "libspng"
+      ]
     },
     "vector": {
-      "description": "img_vector: SVG, AI, EPS (resvg and pdfium-binaries come from overlay ports, milestone 4)"
+      "description": "img_vector: SVG, SVGZ (resvg C API from the overlay port ports/resvg, zlib for SVGZ); AI and EPS later",
+      "dependencies": [ "resvg", "zlib" ]
     },
     "video": {
       "description": "video: thumbnails and properties via a minimal FFmpeg build (overlay port, milestone 3)"

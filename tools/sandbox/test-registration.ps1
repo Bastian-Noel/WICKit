@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Real registration test of the legacy, web and heif modules in Windows Sandbox (CLAUDE.md §2 rule 6).
+    Real registration test of the legacy, web, heif, pro, layers and vector modules in Windows Sandbox (CLAUDE.md §2 rule 6).
 
 .DESCRIPTION
     Starts a disposable sandbox (networking off, package read-only), runs
@@ -50,8 +50,14 @@ New-Item -ItemType Directory -Force $results, (Join-Path $inputDir 'samples') | 
 
 # Samples: the valid files of the e2e tests (those for which a reference PNG was written).
 $work = @('modules\legacy\pnm_work', 'modules\legacy\formats_work') | ForEach-Object { Join-Path $build $_ }
-$samples = foreach ($w in $work) {
+$samples = @(foreach ($w in $work) {
     Get-ChildItem $w -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -ne '.png' -and (Test-Path "$($_.FullName).png") }
+})
+# pro, layers, vector: valid samples are those for which the e2e test wrote <name>.png in e2e_work.
+foreach ($m in 'pro', 'layers', 'vector') {
+    $e2e = Join-Path $build "modules\$m\e2e_work"
+    $samples += @(Get-ChildItem (Join-Path $e2e 'samples') -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Extension -notin '.json', '.png' -and (Test-Path (Join-Path $e2e "$($_.Name).png")) })
 }
 if (-not $samples) { throw "No sample in $($work -join ', '): run the tests of preset $Preset first" }
 $samples | Copy-Item -Destination (Join-Path $inputDir 'samples')
@@ -72,7 +78,7 @@ foreach ($m in 'web', 'heif') {
 $py = @'
 import json, sys, tomllib
 data = tomllib.load(open(sys.argv[1], "rb"))
-fmts = [f for f in data["format"] if f["module"] in ("legacy", "web", "heif") and f.get("implemented", True)]
+fmts = [f for f in data["format"] if f["module"] in ("legacy", "web", "heif", "pro", "layers", "vector") and f.get("implemented", True)]
 print(json.dumps({"extensions": sorted({e for f in fmts for e in f["extensions"]}),
                   "clsids": [f["clsid"] for f in fmts]}))
 '@

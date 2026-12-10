@@ -1,0 +1,19 @@
+diff --git a/crates/c-api/lib.rs b/crates/c-api/lib.rs
+--- a/crates/c-api/lib.rs
++++ b/crates/c-api/lib.rs
+@@ -136,9 +136,14 @@ pub extern "C" fn resvg_options_create() -> *mut resvg_options {
+ impl resvg_options {
+     fn resolvers(&self) -> usvg::Resolvers<'_> {
+         usvg::Resolvers {
++            // OmniCodec: never read a file named by an <image> href (absolute, relative or UNC
++            // path); only data: URLs are decoded. usvg itself never fetches URLs.
++            image_href: usvg::ImageHrefResolver {
++                resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
++                resolve_string: Box::new(|_, _, _| None),
++            },
+             #[cfg(feature = "text")]
+             font: &self.font_resolver,
+-            ..usvg::Resolvers::default()
+         }
+     }
+ 

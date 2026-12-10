@@ -468,6 +468,7 @@ mime = ["image/x-exr"]
 kind = "picture"
 default = true
 patterns = [{ position = 0, pattern = "762F3101" }]
+pixel_formats = ["rgbahalf", "rgbafloat"]
 
 [[format]]
 id = "jp2"
@@ -480,6 +481,7 @@ mime = ["image/jp2", "image/jpx"]
 kind = "picture"
 default = true
 patterns = [{ position = 0, pattern = "0000000C6A5020200D0A870A" }]
+pixel_formats = ["bgra8", "rgba16"]
 
 [[format]]
 id = "j2k"
@@ -492,6 +494,7 @@ mime = ["image/x-jp2-codestream"]
 kind = "picture"
 default = true
 patterns = [{ position = 0, pattern = "FF4FFF51" }]
+pixel_formats = ["bgra8", "rgba16"]
 
 [[format]]
 id = "dpx"
@@ -504,6 +507,7 @@ mime = ["image/x-dpx"]
 kind = "picture"
 default = true
 patterns = [{ position = 0, pattern = "53445058" }, { position = 0, pattern = "58504453" }]  # SDPX, XPDS
+pixel_formats = ["bgra8", "rgba16"]
 
 [[format]]
 id = "hdr"
@@ -519,6 +523,7 @@ patterns = [
   { position = 0, pattern = "233F52414449414E4345" },  # #?RADIANCE
   { position = 0, pattern = "233F52474245" },          # #?RGBE
 ]
+pixel_formats = ["rgbafloat"]
 
 # ---------------------------------------------------------------------------
 # layers
@@ -535,6 +540,7 @@ mime = ["image/vnd.adobe.photoshop"]
 kind = "picture"
 default = true
 patterns = [{ position = 0, pattern = "384250530001" }, { position = 0, pattern = "384250530002" }]
+pixel_formats = ["bgra8", "rgba16", "rgbafloat"]
 
 [[format]]
 id = "xcf"
@@ -547,6 +553,7 @@ mime = ["image/x-xcf"]
 kind = "picture"
 default = true
 patterns = [{ position = 0, pattern = "67696D7020786366" }]  # "gimp xcf"
+implemented = false  # no decoder in img_layers.dll yet (docs/notes/layers.md)
 
 [[format]]
 id = "kra"
@@ -560,6 +567,7 @@ kind = "picture"
 default = true
 # ZIP whose first stored entry is "mimetype" containing "application/x-krita"
 patterns = [{ position = 30, text = "mimetypeapplication/x-krita" }]
+pixel_formats = ["bgra8", "rgba16"]
 
 [[format]]
 id = "ora"
@@ -573,6 +581,7 @@ kind = "picture"
 default = true
 # ZIP whose first stored entry is "mimetype" containing "image/openraster"
 patterns = [{ position = 30, text = "mimetypeimage/openraster" }]
+pixel_formats = ["bgra8", "rgba16"]
 
 # ---------------------------------------------------------------------------
 # vector
@@ -588,7 +597,18 @@ extensions = [".svg", ".svgz"]
 mime = ["image/svg+xml"]
 kind = "picture"
 default = true
-patterns = []  # text / gzip: detection by extension only
+# WIC offers a stream only to decoders with a matching pattern (docs/WINDOWS_REFERENCE.md): the
+# usual starts of an SVG document, and gzip for SVGZ. XML or gzip files that are not SVG are
+# refused by QueryCapability (root element checked on the first 64 KiB, inflated for gzip).
+patterns = [
+  { position = 0, text = "<?xml" },
+  { position = 0, text = "<svg" },
+  { position = 0, text = "<!--" },
+  { position = 0, text = "<!DOCTYPE" },
+  { position = 0, pattern = "EFBBBF3C3F786D6C" },  # UTF-8 BOM + "<?xml"
+  { position = 0, pattern = "EFBBBF3C737667" },    # UTF-8 BOM + "<svg"
+  { position = 0, pattern = "1F8B08" },            # gzip (deflate): SVGZ
+]
 
 [[format]]
 id = "eps"
@@ -601,6 +621,7 @@ mime = ["application/postscript", "image/x-eps"]
 kind = "picture"
 default = true
 patterns = [{ position = 0, pattern = "C5D0D3C6" }]  # DOS EPS binary header; plain PS is not claimed
+implemented = false  # Ghostscript worker (vector_worker.exe) not written yet
 
 [[format]]
 id = "ai"
@@ -613,6 +634,7 @@ mime = ["application/illustrator"]
 kind = "picture"
 default = true
 patterns = []  # PDF/PS signature: never claim generic PDF/PS content
+implemented = false  # PDFium not integrated yet
 
 # ---------------------------------------------------------------------------
 # video

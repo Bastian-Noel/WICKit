@@ -82,7 +82,12 @@ def bad_cases(samples: Path, manifest) -> list[tuple[str, str, bytes]]:
 def main() -> int:
     exe, dll, formats_toml, generator, work = (Path(a) for a in sys.argv[1:6])
     work.mkdir(parents=True, exist_ok=True)
-    clsid = {f["id"]: f["clsid"] for f in tomllib.loads(formats_toml.read_text(encoding="utf-8"))["format"] if "clsid" in f}
+    table = tomllib.loads(formats_toml.read_text(encoding="utf-8"))["format"]
+    clsid = {f["id"]: f["clsid"] for f in table if "clsid" in f}
+    # Formats whose decoder plugin (formats.toml requires_any) is not next to the DLL in this build
+    # (HEIC without heif-ffmpegdec.dll in the release preset): the file must be refused cleanly.
+    missing_plugin = {f["id"] for f in table
+                      if f.get("requires_any") and not any((dll.parent / r).exists() for r in f["requires_any"])}
 
     samples = work / "samples"
     res = subprocess.run([str(generator), str(samples), str(ICC)], capture_output=True, text=True, timeout=120)
@@ -114,6 +119,11 @@ def main() -> int:
         corpus = work / f"fuzz_{fmt}"
         corpus.mkdir(exist_ok=True)
         (corpus / name).write_bytes(src.read_bytes())
+        if fmt in missing_plugin:
+            res = probe(src, fmt)
+            expect(res.returncode == 2, f"{name}: refused cleanly without its decoder plugin (exit {res.returncode})")
+            print(f"note: no decoder plugin for {fmt} in this build: {name} must be refused")
+            continue
         frames = case["frames"]
         tolerance = case.get("tolerance", 0)
         frame_count = max(len(frames), 1)

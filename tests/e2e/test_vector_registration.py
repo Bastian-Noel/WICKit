@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Registration of img_vector in a test root (HKCU\\Software\\OmniCodecTest-vector-<pid>): nothing written to HKLM.
+
+Checks what is specific to img_vector (the generic round trip is test_registration.py):
+  1. EPS and AI (implemented = false) are refused, nothing is written;
+  2. default selection: .svg/.svgz are selected unless another decoder Windows uses handles SVG;
+  3. install: decoder key, extensions, patterns (SVG text starts and gzip), pixel format, InprocServer32;
+     EPS and AI are not registered;
+  4. uninstall leaves the test root empty.
+
+Usage: python -I test_vector_registration.py <omnicodec.exe> <modules dir> <formats.toml> <omniprobe.exe>
+       <vector.e2e samples dir> <work dir>
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tomllib
+import winreg
+from pathlib import Path
+
+ROOT = rf"Software\OmniCodecTest-vector-{os.getpid()}"
+CLASSES = ROOT + r"\Classes"
+BGRA8 = "{6FDDC324-4E03-4BFE-B185-3D77768DC90F}"
+
+failures: list[str] = []
+
+
+def expect(cond: bool, message: str) -> None:
+    if not cond:
+        failures.append(message)
+        print(f"FAILED: {message}")
+
+
+def subkeys(path: str) -> list[str] | None:
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as k:
+            return [winreg.EnumKey(k, i) for i in range(winreg.QueryInfoKey(k)[0])]
+    except OSError:
+        return None
+
+
+def value(path: str, name: str):
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as k:
+            return winreg.QueryValueEx(k, name)[0]
+    except OSError:
+        return None
+
+
+def delete_tree(path: str) -> None:
+    for sub in subkeys(path) or []:
+        delete_tree(path + "\\" + sub)
+    try:
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, path)
+    except OSError:
+        pass
+
+
+def main() -> int:
+    exe, modules_dir, formats_toml, probe, samples, work = (Path(a) for a in sys.argv[1:7])
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "install.json").unlink(missing_ok=True)
+    fmts = {f["id"]: f for f in tomllib.loads(formats_toml.read_text(encoding="utf-8"))["format"]}
+
+    def run(*args: str, code: int = 0) -> subprocess.CompletedProcess[str]:
+        cmd = [str(exe), *args, "--test-root", ROOT, "--install-dir", str(work), "--modules-dir", str(modules_dir)]
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        print(f"$ omnicodec {' '.join(args)} -> exit {res.returncode}")
+        print(res.stdout + res.stderr)
+        expect(res.returncode == code, f"omnicodec {' '.join(args)}: exit {res.returncode}, expected {code}")
+        return res
+
+    delete_tree(ROOT)
+    try:
+        # 1. Formats without a decoder yet: refused, nothing written.
+        for ext in (".eps", ".ai"):
+            run("install", "--modules", "vector", "--ext", f"+{ext}", code=1)
+            expect(subkeys(ROOT) is None, f"{ext}: nothing written after the refusal")
+
+        # 2. Default selection: SVG skipped only if the decoder Windows picks for an SVG works.
+        res = subprocess.run([str(probe), str(samples / "shapes.svg")], capture_output=True, text=True,
+                             encoding="utf-8", timeout=60)
+        taken = res.returncode == 0
+        print(f"note: SVG decoded by another WIC component: {taken}")
+        res = run("install", "--modules", "vector", "--dry-run")
+        announced = "default: .svg not selected" in res.stdout
+        expect(announced == taken, ".svg: skipped by default exactly when another decoder handles it")
+
+        # 3. Install (forced, so that the test does not depend on the machine).
+        run("install", "--modules", "vector", "--ext", "+.svg,+.svgz")
+        svg = fmts["svg"]
+        key = CLASSES + r"\CLSID" + "\\" + svg["clsid"]
+        expect(value(key, "FriendlyName") == f"OmniCodec {svg['name']} Decoder", "svg: decoder key written")
+        expect(str(value(key, "FileExtensions") or "").lower() == ".svg,.svgz", "svg: FileExtensions = .svg,.svgz")
+        expect(value(key, "SupportAnimation") == 0, "svg: SupportAnimation = 0")
+        got = sorted(s.upper() for s in subkeys(key + r"\Formats") or [])
+        expect(got == [BGRA8], f"svg: pixel formats {got}")
+        patterns = sorted(bytes(value(key + r"\Patterns" + "\\" + p, "Pattern") or b"")
+                          for p in subkeys(key + r"\Patterns") or [])
+        want = sorted([b"<?xml", b"<svg", b"<!--", b"<!DOCTYPE", b"\xef\xbb\xbf<?xml", b"\xef\xbb\xbf<svg", b"\x1f\x8b\x08"])
+        expect(patterns == want, f"svg: patterns {patterns}")
+        expect(value(key + r"\InprocServer32", "") == str((modules_dir / "img_vector.dll").resolve()),
+               "svg: InprocServer32 is img_vector.dll")
+        for fid in ("eps", "ai"):
+            expect(subkeys(CLASSES + r"\CLSID" + "\\" + fmts[fid]["clsid"]) is None, f"{fid}: not registered")
+        for ext in (".svg", ".svgz"):
+            expect(value(CLASSES + "\\" + ext, "Content Type") == "image/svg+xml", f"{ext}: Content Type")
+        run("doctor")
+
+        # 4. Uninstall: the test root holds nothing of ours.
+        run("uninstall")
+        left = subkeys(CLASSES + r"\CLSID") or []
+        expect(not any(fmts[f].get("clsid", "").lower() == k.lower() for f in fmts for k in left),
+               "no OmniCodec CLSID left")
+        expect(not (work / "install.json").exists(), "install.json removed")
+    finally:
+        delete_tree(ROOT)
+
+    print(f"{len(failures)} failure(s)")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

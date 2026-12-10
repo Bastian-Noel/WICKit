@@ -94,7 +94,8 @@ Dernière mise à jour : 2026-12-10.
 ## Jalon 2 — en cours
 
 Développement en parallèle (branches `module/*`, voir `docs/DECISIONS.md` 2026-12-10) : `heif` ici,
-`raw`, `pro`, `layers`, `vector` dans des copies de travail séparées, fusionnées après relecture.
+`raw`, `pro`, `layers`, `vector` dans des copies de travail séparées, fusionnées après relecture
+(`layers`, `pro`, `vector` fusionnées le 2026-12-10 ; notes détaillées dans `docs/notes/`).
 
 | Élément | État | Tests | Remarques |
 |---|---|---|---|
@@ -110,6 +111,16 @@ Développement en parallèle (branches `module/*`, voir `docs/DECISIONS.md` 2026
 | heif | AVIF | ⏳ décodage OK | e2e 9 fichiers (sans perte exacts : alpha, opaque, ICC, rotation irot, 10 et 12 bits, gris 4:0:0, alpha prémultiplié ; avec perte 4:2:0 comparé à la source et au décodeur AV1 de Windows), 2 corrompus, fuzz 20 s | Image principale seulement ; 8 bits → BGRA, 9–16 bits → RGBA16 ; alpha prémultiplié converti ; limites de sécurité libheif imposées par contexte (l'environnement `LIBHEIF_SECURITY_LIMITS` ne les relâche pas), 100 Mpx. Manque : séquences (avis), nclx → ICC, miniature embarquée (§7.2), EXIF/XMP, Bac à sable, Explorateur, fuzz 1 h |
 
 | heif | HEIC | ⏳ décodage OK | e2e : sans perte 8 bits exacts (alpha, opaque), avec perte 4:2:0 comparé à la source et au décodeur HEIF de Windows | Image principale, grilles de tuiles (libheif). Pas d'échantillon 10 bits (x265 de vcpkg en 8 bits seulement). Manque : miniature embarquée, EXIF/XMP, nclx → ICC, Bac à sable, Explorateur, fuzz 1 h |
+
+| layers | PSD / PSB | ⏳ décodage OK (branche fusionnée) | e2e (générés d'après la spécification, pixels exacts), corrompus et bombes, fuzz 20 s + 10 min | Composite 8/16/32 bits, bitmap/gris/indexé/RVB, ICC, miniatures 1036/1033. `E_NOTIMPL` : CMYK, Lab, multicanal, bichromie, données ZIP, fichiers sans « Maximiser la compatibilité ». Détails : `docs/notes/layers.md` |
+| layers | ORA / KRA | ⏳ décodage OK | idem | `mergedimage.png` lu en flux, 16 bits, iCCP, pHYs, miniature ; bornes anti-bombe zip |
+| layers | XCF | ❌ pas commencé | — | `implemented = false` |
+| pro | HDR (Radiance) | ⏳ décodage OK | `pro.e2e` 13 fichiers + corrompus, fuzz 20 s | Flottant, RLE ancien/nouveau, XYZE, 8 orientations. Détails : `docs/notes/pro.md` |
+| pro | OpenEXR | ⏳ décodage OK | 9 fichiers | Half/float, RGB/Y/YC, display window. `E_NOTIMPL` : deep, multi-parties, multi-vues, canaux nommés seuls |
+| pro | JPEG 2000 (JP2/J2K/JPF) | ⏳ décodage OK | 9 fichiers | OpenJPEG strict, 8/16 bits, sYCC, réduction dans le backend (inaccessible sans `IWICBitmapSourceTransform`) |
+| pro | DPX | ⏳ décodage OK | 12 fichiers | RGB/RGBA/ABGR/luma 8–16 bits, valeurs de code (log → linéaire à faire, écart §18) |
+| vector | SVG / SVGZ | ⏳ décodage OK | `vector.e2e` 14 fichiers + 14 piégés, aucune ressource externe lue, fuzz 20 s + 3 min | resvg 0.51 (port overlay, correctif `<image>`), grand côté ≤ 4096, polices système. Miniatures floues sans `IWICBitmapSourceTransform`. Une panique Rust arrêterait l'hôte. Détails : `docs/notes/vector.md` |
+| vector | AI / EPS | ❌ pas commencé | — | `implemented = false` |
 
 ### Limites connues (heif)
 

@@ -1,0 +1,8 @@
+{
+  "name": "resvg",
+  "version": "0.51.0",
+  "description": "resvg SVG renderer, C API (crates/c-api) built with cargo as a static library with the static CRT. Patched so that <image> hrefs never read files (data: URLs only); no svgz feature (OmniCodec inflates SVGZ itself with a size limit).",
+  "homepage": "https://github.com/linebender/resvg",
+  "license": "Apache-2.0 OR MIT",
+  "supports": "windows & static & !uwp"
+}

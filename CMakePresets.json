@@ -28,6 +28,9 @@
         "OMNI_MODULE_LEGACY": "ON",
         "OMNI_MODULE_WEB": "ON",
         "OMNI_MODULE_HEIF": "ON",
+        "OMNI_MODULE_PRO": "ON",
+        "OMNI_MODULE_LAYERS": "ON",
+        "OMNI_MODULE_VECTOR": "ON",
         "OMNI_HEVC_SOFTWARE": "ON"
       }
     },

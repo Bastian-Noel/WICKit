@@ -1,0 +1,2 @@
+# Applied by git apply to the LF sources of the release archive.
+*.patch -text

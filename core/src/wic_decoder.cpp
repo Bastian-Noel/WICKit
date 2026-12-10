@@ -77,12 +77,7 @@ class WicFrame final
         return WINCODEC_ERR_UNSUPPORTEDOPERATION;
     }
     IFACEMETHODIMP GetColorContexts(UINT count, IWICColorContext** contexts, UINT* actual) noexcept override;
-    IFACEMETHODIMP GetThumbnail(IWICBitmapSource** thumbnail) noexcept override
-    {
-        RETURN_HR_IF_NULL(E_INVALIDARG, thumbnail);
-        *thumbnail = nullptr;
-        return WINCODEC_ERR_CODECNOTHUMBNAIL;
-    }
+    IFACEMETHODIMP GetThumbnail(IWICBitmapSource** thumbnail) noexcept override;
 
   private:
     ComPtr<WicDecoder> m_decoder;
@@ -194,9 +189,7 @@ class WicDecoder final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IWIC
 
     IFACEMETHODIMP GetThumbnail(IWICBitmapSource** thumbnail) noexcept override
     {
-        RETURN_HR_IF_NULL(E_INVALIDARG, thumbnail);
-        *thumbnail = nullptr;
-        return WINCODEC_ERR_CODECNOTHUMBNAIL;
+        return embeddedThumbnail(thumbnail);
     }
 
     IFACEMETHODIMP GetFrameCount(UINT* count) noexcept override
@@ -264,6 +257,37 @@ class WicDecoder final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IWIC
     }
     CATCH_RETURN()
 
+    // Embedded thumbnail of the file (Backend::thumbnail), decoded once and returned as a new
+    // IWICBitmap (a copy: the caller may keep it after the decoder is released).
+    HRESULT embeddedThumbnail(IWICBitmapSource** thumbnail) noexcept
+    try
+    {
+        RETURN_HR_IF_NULL(E_INVALIDARG, thumbnail);
+        *thumbnail = nullptr;
+        auto lock = m_lock.lock_exclusive();
+        RETURN_HR_IF(WINCODEC_ERR_NOTINITIALIZED, !m_backend);
+        if (!m_thumbnail)
+        {
+            auto decoded = std::make_unique<ImageBuffer>();
+            RETURN_IF_FAILED_EXPECTED(m_backend->thumbnail(m_reader, *decoded));
+            RETURN_HR_IF(E_UNEXPECTED, decoded->format != PixelFormat::Bgra8 || decoded->width == 0 ||
+                                           decoded->height == 0 ||
+                                           decoded->pixels.size() < static_cast<size_t>(decoded->stride) * decoded->height);
+            m_thumbnail = std::move(decoded);
+        }
+        wil::com_ptr_nothrow<IWICImagingFactory> factory;
+        RETURN_IF_FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                          IID_PPV_ARGS(&factory)));
+        RETURN_HR_IF(E_UNEXPECTED, m_thumbnail->pixels.size() > std::numeric_limits<UINT>::max());
+        wil::com_ptr_nothrow<IWICBitmap> bitmap;
+        RETURN_IF_FAILED(factory->CreateBitmapFromMemory(
+            m_thumbnail->width, m_thumbnail->height, GUID_WICPixelFormat32bppBGRA, m_thumbnail->stride,
+            static_cast<UINT>(m_thumbnail->pixels.size()), reinterpret_cast<BYTE*>(m_thumbnail->pixels.data()),
+            &bitmap));
+        return bitmap->QueryInterface(IID_PPV_ARGS(thumbnail));
+    }
+    CATCH_RETURN()
+
     HRESULT colorProfile(std::vector<std::byte>& icc) noexcept
     {
         auto lock = m_lock.lock_exclusive();
@@ -277,6 +301,7 @@ class WicDecoder final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IWIC
     StreamReader m_reader;
     std::unique_ptr<Backend> m_backend;
     std::vector<std::unique_ptr<ImageBuffer>> m_frames;
+    std::unique_ptr<ImageBuffer> m_thumbnail;
     com::ModuleReference m_module;
 };
 
@@ -312,6 +337,18 @@ IFACEMETHODIMP WicFrame::GetResolution(double* dpiX, double* dpiY) noexcept
 IFACEMETHODIMP WicFrame::CopyPixels(const WICRect* rect, UINT stride, UINT bufferSize, BYTE* buffer) noexcept
 {
     return m_decoder->copyPixels(m_index, rect, stride, bufferSize, buffer);
+}
+
+IFACEMETHODIMP WicFrame::GetThumbnail(IWICBitmapSource** thumbnail) noexcept
+{
+    // The embedded thumbnail belongs to the file: only the first frame exposes it.
+    RETURN_HR_IF_NULL(E_INVALIDARG, thumbnail);
+    *thumbnail = nullptr;
+    if (m_index != 0)
+    {
+        return WINCODEC_ERR_CODECNOTHUMBNAIL;
+    }
+    return m_decoder->embeddedThumbnail(thumbnail);
 }
 
 IFACEMETHODIMP WicFrame::GetColorContexts(UINT count, IWICColorContext** contexts, UINT* actual) noexcept

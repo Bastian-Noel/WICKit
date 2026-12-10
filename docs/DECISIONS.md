@@ -287,3 +287,102 @@ Le plugin Media Foundation (§3.3, priorité 1) et libde265 viendront s'ajouter 
 Alternatives écartées : écrire notre propre plugin FFmpeg ; libde265 d'abord (plus lent).
 Conséquences : le preset `release` n'enregistre pas `.heic` tant qu'aucun plugin HEVC n'est livré. Le décodeur FFmpeg
 embarque encore tous les décodeurs de libavcodec (FFmpeg minimal à faire, §11.2).
+
+<!-- Reprises de docs/notes/layers.md à la fusion de module/layers. -->
+## 2026-12-10 — PSD : transparence du composite seulement si la section des calques la signale
+Contexte : un PSD peut avoir des canaux supplémentaires qui ne sont pas de la transparence (sélections enregistrées,
+tons directs). La spécification dit que le premier canal alpha est la transparence du composite quand le nombre de
+calques est négatif ; Photoshop ajoute aussi les clés `Mtrn`/`Mt16`/`Mt32`.
+Décision : alpha = premier canal supplémentaire si nombre de calques < 0 (section principale, `Lr16` ou `Lr32`) ou clé
+`Mtrn`/`Mt16`/`Mt32` ; sinon image opaque. Couleurs « dé-détourées » du blanc ; alpha droit en sortie.
+Alternatives écartées : tout 4e canal = alpha (rendrait transparentes des images dont le 4e canal est une sélection) ;
+ressource 1053 (sémantique de l'identifiant 0 non confirmée par la spécification).
+Conséquences : un PSD écrit par un outil tiers qui met un alpha sans le signaler sera affiché opaque (à vérifier sur
+un corpus réel, `tests/corpus/local/`).
+
+## 2026-12-10 — Miniatures embarquées dans le décodeur WIC commun
+Contexte : `CLAUDE.md` §7.2 (miniature PSD, `preview.png` KRA). Le `WicDecoder` commun renvoyait toujours
+`WINCODEC_ERR_CODECNOTHUMBNAIL`.
+Décision : `Backend::thumbnail` (par défaut « pas de miniature ») ; `GetThumbnail` du décodeur et de la frame 0 rendent
+un `IWICBitmap` 32bppBGRA. La miniature JPEG de PSD est décodée par le décodeur JPEG de Windows (WIC), pas par
+libjpeg-turbo (pas de dépendance de plus dans `img_layers`).
+Alternatives écartées : libjpeg-turbo dans `img_layers` (dépendance pour quelques Ko de JPEG) ; miniature lue mais non
+exposée.
+Conséquences : non vérifié que l'Explorateur (fournisseur de miniatures photo de Windows) utilise
+`IWICBitmapFrameDecode::GetThumbnail` : test manuel.
+
+## 2026-12-10 — ORA/KRA : bornes contre les bombes zip
+Décision : taille déclarée ≤ 1 Gio, lecture jamais au-delà de la taille déclarée, taux de compression ≤ 100:1 au-delà de
+16 Mio, limites libspng (taille d'image, blocs auxiliaires). Une entrée chiffrée ou d'une autre méthode que stockée/deflate
+est refusée.
+Alternatives écartées : seulement les limites libspng (libspng saute les blocs inconnus quelle que soit leur taille :
+un bloc de 64 Mo de zéros, compressé à ~64 Ko, coûtait 0,4 s par décodage ; 1 Gio coûterait plusieurs secondes dans
+l'Explorateur).
+
+## 2026-12-10 — PSD : CMYK, Lab, multicanal et bichromie non pris en charge
+Décision : `E_NOTIMPL` à l'ouverture : `QueryCapability` ne revendique pas ces fichiers (le motif `8BPS` correspond, mais WIC ne trouve alors aucun décodeur).
+Alternatives écartées : conversion naïve CMYK → RVB (couleurs fausses), bichromie affichée en gris (rendu faux).
+Conséquences : à reprendre avec lcms2 (`core` `Color`, `CLAUDE.md` §13) ; Lab → sRGB peut être écrit sans lcms2.
+
+<!-- Reprises de docs/notes/pro.md à la fusion de module/pro. -->
+## 2026-12-10 — Radiance HDR : valeurs stockées, sans EXPOSURE
+Contexte : le format Radiance enregistre dans `EXPOSURE` le facteur déjà appliqué aux pixels ; les lecteurs
+divergent (KImageFormats divise, stb/OIIO/Radiance n'appliquent rien).
+Décision : sortie flottante des valeurs stockées, `m × 2^(e−136)`, sans EXPOSURE ni COLORCORR ; XYZE converti
+avec les primaires standard de Radiance ; orientations selon `pix2loc`.
+Alternatives écartées : diviser par EXPOSURE (images trop sombres ou claires à l'affichage) ; `(m + 0,5)` de
+`colr_color` (1,0 ne serait plus exact).
+Conséquences : mêmes valeurs que la plupart des outils ; une option « radiance absolue » reste possible.
+
+## 2026-12-10 — OpenEXR : limites par fichier, aucun thread, display window
+Contexte : nous vivons dans l'Explorateur et d'autres applications.
+Décision : `ContextInitializer` par fichier (taille max 65536², tuile max 16384²) ; décodage sans thread
+(le pool d'Imf est global) ; sortie de la display window, transparente hors data window ; half si tous les
+canaux le sont, flottant sinon ; première partie seulement.
+Alternatives écartées : `setGlobalThreadCount` (threads survivant au décodeur), sortie de la data window.
+Conséquences : EXR volumineux décodés sur un seul cœur.
+
+## 2026-12-10 — JPEG 2000 : mode strict, sortie 8 ou 16 bits
+Décision : OpenJPEG en mode strict (fichier tronqué refusé) ; `32bppBGRA` jusqu'à 8 bits, `64bppRGBA` au-delà ;
+sYCC converti en RGB ; CMYK/e-sYCC/CIELab `E_NOTIMPL` ; facteur de réduction disponible dans le backend.
+
+## 2026-12-10 — DPX : valeurs de code sans conversion log → linéaire
+Décision : les valeurs de code sont restituées telles quelles (8 bits → BGRA, 10/12/16 → RGBA 16 bits),
+quel que soit le champ transfer ; 10/12 bits « packed » non pris en charge (ordre des bits non vérifié).
+Alternatives écartées : conversion Cineon systématique (fausse pour les fichiers vidéo/linéaires, paramètres
+noir/blanc propres à chaque production).
+
+<!-- Reprises de docs/notes/vector.md à la fusion de module/vector. -->
+## 2026-12-10 — SVG : correctif du port resvg pour ignorer les fichiers externes
+Contexte : `CLAUDE.md` §9 exige d'ignorer les ressources externes des SVG. usvg ne fait pas de réseau, mais son
+résolveur `<image href>` par défaut lit les fichiers (y compris UNC), et l'API C ne permet pas de le remplacer.
+Décision : correctif de 6 lignes dans `crates/c-api/lib.rs` (`resolve_string` → `None`) appliqué par le port ;
+URL `data:` conservées. Test e2e avec fichiers réels et serveur local.
+Alternatives écartées : filtrer le XML en C++ avant resvg (fragile : entités, CSS, espaces de noms) ; écrire un
+crate Rust maison (interdit par §4) ; `resources_dir` vers un dossier vide (n'empêche pas les chemins absolus/UNC).
+Conséquences : correctif à reporter à chaque mise à jour de resvg (ou proposition en amont d'une option C).
+
+## 2026-12-10 — SVG : motifs WIC sur le début du document et gzip
+Contexte : WIC ne propose un flux qu'aux décodeurs dont un motif correspond (relevé du Bac à sable) ; `patterns = []`
+rendait le SVG invisible pour WIC.
+Décision : motifs `<?xml`, `<svg`, `<!--`, `<!DOCTYPE`, BOM UTF-8 + `<?xml`/`<svg`, et `1F 8B 08` (SVGZ).
+`QueryCapability` refuse sans analyse complète ce qui n'est pas un SVG (élément racine vérifié sur 64 Kio).
+Alternatives écartées : aucun motif (jamais choisi) ; analyse complète dans `QueryCapability` pour tout XML.
+Conséquences : un fichier XML ou gzip quelconque ouvert via WIC passe par notre `QueryCapability` (coût : lecture
+et éventuellement décompression de 64 Kio). Un SVG commençant par des espaces ou un saut de ligne n'est pas
+reconnu par WIC (rare ; pas de motif à position variable).
+
+## 2026-12-10 — SVG : taille de rendu, polices, pile
+Décision : rendu à la taille du document, grand côté limité à 4096 px ; polices de `%WINDIR%\Fonts` chargées une
+fois par processus, seulement pour les documents avec du texte ; analyse et rendu sur un thread à pile de 16 Mio ;
+imbrication limitée à 256.
+Alternatives écartées : `resvg_options_load_system_fonts` (inclut le dossier de polices de l'utilisateur, coût à chaque
+ouverture si non partagé) ; aucune police (texte invisible, fréquent dans les schémas) ; rendu sur le thread de
+l'hôte (débordement de pile observé sous ASan avec 5000 niveaux de `<g>`).
+Conséquences : petits SVG (icônes 16–48 px) rendus à leur taille : miniatures floues dans l'Explorateur tant que
+`IWICBitmapSourceTransform` (rendu à la taille cible, §7.2) n'existe pas dans `core`.
+
+## 2026-12-10 — DPX : écart avec CLAUDE.md §18 (« Log → linéaire »)
+Contexte : §18 prévoit une conversion log → linéaire pour DPX ; l'agent `pro` a restitué les valeurs de code.
+Décision : valeurs de code telles quelles pour l'instant (raisons ci-dessus) ; la conversion Cineon, avec ses paramètres
+noir/blanc lus dans l'en-tête, reste à faire et est listée dans `PROGRESS.md`.

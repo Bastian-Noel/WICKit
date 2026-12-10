@@ -478,7 +478,9 @@ int probe(const Options& opt, IWICImagingFactory* factory)
     }
 
     wil::com_ptr_nothrow<IWICBitmapSource> containerThumb;
-    printThumbnail("thumbnail     ", decoder->GetThumbnail(&containerThumb), containerThumb.get());
+    // The HRESULT is taken before reading the pointer: argument evaluation order is unspecified.
+    const HRESULT containerThumbHr = decoder->GetThumbnail(&containerThumb);
+    printThumbnail("thumbnail     ", containerThumbHr, containerThumb.get());
 
     wil::com_ptr<IWICBitmapFrameDecode> frame;
     check(decoder->GetFrame(opt.frame, &frame), "GetFrame");
@@ -498,7 +500,8 @@ int probe(const Options& opt, IWICImagingFactory* factory)
     printMetadata(frame.get());
 
     wil::com_ptr_nothrow<IWICBitmapSource> frameThumb;
-    printThumbnail("frame thumb   ", frame->GetThumbnail(&frameThumb), frameThumb.get());
+    const HRESULT frameThumbHr = frame->GetThumbnail(&frameThumb);
+    printThumbnail("frame thumb   ", frameThumbHr, frameThumb.get());
 
     if (auto transform = frame.try_query<IWICBitmapSourceTransform>())
     {

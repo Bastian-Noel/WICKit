@@ -38,6 +38,15 @@ class Backend
         icc.clear();
         return S_FALSE;
     }
+
+    // Embedded thumbnail (CLAUDE.md §7.2), decoded to 32bppBGRA. Called after open(); the result is
+    // cached by the WIC layer. WINCODEC_ERR_CODECNOTHUMBNAIL when the file has none.
+    virtual HRESULT thumbnail(StreamReader& stream, ImageBuffer& out) noexcept
+    {
+        (void)stream;
+        (void)out;
+        return WINCODEC_ERR_CODECNOTHUMBNAIL;
+    }
 };
 
 using BackendFactory = std::unique_ptr<Backend> (*)();

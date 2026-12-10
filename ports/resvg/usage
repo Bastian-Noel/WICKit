@@ -1,0 +1,8 @@
+resvg provides a CMake target:
+
+    find_package(unofficial-resvg CONFIG REQUIRED)
+    target_link_libraries(main PRIVATE unofficial::resvg::resvg)
+
+It is a Rust static library built with the release static CRT (libcmt) for every
+configuration; the target adds the Windows system libraries the Rust standard
+library needs. Header: <resvg.h>.

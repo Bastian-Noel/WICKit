@@ -45,6 +45,18 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     {
         return 0;
     }
+    // Embedded thumbnail (Backend::thumbnail): most backends have none.
+    {
+        omni::ImageBuffer thumb;
+        if (SUCCEEDED(backend->thumbnail(reader, thumb)))
+        {
+            volatile std::byte sink{};
+            for (const auto b : thumb.pixels)
+            {
+                sink = sink ^ b;
+            }
+        }
+    }
     for (uint32_t i = 0; i < info.frameCount && i < 4; ++i)
     {
         omni::ImageBuffer image;

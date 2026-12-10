@@ -11,6 +11,17 @@
 | dav1d — VideoLAN | BSD-2-Clause | Dans le plugin `heif-dav1d.dll` |
 | FFmpeg (libavcodec, libavutil) 9.1 — FFmpeg developers | LGPL-2.1-or-later | Dans le plugin `heif-ffmpegdec.dll` (preset `full`, option `OMNI_HEVC_SOFTWARE`), DLL séparée remplaçable |
 | x265 — MulticoreWare | GPL-2.0-or-later | Seulement dans le plugin `heif-x265.dll` copié à côté de l'outil de test `make_heif_samples`, jamais distribué |
+| OpenEXR 3.5.5, Imath 3.2.3 — Contributors to the OpenEXR Project | BSD-3-Clause | Liés dans `img_pro.dll` |
+| OpenJPH 0.32 — Aous Naman et al. | BSD-2-Clause | Dépendance d'OpenEXR, liée dans `img_pro.dll` |
+| libdeflate 1.27 — Eric Biggers | MIT | Dépendance d'OpenEXR, liée dans `img_pro.dll` |
+| zstd — Meta Platforms, Inc. | BSD-3-Clause (option GPL-2.0 non retenue) | Dépendance d'OpenEXR, liée dans `img_pro.dll` |
+| OpenJPEG 2.5.4 — Université catholique de Louvain et contributeurs | BSD-2-Clause | Lié dans `img_pro.dll` |
+| minizip-ng 4.1.0 — Nathan Moinvaziri | Zlib | Lié dans `img_layers.dll` |
+| libspng 0.7.4 — Randy (randy408) | BSD-2-Clause, plus licence libpng-2.0 pour le code dérivé de libpng | Lié dans `img_layers.dll` |
+| zlib — Jean-loup Gailly, Mark Adler | Zlib | Lié dans `img_layers.dll` et `img_vector.dll` |
+| resvg / usvg / svgtypes 0.51.0 — the Resvg Authors | Apache-2.0 OR MIT (MIT retenu) | API C liée dans `img_vector.dll` ; port overlay modifié (`ports/resvg` : `<image>` ne lit aucun fichier) |
+| Crates Rust de resvg (tiny-skia BSD-3-Clause, arrayref BSD-2-Clause, foldhash et slotmap Zlib, yoke et zerofrom Unicode-3.0, autres MIT et/ou Apache-2.0) | voir `share/resvg/crates.txt` du port | Liées dans `img_vector.dll` ; aucune licence copyleft |
+| KImageFormats — KDE | LGPL-2.0-or-later | Lu seulement pour des cas limites (PSD, HDR) ; aucun code repris |
 | libavif — AOMedia | BSD-2-Clause | Seulement dans l'outil de test `make_heif_samples`, jamais distribué |
 | libaom — AOMedia | BSD-2-Clause | Seulement dans l'outil de test `make_heif_samples`, jamais distribué |
 
