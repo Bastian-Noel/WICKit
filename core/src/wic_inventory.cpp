@@ -139,7 +139,23 @@ std::vector<std::wstring> defaultExtensionsForMachine(std::string_view module, s
     {
         return exts;
     }
+    // Extensions of formats declared replace_windows: kept even when Windows has a decoder for them.
+    std::vector<std::wstring> replacing;
+    for (const auto& f : formats::kAll)
+    {
+        if (f.module == module && f.replaceWindows)
+        {
+            for (const auto e : f.extensions)
+            {
+                replacing.push_back(lower(std::wstring(e)));
+            }
+        }
+    }
     std::erase_if(exts, [&](const std::wstring& e) {
+        if (std::ranges::find(replacing, lower(e)) != replacing.end())
+        {
+            return false;
+        }
         const auto it = byExt.find(lower(e));
         if (it == byExt.end())
         {

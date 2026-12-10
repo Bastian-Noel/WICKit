@@ -174,14 +174,18 @@ def check(data: dict) -> list[str]:
             pixel_formats = fmt.get("pixel_formats", ["bgra8"])
             if not pixel_formats or not all(pf in VALID_PIXEL_FORMATS for pf in pixel_formats):
                 errors.append(f"{where}: pixel_formats must be a non-empty list of {sorted(VALID_PIXEL_FORMATS)}")
-            for flag in ("lossless", "animation", "multiframe", "implemented"):
+            for flag in ("lossless", "animation", "multiframe", "implemented", "replace_windows"):
                 if flag in fmt and not isinstance(fmt[flag], bool):
                     errors.append(f"{where}: {flag} must be true or false")
             req = fmt.get("requires_any", [])
             if not isinstance(req, list) or not all(isinstance(r, str) and DLL_NAME_RE.match(r) for r in req):
                 errors.append(f"{where}: requires_any must be a list of DLL file names (no path)")
+            if fmt.get("replace_windows") and not fmt.get("default"):
+                errors.append(f"{where}: replace_windows needs default = true")
+            if fmt.get("replace_windows") and not fmt.get("overlap"):
+                errors.append(f"{where}: replace_windows needs overlap (the Windows component it replaces)")
         elif handler == "shell":
-            for key in ("pixel_formats", "lossless", "animation", "multiframe", "implemented", "requires_any"):
+            for key in ("pixel_formats", "lossless", "animation", "multiframe", "implemented", "requires_any", "replace_windows"):
                 if key in fmt:
                     errors.append(f"{where}: {key} is only valid for WIC modules")
             if patterns:

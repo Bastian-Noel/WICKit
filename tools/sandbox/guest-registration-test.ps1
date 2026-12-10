@@ -91,8 +91,32 @@ try {
     $r = Invoke-Tool $omniprobe @($first.FullName)
     Test-Check 'before install: Windows has no decoder' ($r.Code -ne 0) $first.Name
 
+    # Plain TIFF files written by WIC itself: the TIFF-based RAW decoders register the TIFF header
+    # patterns, so a TIFF must still go to Windows' TIFF decoder (our QueryCapability refuses it).
+    $tiffDir = Join-Path $env:TEMP 'omnicodec-tiff'
+    New-Item -ItemType Directory -Force $tiffDir | Out-Null
+    Add-Type -AssemblyName PresentationCore
+    $tiffKinds = @(
+        @{ name = 'plain_none.tif'; compression = 'None'; format = 'Bgr24' },
+        @{ name = 'plain_lzw.tiff'; compression = 'Lzw'; format = 'Bgra32' },
+        @{ name = 'plain_rgb48.tif'; compression = 'Zip'; format = 'Rgb48' }
+    )
+    foreach ($k in $tiffKinds) {
+        $fmt = [System.Windows.Media.PixelFormats]::($k.format)
+        $stride = [int][math]::Floor((16 * $fmt.BitsPerPixel + 7) / 8)
+        $pixels = New-Object byte[] ($stride * 12)
+        for ($i = 0; $i -lt $pixels.Length; $i++) { $pixels[$i] = [byte](($i * 37) % 256) }
+        $bmp = [System.Windows.Media.Imaging.BitmapSource]::Create(16, 12, 96, 96, $fmt, $null, $pixels, $stride)
+        $enc = New-Object System.Windows.Media.Imaging.TiffBitmapEncoder
+        $enc.Compression = [System.Windows.Media.Imaging.TiffCompressOption]::($k.compression)
+        $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($bmp))
+        $fs = [System.IO.File]::Create((Join-Path $tiffDir $k.name))
+        try { $enc.Save($fs) } finally { $fs.Dispose() }
+    }
+
     # Windows formats must keep their Windows decoder after installation (never steal a format).
     $windowsSamples = @(
+        (Get-ChildItem $tiffDir -File)
         (Get-ChildItem 'C:\Windows\Cursors' -Filter *.cur -ErrorAction SilentlyContinue | Select-Object -First 3)
         (Get-ChildItem 'C:\Windows\Cursors' -Filter *.ani -ErrorAction SilentlyContinue | Select-Object -First 1)
         (Get-ChildItem 'C:\Windows\Web' -Recurse -Include *.jpg -ErrorAction SilentlyContinue | Select-Object -First 2)
@@ -141,14 +165,17 @@ try {
 
     # img_web, default selection: an extension Windows decodes is left to Windows; the others are ours.
     $state = Get-Content (Join-Path $dir 'install.json') -Raw | ConvertFrom-Json
-    $webExts = @($state.modules | Where-Object { $_.id -in 'web', 'heif' } | ForEach-Object { $_.extensions })
+    $webExts = @($state.modules | Where-Object { $_.id -in 'web', 'heif', 'raw' } | ForEach-Object { $_.extensions })
+    # Formats declared replace_windows (formats.toml) are ours even when Windows has a decoder.
+    $replaceExts = @($targets.replace)
     foreach ($e in $webExtList) {
-        Test-Check "default selection of $e" (($webExts -contains $e) -ne $webExtTaken[$e]) "selected: $($webExts -contains $e), Windows decoder: $($webExtTaken[$e])"
+        $expected = ($replaceExts -contains $e) -or -not $webExtTaken[$e]
+        Test-Check "default selection of $e" (($webExts -contains $e) -eq $expected) "selected: $($webExts -contains $e), Windows decoder: $($webExtTaken[$e]), replace: $($replaceExts -contains $e)"
     }
     foreach ($w in $webSamples) {
         $r = Invoke-Tool $omniprobe @($w.FullName)
         $now = if ($r.Code -eq 0 -and $r.Output -match 'decoder\s*:\s*(.+)') { $Matches[1].Trim() } else { '' }
-        $want = if ($webBefore[$w.Name]) { $webBefore[$w.Name] } else { 'OmniCodec' }
+        $want = if ($webBefore[$w.Name] -and $replaceExts -notcontains $w.Extension.ToLower()) { $webBefore[$w.Name] } else { 'OmniCodec' }
         Test-Check "default: $($w.Name)" ($now -match [regex]::Escape($want)) "decoder: $now"
     }
 
@@ -171,7 +198,7 @@ try {
             $now = if ($r.Code -eq 0 -and $r.Output -match 'decoder\s*:\s*(.+)') { $Matches[1].Trim() } else { '' }
             if ($w.Extension -notin '.webp', '.jxl') {
                 # Not touched by the forced install: still the default selection.
-                $want = if ($webBefore[$w.Name]) { [regex]::Escape($webBefore[$w.Name]) } else { 'OmniCodec' }
+                $want = if ($webBefore[$w.Name] -and $replaceExts -notcontains $w.Extension.ToLower()) { [regex]::Escape($webBefore[$w.Name]) } else { 'OmniCodec' }
                 Test-Check "back to default: $($w.Name)" ($now -match $want) "decoder: $now"
             } else {
                 $want = if ($webBefore[$w.Name]) { $webBefore[$w.Name] } else { '' }

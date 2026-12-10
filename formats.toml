@@ -356,7 +356,10 @@ mime = ["image/x-nikon-nef", "image/x-nikon-nrw"]
 kind = "picture"
 default = true
 overlap = "Microsoft Raw Image Extension"
-patterns = []
+patterns = [
+  { position = 0, pattern = "49492A00" },  # TIFF little-endian: QueryCapability refuses plain TIFF (DECISIONS 2026-12-10)
+  { position = 0, pattern = "4D4D002A" },  # TIFF big-endian
+]
 
 [[format]]
 id = "raw_sony"
@@ -369,7 +372,10 @@ mime = ["image/x-sony-arw", "image/x-sony-srf", "image/x-sony-sr2"]
 kind = "picture"
 default = true
 overlap = "Microsoft Raw Image Extension"
-patterns = []
+patterns = [
+  { position = 0, pattern = "49492A00" },  # TIFF little-endian: QueryCapability refuses plain TIFF (DECISIONS 2026-12-10)
+  { position = 0, pattern = "4D4D002A" },  # TIFF big-endian
+]
 
 [[format]]
 id = "raw_olympus"
@@ -411,8 +417,14 @@ extensions = [".dng"]
 mime = ["image/x-adobe-dng"]
 kind = "picture"
 default = true
-overlap = "Microsoft Raw Image Extension"
-patterns = []
+overlap = "DNG Decoder (built into Windows) and Microsoft Raw Image Extension"
+# The built-in DNG decoder renders only the embedded preview (852x640 for a 4032x3024 iPhone DNG):
+# selected by default anyway, full development by LibRaw (DECISIONS 2026-12-10).
+replace_windows = true
+patterns = [
+  { position = 0, pattern = "49492A00" },  # TIFF little-endian: QueryCapability refuses plain TIFF (DECISIONS 2026-12-10)
+  { position = 0, pattern = "4D4D002A" },  # TIFF big-endian
+]
 
 [[format]]
 id = "raw_panasonic"
@@ -438,20 +450,28 @@ mime = ["image/x-pentax-pef"]
 kind = "picture"
 default = true
 overlap = "Microsoft Raw Image Extension"
-patterns = []
+patterns = [
+  { position = 0, pattern = "49492A00" },  # TIFF little-endian: QueryCapability refuses plain TIFF (DECISIONS 2026-12-10)
+  { position = 0, pattern = "4D4D002A" },  # TIFF big-endian
+]
 
 [[format]]
 id = "raw_other"
-name = "Other RAW (SRW, X3F, 3FR, MEF, MOS, ERF, KDC, DCR, IIQ)"
+name = "Other RAW (SRW, 3FR, MEF, MOS, ERF, KDC, DCR, IIQ)"
 module = "raw"
 clsid = "{7B572849-0199-4BA4-9A47-FD7B4C7BF5D8}"      # decoder CLSID (OmniCodec)
 container = "{63EDC7FE-4514-437B-878A-CB804FC25DA1}"  # container format GUID (OmniCodec)
-extensions = [".srw", ".x3f", ".3fr", ".mef", ".mos", ".erf", ".kdc", ".dcr", ".iiq"]
+# .x3f (Sigma Foveon) removed: LibRaw 0.22 is built without X3F support (LIBRAW_USE_X3FTOOLS
+# off in the vcpkg port), see docs/notes/raw.md.
+extensions = [".srw", ".3fr", ".mef", ".mos", ".erf", ".kdc", ".dcr", ".iiq"]
 mime = ["image/x-dcraw"]
 kind = "picture"
 default = true
 overlap = "Microsoft Raw Image Extension"
-patterns = [{ position = 0, pattern = "464F5662" }]  # X3F: FOVb
+patterns = [
+  { position = 0, pattern = "49492A00" },  # TIFF little-endian: QueryCapability refuses plain TIFF (DECISIONS 2026-12-10)
+  { position = 0, pattern = "4D4D002A" },  # TIFF big-endian
+]
 
 # ---------------------------------------------------------------------------
 # pro

@@ -9,6 +9,7 @@ CMakeUserPresets.json
 # Test corpus (downloaded / personal files)
 /tests/corpus/*
 !/tests/corpus/README.md
+!/tests/corpus/fetch_raw.ps1
 # Generated sandbox config (contains absolute host paths)
 /tools/sandbox/omnicodec.wsb
 # Python

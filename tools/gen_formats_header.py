@@ -82,6 +82,9 @@ def generate(data: dict) -> str:
     w("    // Plugin files of which at least one must sit next to the module DLL (HEVC decoders for HEIC);")
     w("    // empty: none. Without one the format is neither selected nor registered (CLAUDE.md §3.3).")
     w("    std::span<const std::wstring_view> requiresAny;")
+    w("    // true: selected by default even when a working Windows decoder already claims the extension")
+    w("    // (that decoder is known to be incomplete, e.g. the built-in DNG decoder renders only the preview).")
+    w("    bool replaceWindows;")
     w("};")
     w("")
     w("struct Module")
@@ -129,7 +132,7 @@ def generate(data: dict) -> str:
         entries.append(
             f"    Format{{{cpp_string(fid)}, {cpp_string(fmt['name'], wide=True)}, {cpp_string(fmt['module'])}, "
             f"{'true' if is_wic else 'false'}, {clsid}, {container}, detail::f_{fid}_ext, detail::f_{fid}_mime, {patterns_span}, "
-            f"{kind}, {'true' if fmt['default'] else 'false'}, {pf_span}, {flags}, {cpp_string(fmt.get('overlap', ''), wide=True)}, {'true' if fmt.get('implemented', True) else 'false'}, {req_span}}},"
+            f"{kind}, {'true' if fmt['default'] else 'false'}, {pf_span}, {flags}, {cpp_string(fmt.get('overlap', ''), wide=True)}, {'true' if fmt.get('implemented', True) else 'false'}, {req_span}, {'true' if fmt.get('replace_windows', False) else 'false'}}},"
         )
     w("} // namespace detail")
     w("")

@@ -175,8 +175,9 @@ class WicDecoder final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IWIC
     IFACEMETHODIMP GetPreview(IWICBitmapSource** preview) noexcept override
     {
         RETURN_HR_IF_NULL(E_INVALIDARG, preview);
-        *preview = nullptr;
-        return WINCODEC_ERR_UNSUPPORTEDOPERATION;
+        const HRESULT hr = embeddedImage(Backend::EmbeddedImage::Preview, preview);
+        // No embedded image: keep the answer of decoders without preview support.
+        return hr == WINCODEC_ERR_CODECNOTHUMBNAIL ? WINCODEC_ERR_UNSUPPORTEDOPERATION : hr;
     }
 
     IFACEMETHODIMP GetColorContexts(UINT, IWICColorContext**, UINT* actual) noexcept override
@@ -189,7 +190,8 @@ class WicDecoder final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IWIC
 
     IFACEMETHODIMP GetThumbnail(IWICBitmapSource** thumbnail) noexcept override
     {
-        return embeddedThumbnail(thumbnail);
+        RETURN_HR_IF_NULL(E_INVALIDARG, thumbnail);
+        return embeddedImage(Backend::EmbeddedImage::Thumbnail, thumbnail);
     }
 
     IFACEMETHODIMP GetFrameCount(UINT* count) noexcept override
@@ -257,34 +259,33 @@ class WicDecoder final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IWIC
     }
     CATCH_RETURN()
 
-    // Embedded thumbnail of the file (Backend::thumbnail), decoded once and returned as a new
-    // IWICBitmap (a copy: the caller may keep it after the decoder is released).
-    HRESULT embeddedThumbnail(IWICBitmapSource** thumbnail) noexcept
+    // Embedded thumbnail or preview of the backend, as an IWICBitmap (pixels copied by WIC).
+    HRESULT embeddedImage(Backend::EmbeddedImage kind, IWICBitmapSource** result) noexcept
     try
     {
-        RETURN_HR_IF_NULL(E_INVALIDARG, thumbnail);
-        *thumbnail = nullptr;
-        auto lock = m_lock.lock_exclusive();
-        RETURN_HR_IF(WINCODEC_ERR_NOTINITIALIZED, !m_backend);
-        if (!m_thumbnail)
+        *result = nullptr;
+        ImageBuffer image;
         {
-            auto decoded = std::make_unique<ImageBuffer>();
-            RETURN_IF_FAILED_EXPECTED(m_backend->thumbnail(m_reader, *decoded));
-            RETURN_HR_IF(E_UNEXPECTED, decoded->format != PixelFormat::Bgra8 || decoded->width == 0 ||
-                                           decoded->height == 0 ||
-                                           decoded->pixels.size() < static_cast<size_t>(decoded->stride) * decoded->height);
-            m_thumbnail = std::move(decoded);
+            auto lock = m_lock.lock_exclusive();
+            RETURN_HR_IF(WINCODEC_ERR_NOTINITIALIZED, !m_backend);
+            const HRESULT hr = m_backend->embeddedImage(m_reader, kind, image);
+            if (FAILED(hr))
+            {
+                return hr;
+            }
         }
+        RETURN_HR_IF(E_UNEXPECTED, image.width == 0 || image.height == 0 ||
+                                       image.pixels.size() > std::numeric_limits<UINT>::max() ||
+                                       image.pixels.size() < static_cast<size_t>(image.stride) * image.height);
         wil::com_ptr_nothrow<IWICImagingFactory> factory;
         RETURN_IF_FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
                                           IID_PPV_ARGS(&factory)));
-        RETURN_HR_IF(E_UNEXPECTED, m_thumbnail->pixels.size() > std::numeric_limits<UINT>::max());
         wil::com_ptr_nothrow<IWICBitmap> bitmap;
-        RETURN_IF_FAILED(factory->CreateBitmapFromMemory(
-            m_thumbnail->width, m_thumbnail->height, GUID_WICPixelFormat32bppBGRA, m_thumbnail->stride,
-            static_cast<UINT>(m_thumbnail->pixels.size()), reinterpret_cast<BYTE*>(m_thumbnail->pixels.data()),
-            &bitmap));
-        return bitmap->QueryInterface(IID_PPV_ARGS(thumbnail));
+        RETURN_IF_FAILED(factory->CreateBitmapFromMemory(image.width, image.height, toWicGuid(image.format),
+                                                         image.stride, static_cast<UINT>(image.pixels.size()),
+                                                         reinterpret_cast<BYTE*>(image.pixels.data()), &bitmap));
+        *result = bitmap.detach();
+        return S_OK;
     }
     CATCH_RETURN()
 
@@ -301,7 +302,6 @@ class WicDecoder final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IWIC
     StreamReader m_reader;
     std::unique_ptr<Backend> m_backend;
     std::vector<std::unique_ptr<ImageBuffer>> m_frames;
-    std::unique_ptr<ImageBuffer> m_thumbnail;
     com::ModuleReference m_module;
 };
 
@@ -341,14 +341,14 @@ IFACEMETHODIMP WicFrame::CopyPixels(const WICRect* rect, UINT stride, UINT buffe
 
 IFACEMETHODIMP WicFrame::GetThumbnail(IWICBitmapSource** thumbnail) noexcept
 {
-    // The embedded thumbnail belongs to the file: only the first frame exposes it.
     RETURN_HR_IF_NULL(E_INVALIDARG, thumbnail);
     *thumbnail = nullptr;
+    // Embedded thumbnails describe the main image: only the first frame has one.
     if (m_index != 0)
     {
         return WINCODEC_ERR_CODECNOTHUMBNAIL;
     }
-    return m_decoder->embeddedThumbnail(thumbnail);
+    return m_decoder->embeddedImage(Backend::EmbeddedImage::Thumbnail, thumbnail);
 }
 
 IFACEMETHODIMP WicFrame::GetColorContexts(UINT count, IWICColorContext** contexts, UINT* actual) noexcept

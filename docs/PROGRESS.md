@@ -95,7 +95,14 @@ Dernière mise à jour : 2026-12-10.
 
 Développement en parallèle (branches `module/*`, voir `docs/DECISIONS.md` 2026-12-10) : `heif` ici,
 `raw`, `pro`, `layers`, `vector` dans des copies de travail séparées, fusionnées après relecture
-(`layers`, `pro`, `vector` fusionnées le 2026-12-10 ; notes détaillées dans `docs/notes/`).
+(`layers`, `pro`, `vector`, `raw` fusionnées le 2026-12-10 ; notes détaillées dans `docs/notes/`).
+
+État vérifié (2026-12-10) : preset `dev` 39/39 (legacy, web, heif + HEVC, raw, pro, layers, vector) ; preset `release`
+(legacy, web, heif, pro, layers, vector) 18/18 ; **Bac à sable** : 244/244 vérifications (enregistrement réel, WIC
+choisit nos décodeurs, formats de Windows intacts, registre identique après désinstallation). `raw` et HEIC (plugin
+HEVC) : Bac à sable **299/299** avec les sept modules et `heif-ffmpegdec.dll` (preset `release -WithHevc`) :
+RAW réels (CR2, CR3, NEF, ARW, ORF, RAF, RW2, PEF, SRW) décodés par nos décodeurs, DNG laissé au « DNG Decoder »
+de Windows (sélection par défaut), HEIC décodé par le nôtre, TIFF ordinaires toujours à Windows.
 
 | Élément | État | Tests | Remarques |
 |---|---|---|---|
@@ -121,6 +128,7 @@ Développement en parallèle (branches `module/*`, voir `docs/DECISIONS.md` 2026
 | pro | DPX | ⏳ décodage OK | 12 fichiers | RGB/RGBA/ABGR/luma 8–16 bits, valeurs de code (log → linéaire à faire, écart §18) |
 | vector | SVG / SVGZ | ⏳ décodage OK | `vector.e2e` 14 fichiers + 14 piégés, aucune ressource externe lue, fuzz 20 s + 3 min | resvg 0.51 (port overlay, correctif `<image>`), grand côté ≤ 4096, polices système. Miniatures floues sans `IWICBitmapSourceTransform`. Une panique Rust arrêterait l'hôte. Détails : `docs/notes/vector.md` |
 | vector | AI / EPS | ❌ pas commencé | — | `implemented = false` |
+| raw | CR2/CR3/CRW, NEF/NRW, ARW/SRF/SR2, ORF, RAF, DNG, RW2/RWL, PEF, SRW/3FR/MEF/MOS/ERF/KDC/DCR/IIQ | ⏳ décodage OK | `raw.e2e` 10 fichiers réels (raw.pixls.us, CC0, `tests/corpus/fetch_raw.ps1`) identiques à LibRaw direct, orientations 6/8, 26 corrompus/tronqués, fuzz 20 s + 600 s | LibRaw 0.22.3 (CDDL), développement complet 8 bits sRGB, miniature/aperçu embarqués (JPEG via WIC). `.x3f` retiré (LibRaw sans X3F). Motifs TIFF ajoutés (Bac à sable OK). Manque : EXIF/XMP, demi-taille pour miniatures, DNG avec perte/JXL, Bac à sable, Explorateur. Sur cette machine le décodeur Raw de Microsoft et le « DNG Decoder » intégré prennent déjà toutes les extensions : rien n'est coché par défaut. Détails : `docs/notes/raw.md` |
 
 ### Limites connues (heif)
 

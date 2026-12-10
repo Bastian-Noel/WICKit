@@ -21,6 +21,8 @@
 | zlib — Jean-loup Gailly, Mark Adler | Zlib | Lié dans `img_layers.dll` et `img_vector.dll` |
 | resvg / usvg / svgtypes 0.51.0 — the Resvg Authors | Apache-2.0 OR MIT (MIT retenu) | API C liée dans `img_vector.dll` ; port overlay modifié (`ports/resvg` : `<image>` ne lit aucun fichier) |
 | Crates Rust de resvg (tiny-skia BSD-3-Clause, arrayref BSD-2-Clause, foldhash et slotmap Zlib, yoke et zerofrom Unicode-3.0, autres MIT et/ou Apache-2.0) | voir `share/resvg/crates.txt` du port | Liées dans `img_vector.dll` ; aucune licence copyleft |
+| LibRaw 0.22.3 — LibRaw LLC (inclut du code de dcraw, DCB/FBDD BSD-3-Clause, extraits du SDK DNG d'Adobe MIT) | CDDL-1.0 (double licence LGPL-2.1/CDDL, CDDL retenue) | Lié statiquement dans `img_raw.dll` ; COPYRIGHT et LICENSE.CDDL à joindre |
+| Little CMS (lcms2) — Marti Maria | MIT | Dépendance de LibRaw, liée dans `img_raw.dll` |
 | KImageFormats — KDE | LGPL-2.0-or-later | Lu seulement pour des cas limites (PSD, HDR) ; aucun code repris |
 | libavif — AOMedia | BSD-2-Clause | Seulement dans l'outil de test `make_heif_samples`, jamais distribué |
 | libaom — AOMedia | BSD-2-Clause | Seulement dans l'outil de test `make_heif_samples`, jamais distribué |

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Real registration test of the legacy, web, heif, pro, layers and vector modules in Windows Sandbox (CLAUDE.md §2 rule 6).
+    Real registration test of the legacy, web, heif, raw, pro, layers and vector modules in Windows Sandbox (CLAUDE.md §2 rule 6).
 
 .DESCRIPTION
     Starts a disposable sandbox (networking off, package read-only), runs
@@ -69,18 +69,30 @@ foreach ($m in 'web', 'heif') {
     $dirSamples = Join-Path $build "modules\$m\e2e_work\samples"
     if (Test-Path $dirSamples) {
         New-Item -ItemType Directory -Force (Join-Path $inputDir 'web') | Out-Null
-        Get-ChildItem $dirSamples -File | Where-Object { $_.Extension -in '.webp', '.jxl', '.flif', '.avif' } |
+        Get-ChildItem $dirSamples -File | Where-Object { $_.Extension -in '.webp', '.jxl', '.flif', '.avif', '.heic' } |
             Copy-Item -Destination (Join-Path $inputDir 'web')
     }
+}
+
+# img_raw: real camera files of the corpus (tests/corpus/fetch_raw.ps1) that raw.e2e decoded
+# (<name>.png in e2e_work). Windows may already decode some (DNG, Microsoft Raw extension): they go
+# with the web/heif samples, whose default selection is checked against the decoder Windows had.
+$rawCorpus = Join-Path $env:LOCALAPPDATA 'OmniCodec\corpus\raw'
+$rawWork = Join-Path $build 'modules\raw\e2e_work'
+if ((Test-Path $rawCorpus) -and (Test-Path $rawWork)) {
+    New-Item -ItemType Directory -Force (Join-Path $inputDir 'web') | Out-Null
+    Get-ChildItem $rawCorpus -File | Where-Object { Test-Path (Join-Path $rawWork "$($_.Name).png") } |
+        Copy-Item -Destination (Join-Path $inputDir 'web')
 }
 
 # Extensions and CLSIDs of the tested modules (implemented formats only), from formats.toml.
 $py = @'
 import json, sys, tomllib
 data = tomllib.load(open(sys.argv[1], "rb"))
-fmts = [f for f in data["format"] if f["module"] in ("legacy", "web", "heif", "pro", "layers", "vector") and f.get("implemented", True)]
+fmts = [f for f in data["format"] if f["module"] in ("legacy", "web", "heif", "raw", "pro", "layers", "vector") and f.get("implemented", True)]
 print(json.dumps({"extensions": sorted({e for f in fmts for e in f["extensions"]}),
-                  "clsids": [f["clsid"] for f in fmts]}))
+                  "clsids": [f["clsid"] for f in fmts],
+                  "replace": sorted({e for f in fmts if f.get("replace_windows") for e in f["extensions"]})}))
 '@
 $targets = $py | python -I - (Join-Path $Root 'formats.toml')
 if ($LASTEXITCODE -ne 0) { throw 'cannot read formats.toml' }

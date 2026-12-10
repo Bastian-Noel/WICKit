@@ -16,6 +16,7 @@
 #include "omni/core/registration.h"
 #include "omni/core/registry.h"
 #include "omni/core/text.h"
+#include "omni/core/wic_inventory.h"
 
 using namespace omni;
 using reg::Hive;
@@ -81,6 +82,15 @@ void testPlan()
     EXPECT(std::ranges::find(heifDefaults, L".avif") != heifDefaults.end());
     const std::vector<std::wstring> heicExt{L".heic"};
     EXPECT(registration::planModule("heif", noPlugin, heicExt, plan) == HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND));
+
+    // DNG is declared replace_windows: selected by default even where Windows' built-in DNG decoder
+    // claims .dng (it renders only the embedded preview). Holds on any machine.
+    EXPECT(formats::find("raw_dng") != nullptr && formats::find("raw_dng")->replaceWindows);
+    {
+        const auto rawDefaults =
+            registration::defaultExtensionsForMachine("raw", L"C:\\OmniCodec\\modules\\img_raw.dll", nullptr);
+        EXPECT(std::ranges::find(rawDefaults, std::wstring(L".dng")) != rawDefaults.end());
+    }
 
     // TGA with two of its four extensions, plus PGM: two decoders, four extensions.
     const std::vector<std::wstring> exts{L".tga", L".VST", L".pgm"};

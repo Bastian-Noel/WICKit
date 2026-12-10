@@ -438,9 +438,11 @@ class ZipImageBackend final : public Backend
     CATCH_RETURN()
 
     // The thumbnail is only a preview: never used in place of a missing merged image.
-    HRESULT thumbnail(StreamReader& stream, ImageBuffer& out) noexcept override
+    HRESULT embeddedImage(StreamReader& stream, EmbeddedImage kind, ImageBuffer& out) noexcept override
     try
     {
+        // One small embedded image: the thumbnail; no separate preview.
+        RETURN_HR_IF_EXPECTED(WINCODEC_ERR_CODECNOTHUMBNAIL, kind != EmbeddedImage::Thumbnail);
         ZipArchive zip;
         RETURN_IF_FAILED(zip.open(stream));
         const HRESULT found = zip.openEntry(m_kind.thumbnail);

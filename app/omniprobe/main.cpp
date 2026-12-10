@@ -477,8 +477,8 @@ int probe(const Options& opt, IWICImagingFactory* factory)
         throw ProbeError{std::format("frame {} out of range", opt.frame), E_INVALIDARG, kUsage};
     }
 
+    // HRESULT stored first: the order in which function arguments are evaluated is unspecified.
     wil::com_ptr_nothrow<IWICBitmapSource> containerThumb;
-    // The HRESULT is taken before reading the pointer: argument evaluation order is unspecified.
     const HRESULT containerThumbHr = decoder->GetThumbnail(&containerThumb);
     printThumbnail("thumbnail     ", containerThumbHr, containerThumb.get());
 

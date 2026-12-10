@@ -39,12 +39,17 @@ class Backend
         return S_FALSE;
     }
 
-    // Embedded thumbnail (CLAUDE.md §7.2), decoded to 32bppBGRA. Called after open(); the result is
-    // cached by the WIC layer. WINCODEC_ERR_CODECNOTHUMBNAIL when the file has none.
-    virtual HRESULT thumbnail(StreamReader& stream, ImageBuffer& out) noexcept
+    // Image stored in the file besides the main frame (CLAUDE.md §7.2, "miniature embarquée"),
+    // already oriented like decodeFrame's output. Thumbnail: the smallest one that still makes
+    // a useful thumbnail; Preview: the largest one. WINCODEC_ERR_CODECNOTHUMBNAIL when the
+    // file (or the backend) has none.
+    enum class EmbeddedImage : uint8_t
     {
-        (void)stream;
-        (void)out;
+        Thumbnail,
+        Preview,
+    };
+    virtual HRESULT embeddedImage(StreamReader& /*stream*/, EmbeddedImage /*kind*/, ImageBuffer& /*out*/) noexcept
+    {
         return WINCODEC_ERR_CODECNOTHUMBNAIL;
     }
 };

@@ -386,3 +386,25 @@ Conséquences : petits SVG (icônes 16–48 px) rendus à leur taille : miniatur
 Contexte : §18 prévoit une conversion log → linéaire pour DPX ; l'agent `pro` a restitué les valeurs de code.
 Décision : valeurs de code telles quelles pour l'instant (raisons ci-dessus) ; la conversion Cineon, avec ses paramètres
 noir/blanc lus dans l'en-tête, reste à faire et est listée dans `PROGRESS.md`.
+
+## 2026-12-10 — Images embarquées : une seule interface dans `core` (fusion raw + layers)
+Contexte : les agents `raw` et `layers` ont chacun ajouté une interface de miniature (`Backend::embeddedImage(kind)`
+et `Backend::thumbnail`).
+Décision : on garde `Backend::embeddedImage(StreamReader&, EmbeddedImage::Thumbnail|Preview, ImageBuffer&)`
+(miniature et aperçu, tout format de pixels) ; les backends PSD/ORA/KRA ne renvoient que `Thumbnail`.
+`GetPreview` sans image embarquée garde `WINCODEC_ERR_UNSUPPORTEDOPERATION`.
+Alternatives écartées : `Backend::thumbnail` (BGRA seulement, pas d'aperçu).
+Conséquences : l'image embarquée n'est plus mise en cache par le décodeur (décodée à chaque appel ; WIC appelle
+rarement deux fois). Le harnais de fuzzing appelle les deux.
+
+## 2026-12-10 — RAW : développement 8 bits sRGB, motifs TIFF en attente
+Contexte : fusion de `module/raw` (détails et proposition complète : `docs/notes/raw.md` §3 et §6).
+Décision : développement complet LibRaw (balance des blancs de l'appareil, courbe sRGB, AHD, luminosité auto), sortie
+32bppBGRA seulement ; un décodeur WIC par famille de marques ; miniature (plus petite ≥ 256 px) et aperçu (plus grand)
+embarqués. Motifs `II*\0`/`MM\0*` ajoutés aux RAW basés sur TIFF (Nikon, Sony, DNG, Pentax, autres) : sans eux WIC ne
+proposait jamais NEF/ARW/PEF/SRW à nos décodeurs (Bac à sable). Notre `QueryCapability` refuse un TIFF ordinaire :
+vérifié au Bac à sable avec trois TIFF écrits par WIC (sans compression, LZW, ZIP 48 bits), toujours décodés par le
+décodeur TIFF de Windows. Coût : chaque TIFF ouvert via WIC passe aussi par notre `QueryCapability` (lecture de
+l'en-tête). Non vérifié : TIFF gros-boutiste (WIC n'en écrit pas), arbitrage avec l'extension Raw de Microsoft.
+Questions ouvertes (à trancher par l'humain) : cocher `.dng` par défaut malgré le « DNG Decoder » intégré qui ne rend
+que l'aperçu embarqué (852×640 au lieu de 4032×3024) ; sortie 16 bits en option.

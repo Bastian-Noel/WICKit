@@ -399,9 +399,11 @@ class PsdBackend final : public Backend
     }
     CATCH_RETURN()
 
-    HRESULT thumbnail(StreamReader& stream, ImageBuffer& out) noexcept override
+    HRESULT embeddedImage(StreamReader& stream, EmbeddedImage kind, ImageBuffer& out) noexcept override
     try
     {
+        // One small embedded image: the thumbnail; no separate preview.
+        RETURN_HR_IF_EXPECTED(WINCODEC_ERR_CODECNOTHUMBNAIL, kind != EmbeddedImage::Thumbnail);
         RETURN_HR_IF(WINCODEC_ERR_CODECNOTHUMBNAIL, m_thumbnailSize == 0);
         std::vector<std::byte> data(m_thumbnailSize);
         RETURN_IF_FAILED(stream.readAt(m_thumbnailOffset, data));
