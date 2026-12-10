@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end test of a decoder DLL loaded unregistered: img_web (WebP, JPEG XL, FLIF), img_heif (AVIF).
+"""End-to-end test of a decoder DLL loaded unregistered: img_web (WebP, JPEG XL, FLIF), img_heif (AVIF, HEIC, BPG).
 
 make_web_samples (libwebp / libjxl encoders) writes the test files and manifest.json with the
 expected pixels. For each file omniprobe decodes every frame through the DLL (inproc mode) and
@@ -9,6 +9,7 @@ writes a PNG that must match:
     "tolerance" of the decoder Windows itself uses when it has one that works.
 When Windows has its own decoder for the format (WebP, JPEG XL on Windows 11), every file is also
 compared with it, which checks the generator as well. Corrupt and truncated files must fail cleanly.
+The container thumbnail size is checked when the manifest gives one ("thumbnail": "WxH").
 Files also seed the fuzz corpora (<work>/fuzz_<format>).
 
 Usage: python -I test_web.py <omniprobe.exe> <module.dll> <formats.toml> <sample generator.exe> <work dir>
@@ -74,6 +75,16 @@ def bad_cases(samples: Path, manifest) -> list[tuple[str, str, bytes]]:
     out.append(("ftyp_only.avif", "avif", bytes.fromhex("0000001C667479706176696600000000617669666D696631") + b"\x00" * 4))
     out.append(("junk_meta.avif", "avif", bytes.fromhex("0000001C667479706176696600000000617669666D696631")
                 + bytes.fromhex("FFFFFFF06D657461") + bytes(range(64))))
+    # BPG (img_heif): junk after the magic, absurd size, extension length past the end, and a valid
+    # file announced as 14 bits (beyond libavcodec's 12 bits).
+    out.append(("junk.bpg", "bpg", bytes.fromhex("425047FB") + bytes(range(255, 0, -3))))
+    out.append(("huge.bpg", "bpg", bytes.fromhex("425047FB" "6000" "8FFFFFFF7F" "8FFFFFFF7F" "00") + bytes(64)))
+    out.append(("bad_ext.bpg", "bpg", bytes.fromhex("425047FB" "6008" "03" "02" "00" "8FFFFFFF7F") + bytes(32)))
+    opaque_bpg = samples / "rgb_opaque.bpg"
+    if opaque_bpg.exists():
+        data = bytearray(opaque_bpg.read_bytes())
+        data[4] = (data[4] & 0xF0) | 6  # bit_depth_minus_8 = 6: 14 bits
+        out.append(("depth14.bpg", "bpg", bytes(data)))
     # Keep only the formats this run covers (the script serves img_web and img_heif).
     present = {case["format"] for case in manifest["cases"]}
     return [c for c in out if c[1] in present]
@@ -136,6 +147,8 @@ def main() -> int:
             expect(f"frames        : {frame_count}" in res.stdout, f"{name}: {frame_count} frame(s)")
             if "pixel_format" in case:
                 expect(f"pixel format  : {case['pixel_format']}" in res.stdout, f"{name}: pixel format {case['pixel_format']}")
+            if "thumbnail" in case:
+                expect(f"thumbnail     : {case['thumbnail']}" in res.stdout, f"{name}: thumbnail {case['thumbnail']}")
             if case.get("icc"):
                 expect("color [0]     : ICC profile" in res.stdout, f"{name}: ICC profile exposed")
             elif index == 0:

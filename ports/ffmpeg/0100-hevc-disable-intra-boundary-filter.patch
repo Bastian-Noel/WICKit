@@ -1,0 +1,23 @@
+--- a/libavcodec/hevc/pred_template.c
++++ b/libavcodec/hevc/pred_template.c
+@@ -379,6 +379,20 @@
+         s->hpc.pred_angular[log2_size - 2]((uint8_t *)src, (uint8_t *)top,
+                                            (uint8_t *)left, stride, c_idx,
+                                            mode);
++        /* H.265 8.4.4.2.6: disableIntraBoundaryFilter is 1 when
++         * implicit_rdpcm_enabled_flag and cu_transquant_bypass_flag are both 1
++         * (lossless RExt streams): no edge filter for the vertical and
++         * horizontal modes, undo the one pred_angular applied. */
++        if (sps->implicit_rdpcm_enabled && lc->cu.cu_transquant_bypass_flag &&
++            c_idx == 0 && size < 32) {
++            if (mode == 26) {
++                for (i = 0; i < size; i++)
++                    POS(0, i) = top[0];
++            } else if (mode == 10) {
++                for (i = 0; i < size; i++)
++                    POS(i, 0) = left[0];
++            }
++        }
+         break;
+     }
+ }

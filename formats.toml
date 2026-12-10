@@ -322,11 +322,13 @@ mime = ["image/bpg"]
 kind = "picture"
 default = true
 patterns = [{ position = 0, pattern = "425047FB" }]
+pixel_formats = ["bgra8", "rgba16"]
+animation = true
+requires_any = ["heif-ffmpegdec.dll"]  # HEVC decoder plugin (CLAUDE.md §3.3, docs/notes/bpg.md)
 
 # ---------------------------------------------------------------------------
 # raw (TIFF-based RAW files have no pattern: the signature is the TIFF one)
 # ---------------------------------------------------------------------------
-implemented = false  # libbpg overlay port not written yet
 
 [[format]]
 id = "raw_canon"
@@ -573,7 +575,7 @@ mime = ["image/x-xcf"]
 kind = "picture"
 default = true
 patterns = [{ position = 0, pattern = "67696D7020786366" }]  # "gimp xcf"
-implemented = false  # no decoder in img_layers.dll yet (docs/notes/layers.md)
+pixel_formats = ["bgra8", "rgba16", "rgbahalf", "rgbafloat"]
 
 [[format]]
 id = "kra"

@@ -83,6 +83,37 @@ void testPlan()
     const std::vector<std::wstring> heicExt{L".heic"};
     EXPECT(registration::planModule("heif", noPlugin, heicExt, plan) == HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND));
 
+    // BPG decodes its HEVC bitstream with the same plugin: same rule (docs/notes/bpg.md).
+    const formats::Format* bpg = formats::find("bpg");
+    EXPECT(bpg != nullptr && bpg->implemented && !registration::formatAvailable(*bpg, noPlugin));
+    EXPECT(std::ranges::find(heifDefaults, L".bpg") == heifDefaults.end());
+    const std::vector<std::wstring> bpgExt{L".bpg"};
+    EXPECT(registration::planModule("heif", noPlugin, bpgExt, plan) == HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND));
+    {
+        // With the plugin file next to the module, .bpg is selected and planned (one decoder).
+        wchar_t temp[MAX_PATH] = {};
+        EXPECT(GetTempPathW(MAX_PATH, temp) > 0);
+        const std::wstring folder = std::wstring(temp) + L"omni_bpg_plan_" + std::to_wstring(GetCurrentProcessId()) + L"\\";
+        CreateDirectoryW(folder.c_str(), nullptr);
+        const std::wstring pluginPath = folder + L"heif-ffmpegdec.dll";
+        const HANDLE file = CreateFileW(pluginPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        EXPECT(file != INVALID_HANDLE_VALUE);
+        if (file != INVALID_HANDLE_VALUE)
+        {
+            CloseHandle(file);
+        }
+        const std::wstring withPlugin = folder + L"img_heif.dll";
+        EXPECT(registration::formatAvailable(*bpg, withPlugin));
+        const auto withDefaults = registration::defaultExtensions("heif", withPlugin);
+        EXPECT(std::ranges::find(withDefaults, L".bpg") != withDefaults.end());
+        registration::ModulePlan bpgPlan;
+        EXPECT(SUCCEEDED(registration::planModule("heif", withPlugin, bpgExt, bpgPlan)));
+        EXPECT(bpgPlan.ownedKeys.size() == 2); // CLSID key + category instance
+        EXPECT(bpgPlan.extensions.size() == 1);
+        DeleteFileW(pluginPath.c_str());
+        RemoveDirectoryW(folder.c_str());
+    }
+
     // DNG is declared replace_windows: selected by default even where Windows' built-in DNG decoder
     // claims .dng (it renders only the embedded preview). Holds on any machine.
     EXPECT(formats::find("raw_dng") != nullptr && formats::find("raw_dng")->replaceWindows);

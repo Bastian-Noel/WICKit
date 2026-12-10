@@ -18,4 +18,8 @@ std::unique_ptr<Backend> createOraBackend();
 // Krita (.kra): mergedimage.png, preview.png as embedded thumbnail.
 std::unique_ptr<Backend> createKraBackend();
 
+// GIMP XCF: composite of the visible layers (modes, opacity, masks, groups), RLE / zlib tiles, XCF 0 to 27,
+// 8/16/32-bit integer, half, float and double precisions, RGB, grayscale and indexed, ICC parasite.
+std::unique_ptr<Backend> createXcfBackend();
+
 } // namespace omni::layers

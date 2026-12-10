@@ -22,15 +22,16 @@ constexpr const formats::Format& format(std::string_view id)
     return *formats::find(id);
 }
 
-// XCF is declared in formats.toml (implemented = false) but has no decoder yet: no class here.
 constexpr DecoderDescription kPsd{&format("psd").clsid, &format("psd").container, &omni::layers::createPsdBackend};
 constexpr DecoderDescription kOra{&format("ora").clsid, &format("ora").container, &omni::layers::createOraBackend};
 constexpr DecoderDescription kKra{&format("kra").clsid, &format("kra").container, &omni::layers::createKraBackend};
+constexpr DecoderDescription kXcf{&format("xcf").clsid, &format("xcf").container, &omni::layers::createXcfBackend};
 
 constexpr std::array kClasses{
     omni::com::ClassEntry{kPsd.clsid, &omni::createDecoder<kPsd>},
     omni::com::ClassEntry{kOra.clsid, &omni::createDecoder<kOra>},
     omni::com::ClassEntry{kKra.clsid, &omni::createDecoder<kKra>},
+    omni::com::ClassEntry{kXcf.clsid, &omni::createDecoder<kXcf>},
 };
 
 } // namespace

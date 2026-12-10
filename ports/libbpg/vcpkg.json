@@ -1,0 +1,13 @@
+{
+  "name": "libbpg",
+  "version": "0.9.8",
+  "description": "BPG encoder of libbpg (bpgenc + the JCTVC HM encoder), built as a static library for OmniCodec test sample generation only. The libbpg decoder (LGPL fork of FFmpeg's HEVC decoder) and the x265 glue (GPL) are not built.",
+  "homepage": "https://bellard.org/bpg/",
+  "license": "MIT AND BSD-3-Clause",
+  "supports": "windows",
+  "dependencies": [
+    "libjpeg-turbo",
+    "libpng",
+    { "name": "vcpkg-cmake", "host": true }
+  ]
+}

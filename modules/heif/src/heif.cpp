@@ -19,76 +19,19 @@
 #include <algorithm>
 #include <cstring>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <vector>
 
 #include <wil/result_macros.h>
 
 #include "heif/backends.h"
+#include "library.h"
 #include "omni/core/side_by_side.h"
 
 namespace omni::heif
 {
 namespace
 {
-
-// --------------------------------------------------------------------------------- library
-
-struct Library
-{
-    HRESULT status = E_UNEXPECTED;
-};
-
-// Loads heif.dll, initializes libheif once per process, then loads the decoder plugins by full
-// path. Never undone: heif.dll stays loaded with the module (heif_deinit at DLL unload would race
-// with other threads still inside libheif).
-HRESULT initLibrary() noexcept
-{
-    static Library library;
-    static std::once_flag once;
-    try
-    {
-        std::call_once(once, [] {
-            if (loadSideBySide(L"heif.dll") == nullptr)
-            {
-                library.status = WINCODEC_ERR_COMPONENTINITIALIZEFAILURE;
-                return;
-            }
-            if (heif_init(nullptr).code != heif_error_Ok)
-            {
-                library.status = WINCODEC_ERR_COMPONENTINITIALIZEFAILURE;
-                return;
-            }
-            // heif_load_plugin() uses LoadLibraryA: pass the full path in the ANSI code page and
-            // refuse a folder that cannot be represented in it.
-            const std::wstring folder = thisModuleFolder();
-            for (const wchar_t* plugin : {L"heif-dav1d.dll", L"heif-ffmpegdec.dll"})
-            {
-                const std::wstring path = folder + plugin;
-                BOOL lossy = FALSE;
-                const int n = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, path.c_str(), -1, nullptr, 0, nullptr, &lossy);
-                if (n <= 0 || lossy)
-                {
-                    continue;
-                }
-                std::string ansi(static_cast<size_t>(n), '\0');
-                WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, path.c_str(), -1, ansi.data(), n, nullptr, &lossy);
-                if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES)
-                {
-                    const heif_plugin_info* info = nullptr;
-                    (void)heif_load_plugin(ansi.c_str(), &info); // a missing codec shows up at decode time
-                }
-            }
-            library.status = S_OK;
-        });
-    }
-    catch (...)
-    {
-        return E_OUTOFMEMORY;
-    }
-    return library.status;
-}
 
 // ---------------------------------------------------------------------------------- reader
 

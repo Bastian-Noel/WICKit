@@ -25,11 +25,13 @@ constexpr const formats::Format& format(std::string_view id)
 constexpr DecoderDescription kHeic{&format("heic").clsid, &format("heic").container, &omni::heif::createHeifBackend};
 constexpr DecoderDescription kHeif{&format("heif").clsid, &format("heif").container, &omni::heif::createHeifBackend};
 constexpr DecoderDescription kAvif{&format("avif").clsid, &format("avif").container, &omni::heif::createHeifBackend};
+constexpr DecoderDescription kBpg{&format("bpg").clsid, &format("bpg").container, &omni::heif::createBpgBackend};
 
 constexpr std::array kClasses{
     omni::com::ClassEntry{kHeic.clsid, &omni::createDecoder<kHeic>},
     omni::com::ClassEntry{kHeif.clsid, &omni::createDecoder<kHeif>},
     omni::com::ClassEntry{kAvif.clsid, &omni::createDecoder<kAvif>},
+    omni::com::ClassEntry{kBpg.clsid, &omni::createDecoder<kBpg>},
 };
 
 } // namespace

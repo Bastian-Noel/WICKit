@@ -1,4 +1,5 @@
-"""Minimal PNG reader for tests: non-interlaced, gray/RGB/gray+alpha/RGBA, 8 or 16 bits.
+"""Minimal PNG reader for tests: non-interlaced, gray/RGB/gray+alpha/RGBA, 8 or 16 bits, and palette
+(1, 2, 4 or 8 bits, tRNS applied; returned as 8-bit RGBA).
 
 Returns (width, height, depth, rows) where rows[y][x] is an (r, g, b, a) tuple at the
 file's bit depth (a = max value when the file has no alpha).
@@ -46,6 +47,7 @@ def read_png(path: Path) -> tuple[int, int, int, list[list[tuple[int, int, int, 
         raise ValueError("not a PNG file")
     pos, idat = 8, b""
     width = height = depth = color = None
+    palette, trns = b"", b""
     while pos < len(raw):
         length, kind = struct.unpack(">I4s", raw[pos : pos + 8])
         body = raw[pos + 8 : pos + 8 + length]
@@ -55,7 +57,13 @@ def read_png(path: Path) -> tuple[int, int, int, list[list[tuple[int, int, int, 
                 raise ValueError("interlaced PNG not supported")
         elif kind == b"IDAT":
             idat += body
+        elif kind == b"PLTE":
+            palette = body
+        elif kind == b"tRNS":
+            trns = body
         pos += 12 + length
+    if color == 3:
+        return _read_palette(width, height, depth, zlib.decompress(idat), palette, trns)
     if depth not in (8, 16) or color not in CHANNELS:
         raise ValueError(f"unsupported PNG depth={depth} color={color}")
     channels = CHANNELS[color]
@@ -82,3 +90,24 @@ def read_png(path: Path) -> tuple[int, int, int, list[list[tuple[int, int, int, 
                 row.append(tuple(s))
         rows.append(row)
     return width, height, depth, rows
+
+
+def _read_palette(width, height, depth, data, palette, trns):
+    if depth not in (1, 2, 4, 8) or not palette or len(palette) % 3:
+        raise ValueError(f"unsupported palette PNG depth={depth}")
+    stride = (width * depth + 7) // 8
+    lines = _unfilter(data, height, stride, 1)
+    per_byte = 8 // depth
+    mask = (1 << depth) - 1
+    rows = []
+    for line in lines:
+        row = []
+        for x in range(width):
+            byte = line[x // per_byte]
+            index = (byte >> ((per_byte - 1 - x % per_byte) * depth)) & mask
+            if 3 * index + 2 >= len(palette):
+                raise ValueError(f"palette index {index} out of range")
+            alpha = trns[index] if index < len(trns) else 255
+            row.append((palette[3 * index], palette[3 * index + 1], palette[3 * index + 2], alpha))
+        rows.append(row)
+    return width, height, 8, rows

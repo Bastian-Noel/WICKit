@@ -20,11 +20,12 @@
       ]
     },
     "heif": {
-      "description": "img_heif: HEIC, HEIF, AVIF, BPG. Test sample encoders only, never next to the DLL: libavif + aom (AVIF), libheif[hevc] (heif-x265.dll plugin, GPL). libyuv[jpeg]: libavif.pc requires libjpeg",
+      "description": "img_heif: HEIC, HEIF, AVIF, BPG. Test sample encoders only, never next to the DLL: libavif + aom (AVIF), libheif[hevc] (heif-x265.dll plugin, GPL), libbpg (overlay port: BPG encoder only, MIT + BSD-3-Clause). libyuv[jpeg]: libavif.pc requires libjpeg",
       "dependencies": [
         { "name": "libheif", "default-features": false, "features": [ "dav1d", "hevc" ] },
         { "name": "libavif", "features": [ "aom" ] },
-        { "name": "libyuv", "features": [ "jpeg" ] }
+        { "name": "libyuv", "features": [ "jpeg" ] },
+        "libbpg"
       ]
     },
     "raw": {

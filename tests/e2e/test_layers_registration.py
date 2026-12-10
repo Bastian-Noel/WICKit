@@ -2,14 +2,14 @@
 """Registration of img_layers in a test root (HKCU\\Software\\OmniCodecTest-layers-<pid>): nothing written to HKLM.
 
 Checks what is specific to img_layers (the generic round trip is test_registration.py):
-  1. an unknown extension is refused and nothing is written; .xcf (implemented = false) is refused;
-  2. default selection: PSD/PSB, ORA and KRA are selected unless a working Windows decoder already
+  1. an unknown extension is refused and nothing is written;
+  2. default selection: PSD/PSB, ORA, KRA and XCF are selected unless a working Windows decoder already
      handles them (none expected), and the choice follows what WIC decodes;
-  3. install: decoder keys, pixel formats, patterns, InprocServer32; XCF never registered;
+  3. install: decoder keys, pixel formats, patterns, InprocServer32;
   4. uninstall leaves the test root empty.
 
 Usage: python -I test_layers_registration.py <omnicodec.exe> <modules dir> <formats.toml> <omniprobe.exe>
-       <layers.e2e samples dir> <work dir>
+       <layers.e2e samples dir> <layers.xcf.e2e samples dir> <work dir>
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ CLASSES = ROOT + r"\Classes"
 PIXEL_FORMATS = {
     "bgra8": "{6FDDC324-4E03-4BFE-B185-3D77768DC90F}",
     "rgba16": "{6FDDC324-4E03-4BFE-B185-3D77768DC916}",
+    "rgbahalf": "{6FDDC324-4E03-4BFE-B185-3D77768DC93A}",
     "rgbafloat": "{6FDDC324-4E03-4BFE-B185-3D77768DC919}",
 }
 
@@ -70,7 +71,7 @@ def windows_decodes(probe: Path, sample: Path) -> bool:
 
 
 def main() -> int:
-    exe, modules_dir, formats_toml, probe, samples, work = (Path(a) for a in sys.argv[1:7])
+    exe, modules_dir, formats_toml, probe, samples, xcf_samples, work = (Path(a) for a in sys.argv[1:8])
     work.mkdir(parents=True, exist_ok=True)
     (work / "install.json").unlink(missing_ok=True)
     fmts = {f["id"]: f for f in tomllib.loads(formats_toml.read_text(encoding="utf-8"))["format"]}
@@ -88,21 +89,21 @@ def main() -> int:
         # 1. Refusals: nothing written.
         res = run("install", "--modules", "layers", "--ext", "+.nope", code=1)
         expect("unknown extension" in res.stderr, "refusal explains why")
-        run("install", "--modules", "layers", "--ext", "+.xcf", code=1)
         expect(subkeys(ROOT) is None, "nothing written after the refusals")
 
         # 2. Default selection follows what WIC already decodes on this machine.
         res = run("install", "--modules", "layers", "--dry-run")
-        for ext, sample in ((".psd", "rgb8_raw.psd"), (".psb", "rgb8_raw.psb"), (".ora", "rgba8.ora"), (".kra", "rgba8.kra")):
-            taken = windows_decodes(probe, samples / sample)
+        for ext, sample in ((".psd", samples / "rgb8_raw.psd"), (".psb", samples / "rgb8_raw.psb"),
+                            (".ora", samples / "rgba8.ora"), (".kra", samples / "rgba8.kra"),
+                            (".xcf", xcf_samples / "rgb_none_v0.xcf")):
+            taken = windows_decodes(probe, sample)
             announced = f"default: {ext} not selected" in res.stdout
             print(f"note: {ext} decoded by another component: {taken}")
             expect(announced == taken, f"{ext}: skipped by default exactly when another decoder handles it")
-        expect(".xcf" not in res.stdout, "XCF never planned (implemented = false)")
 
         # 3. Install (forced, in case this machine had a working decoder).
-        run("install", "--modules", "layers", "--ext", "+.psd,+.psb,+.ora,+.kra")
-        for fid in ("psd", "ora", "kra"):
+        run("install", "--modules", "layers", "--ext", "+.psd,+.psb,+.ora,+.kra,+.xcf")
+        for fid in ("psd", "ora", "kra", "xcf"):
             key = CLASSES + r"\CLSID" + "\\" + fmts[fid]["clsid"]
             expect(value(key, "FriendlyName") == f"OmniCodec {fmts[fid]['name']} Decoder", f"{fid}: decoder key written")
             got = sorted(s.upper() for s in subkeys(key + r"\Formats") or [])
@@ -113,8 +114,6 @@ def main() -> int:
                    f"{fid}: InprocServer32 is img_layers.dll")
             for ext in fmts[fid]["extensions"]:
                 expect(value(CLASSES + "\\" + ext, "Content Type") == fmts[fid]["mime"][0], f"{ext}: Content Type")
-        expect(subkeys(CLASSES + r"\CLSID" + "\\" + fmts["xcf"]["clsid"]) is None, "XCF decoder not registered")
-        expect(subkeys(CLASSES + r"\.xcf") is None, ".xcf untouched")
         run("doctor")
 
         # 4. Uninstall: the test root holds nothing of ours.

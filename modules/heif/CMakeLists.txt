@@ -7,6 +7,8 @@ set(OMNI_HEIF_PLUGIN_DIR "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/$<$<CON
 
 add_library(omni_heif_backends STATIC
     src/heif.cpp
+    src/library.cpp
+    src/bpg.cpp
 )
 target_include_directories(omni_heif_backends PUBLIC include)
 target_link_libraries(omni_heif_backends PUBLIC omni::core heif delayimp)
@@ -55,6 +57,24 @@ if(OMNI_TESTS)
         COMMAND Python3::Interpreter -I ${PROJECT_SOURCE_DIR}/tests/e2e/test_web.py
                 $<TARGET_FILE:omniprobe> $<TARGET_FILE:img_heif> ${PROJECT_SOURCE_DIR}/formats.toml
                 $<TARGET_FILE:make_heif_samples> ${CMAKE_CURRENT_BINARY_DIR}/e2e_work)
+
+    # BPG samples from the reference encoder (libbpg's bpgenc + JCTVC, overlay port ports/libbpg:
+    # MIT + BSD-3-Clause, encoder only, test tool only). Without the HEVC plugin (release preset)
+    # the files must be refused cleanly (test_web.py, formats.toml requires_any).
+    find_path(OMNI_BPGENC_INCLUDE_DIR libbpg/bpgenc_api.h REQUIRED)
+    find_library(OMNI_LIB_bpgenc NAMES bpgenc REQUIRED)
+    find_package(PNG REQUIRED)
+    find_package(JPEG REQUIRED)
+    find_package(ZLIB REQUIRED)
+    add_executable(make_bpg_samples tests/make_bpg_samples.cpp)
+    target_include_directories(make_bpg_samples PRIVATE ${OMNI_BPGENC_INCLUDE_DIR})
+    target_link_libraries(make_bpg_samples PRIVATE ${OMNI_LIB_bpgenc} PNG::PNG JPEG::JPEG ZLIB::ZLIB nlohmann_json::nlohmann_json)
+    omni_target_defaults(make_bpg_samples)
+
+    add_test(NAME heif.bpg.e2e
+        COMMAND Python3::Interpreter -I ${PROJECT_SOURCE_DIR}/tests/e2e/test_web.py
+                $<TARGET_FILE:omniprobe> $<TARGET_FILE:img_heif> ${PROJECT_SOURCE_DIR}/formats.toml
+                $<TARGET_FILE:make_bpg_samples> ${CMAKE_CURRENT_BINARY_DIR}/e2e_work_bpg)
 endif()
 
 if(OMNI_FUZZERS)
@@ -65,11 +85,22 @@ if(OMNI_FUZZERS)
     omni_target_defaults(fuzz_heif)
     target_compile_options(fuzz_heif PRIVATE /fsanitize=fuzzer)
     omni_heif_runtime(fuzz_heif)
+
+    add_executable(fuzz_bpg ${PROJECT_SOURCE_DIR}/tests/fuzz/fuzz_backend.cpp)
+    target_compile_definitions(fuzz_bpg PRIVATE OMNI_FUZZ_BACKEND=omni::heif::createBpgBackend
+                                                OMNI_FUZZ_HEADER="heif/backends.h")
+    target_link_libraries(fuzz_bpg PRIVATE omni_heif_backends shlwapi)
+    omni_target_defaults(fuzz_bpg)
+    target_compile_options(fuzz_bpg PRIVATE /fsanitize=fuzzer)
+    omni_heif_runtime(fuzz_bpg)
     if(OMNI_TESTS)
         add_test(NAME heif.avif.fuzz
             COMMAND fuzz_heif -max_total_time=20 -max_len=65536 -rss_limit_mb=2048 ${CMAKE_CURRENT_BINARY_DIR}/e2e_work/fuzz_avif)
         set_tests_properties(heif.avif.fuzz PROPERTIES DEPENDS heif.e2e)
         if(OMNI_HEVC_SOFTWARE)
+            add_test(NAME heif.bpg.fuzz
+                COMMAND fuzz_bpg -max_total_time=20 -max_len=65536 -rss_limit_mb=2048 ${CMAKE_CURRENT_BINARY_DIR}/e2e_work_bpg/fuzz_bpg)
+            set_tests_properties(heif.bpg.fuzz PROPERTIES DEPENDS heif.bpg.e2e)
             add_test(NAME heif.heic.fuzz
                 COMMAND fuzz_heif -max_total_time=20 -max_len=65536 -rss_limit_mb=2048 ${CMAKE_CURRENT_BINARY_DIR}/e2e_work/fuzz_heic)
             set_tests_properties(heif.heic.fuzz PROPERTIES DEPENDS heif.e2e)

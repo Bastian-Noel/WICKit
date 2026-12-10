@@ -1,0 +1,6 @@
+libbpg (OmniCodec overlay port) provides the BPG encoder as a static library, for tests only:
+
+    find_path(BPGENC_INCLUDE_DIR bpgenc.h PATH_SUFFIXES libbpg)
+    find_library(BPGENC_LIBRARY bpgenc)
+    find_package(PNG REQUIRED)
+    find_package(JPEG REQUIRED)
