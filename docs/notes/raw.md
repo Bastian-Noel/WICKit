@@ -13,7 +13,7 @@ Rédigé par l'agent du module RAW, à fusionner par le coordinateur (`PROGRESS.
 | Miniature / aperçu embarqués (JPEG décodé par le décodeur JPEG de Windows, ou bitmap 8 bits) | ✅ | `raw.e2e` | Nécessite le changement de `core` du §5 |
 | `DllRegisterServer` / `DllUnregisterServer` | ✅ | `raw.registration.e2e` (racine HKCU de test) | Jamais exécuté sur HKLM (règle 6) |
 | Fuzzing libFuzzer `fuzz_raw` | ✅ 20 s par `ctest` | `raw.fuzz` | Critère « 1 h » de §14.4 non fait |
-| Corpus : `tests/corpus/fetch_raw.ps1` (raw.pixls.us, CC0, SHA-256 vérifiés) | ✅ | — | 11 fichiers, 87,6 Mo, dans `%LOCALAPPDATA%\OmniCodec\corpus\raw` (non versionné) |
+| Corpus : `tests/corpus/fetch_raw.ps1` (raw.pixls.us, CC0, SHA-256 vérifiés) | ✅ | — | 11 fichiers, 87,6 Mo, dans `<dossier de travail>\donnees\corpus\raw` (non versionné) |
 | Motifs WIC des RAW basés sur TIFF (NEF, ARW, DNG, PEF…) | ❓ proposition §6 | — | Non modifié : non vérifiable sans le Bac à sable |
 | Explorateur (miniatures, volet de détails) | ⏳ test manuel | — | Après la fusion, `docs/MANUAL_TESTS.md` |
 

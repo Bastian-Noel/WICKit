@@ -10,12 +10,24 @@
     The corpus is not versioned (CLAUDE.md §14.2): tests skip when the folder is missing.
 
 .PARAMETER Target
-    Destination folder (default: %LOCALAPPDATA%\OmniCodec\corpus\raw).
+    Destination folder (default: <work folder>\donnees\corpus\raw, the work folder being the first parent of
+    the repository that holds "donnees"; else <repository>\out\work\donnees\corpus\raw, like OMNI_WORKSPACE).
 #>
 [CmdletBinding()]
 param(
-    [string]$Target = (Join-Path $env:LOCALAPPDATA 'OmniCodec\corpus\raw')
+    [string]$Target
 )
+
+if (-not $Target) {
+    $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+    $workspace = Join-Path $repo 'out\work'
+    $probe = Split-Path $repo -Parent
+    for ($i = 0; $i -lt 3 -and $probe; $i++) {
+        if (Test-Path (Join-Path $probe 'donnees')) { $workspace = $probe; break }
+        $probe = Split-Path $probe -Parent
+    }
+    $Target = Join-Path $workspace 'donnees\corpus\raw'
+}
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest

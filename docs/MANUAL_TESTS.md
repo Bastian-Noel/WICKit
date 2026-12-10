@@ -12,7 +12,8 @@ Rien à tester à la main : aucune DLL n'est enregistrée. La sonde est couverte
 Ce que les tests automatiques ne voient pas : le rendu dans l'Explorateur et les applis.
 
 1. Compiler le paquet Release : `.\tools\build.ps1 -Preset minimal`
-   (ajouter `-BuildRoot "$env:LOCALAPPDATA\OmniCodec\out"` si le dépôt est dans un dossier profond).
+   (dans le dossier de travail, la compilation va dans `builds\<nom>` ; ailleurs, ajouter `-BuildRoot C:\b\omnicodec`
+   si le dépôt est dans un dossier profond).
 2. Lancer : `.\tools\sandbox\test-registration.ps1 -Preset minimal -KeepInstalled` (même `-BuildRoot`).
    Le Bac à sable reste ouvert, codecs installés ; les vérifications automatiques s'affichent dans la console.
 3. Dans le Bac à sable, ouvrir `C:\OmniCodec\input\samples` (34 petits fichiers TGA, PCX, XPM, PNM) et

@@ -2,7 +2,7 @@
 """End-to-end test of the camera RAW decoders of img_raw.dll, loaded unregistered (inproc).
 
 There is no RAW encoder: the samples are real camera files from raw.pixls.us (CC0), downloaded by
-tests/corpus/fetch_raw.ps1 into %LOCALAPPDATA%\\OmniCodec\\corpus\\raw. Without them the test
+tests/corpus/fetch_raw.ps1 into <work folder>\\donnees\\corpus\\raw (OMNI_RAW_CORPUS). Without them the test
 reports SKIP (exit 77) after writing the synthetic fuzz seeds.
 
 For every sample, through the decoder CLSID of its extension (formats.toml):

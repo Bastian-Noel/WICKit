@@ -4,7 +4,7 @@
 find_package(libraw CONFIG REQUIRED)
 
 # Test corpus (raw.pixls.us, CC0), downloaded by tests/corpus/fetch_raw.ps1. Tests skip when absent.
-set(OMNI_RAW_CORPUS "$ENV{LOCALAPPDATA}/OmniCodec/corpus/raw" CACHE PATH "Camera RAW samples for the img_raw tests")
+set(OMNI_RAW_CORPUS "${OMNI_WORKSPACE}/donnees/corpus/raw" CACHE PATH "Camera RAW samples for the img_raw tests")
 
 add_library(omni_raw_backends STATIC
     src/libraw_stream.cpp

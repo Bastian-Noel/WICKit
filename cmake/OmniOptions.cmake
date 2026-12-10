@@ -17,6 +17,20 @@ option(OMNI_FUZZERS          "libFuzzer harnesses"                       OFF)
 option(OMNI_ASAN             "AddressSanitizer (/fsanitize=address)"     OFF)
 option(OMNI_TESTS            "Unit and end-to-end tests"                 ON)
 
+# Work folder (LISEZMOI.md at its root): the first parent of the source tree that holds "donnees"
+# (D:\Desktop\OmniCodec for depot\ and branches\<name>\). Test corpora and reference clones live in
+# <workspace>\donnees. Elsewhere (a plain clone): <source>/out/work, ignored by git.
+set(_omni_ws "${CMAKE_SOURCE_DIR}/out/work")
+set(_omni_dir "${CMAKE_SOURCE_DIR}")
+foreach(_i RANGE 3)
+    get_filename_component(_omni_dir "${_omni_dir}" DIRECTORY)
+    if(EXISTS "${_omni_dir}/donnees")
+        set(_omni_ws "${_omni_dir}")
+        break()
+    endif()
+endforeach()
+set(OMNI_WORKSPACE "${_omni_ws}" CACHE PATH "OmniCodec work folder (donnees\, builds\, journaux\)")
+
 # option | source directory | vcpkg feature
 set(OMNI_MODULES
     "OMNI_MODULE_LEGACY|modules/legacy|legacy"

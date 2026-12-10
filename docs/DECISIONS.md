@@ -408,3 +408,43 @@ décodeur TIFF de Windows. Coût : chaque TIFF ouvert via WIC passe aussi par no
 l'en-tête). Non vérifié : TIFF gros-boutiste (WIC n'en écrit pas), arbitrage avec l'extension Raw de Microsoft.
 Questions ouvertes (à trancher par l'humain) : cocher `.dng` par défaut malgré le « DNG Decoder » intégré qui ne rend
 que l'aperçu embarqué (852×640 au lieu de 4032×3024) ; sortie 16 bits en option.
+
+## 2026-12-10 — Rythme de développement : cache binaire, preset `dev`, fuzzing long hors session
+Contexte : les builds (bibliothèques recompilées, presets `dev` + `release`, Bac à sable) prenaient l'essentiel du temps.
+Décision (humain) : cache binaire vcpkg explicite dans `tools/build.ps1` (`VCPKG_BINARY_SOURCES`, dossier local
+`%LOCALAPPDATA%\vcpkg\archives` par défaut, déjà utilisé implicitement par vcpkg) ; pendant le développement, preset
+`dev` seulement ; `release` et Bac à sable en fin de jalon ; fuzzing court (20 s) en session, fuzzing long en CI/la nuit.
+Conséquences : un changement de configuration d'une bibliothèque (triplet, features) reste une recompilation.
+
+## 2026-12-10 — CLAUDE.md raccourci, détail dans docs/
+Contexte : CLAUDE.md (31 Ko) était chargé à chaque session et dans chaque sous-agent, ainsi que DECISIONS.md en
+entier (règle 1) ; le projet consommait trop de crédits pour des tâches qui n'utilisent que 2 ou 3 sections.
+Décision : CLAUDE.md garde §1, §2, §9, §19, un index et un résumé des règles de code (§4, §17) et de la façon de
+travailler (preset `dev`, journaux filtrés, 2 sous-agents au plus, modèle selon la tâche). Les autres sections
+sont copiées sans modification dans `docs/ARCHITECTURE.md` (§3–5, §12, §13), `docs/WINDOWS_INTEGRATION.md`
+(§6–8, §17), `docs/INSTALLER.md` (§10), `docs/BUILD.md` (§11), `docs/TESTING.md` (§14), `docs/ROADMAP.md`
+(§15, §18), `docs/REFERENCES.md` (§16), avec leurs numéros. Règle 1 : DECISIONS.md est consulté par sujet.
+Alternatives écartées : supprimer des sections (perte d'information) ; renuméroter (casse les références
+« CLAUDE.md §x » du code).
+Conséquences : les références « CLAUDE.md §x » restent valables via l'index ; un agent lit le document de sa tâche.
+
+## 2026-12-10 — Distribution : un seul OmniCodec.exe, modes Portable et Installer, installateur fait maison
+Contexte : le paquet prévu (dossiers `app\`, `tools\`, `modules\`) aurait été diffusé en zip ; l'humain veut un
+seul fichier à télécharger, sans zip intermédiaire, et que l'app puisse aussi rester portable.
+Décision (humain) : `OmniCodec.exe` est l'app WinUI 3 publiée en un seul exécutable autonome qui contient la CLI et
+les DLL des modules. Au premier lancement : mode **Portable** (seul le runtime — DLL, CLI, `install.json` — va dans
+`C:\Program Files\OmniCodec\`) ou mode **Installer** (l'app y va aussi, avec un raccourci dans le menu Démarrer).
+La CLI reste un exécutable séparé dans `tools\` (appelée par Paramètres › Applications pour désinstaller, utilisable
+seule). Les DLL ne sont jamais enregistrées depuis le dossier de l'exe (stabilité ; dossier modifiable sans droits
+d'administrateur). Tout exe lancé plus tard retrouve l'installation (entrée Applications → `install.json`) et
+propose mise à jour, avertissement de version plus ancienne, retrait d'une ancienne installation ou nettoyage des
+orphelins (`docs/INSTALLER.md` §10.4). Mode silencieux prévu pour winget.
+Alternatives écartées : MSI/WiX (notre enregistrement — sauvegarde des valeurs d'autres programmes, choix par
+extension — passerait de toute façon par la CLI en actions personnalisées : deux systèmes pour la même chose) ;
+Inno Setup / NSIS (deuxième installateur et deuxième désinstalleur à côté de l'app, choix des formats en double) ;
+MSIX (registre isolé : l'Explorateur ne verrait probablement pas nos décodeurs WIC — non vérifié dans la doc
+Microsoft) ; enregistrer les DLL depuis le dossier de l'exe portable (miniatures cassées si l'exe bouge ; risque de
+remplacement de DLL).
+Conséquences : `INSTALLER.md` §10.1, §10.3, §10.4 réécrits. À faire : publication WinUI en un seul fichier (à tester),
+extraction du runtime contenu dans l'exe, copie de l'app et raccourci (mode Installer), mode dans `install.json`,
+avertissement de version plus ancienne, mode silencieux, retour arrière des fichiers. Signature de code : à décider.

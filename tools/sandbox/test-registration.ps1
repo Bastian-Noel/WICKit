@@ -77,7 +77,13 @@ foreach ($m in 'web', 'heif') {
 # img_raw: real camera files of the corpus (tests/corpus/fetch_raw.ps1) that raw.e2e decoded
 # (<name>.png in e2e_work). Windows may already decode some (DNG, Microsoft Raw extension): they go
 # with the web/heif samples, whose default selection is checked against the decoder Windows had.
-$rawCorpus = Join-Path $env:LOCALAPPDATA 'OmniCodec\corpus\raw'
+$rawCorpus = $null
+$probe = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+for ($i = 0; $i -lt 4 -and $probe; $i++) {
+    if (Test-Path (Join-Path $probe 'donnees')) { $rawCorpus = Join-Path $probe 'donnees\corpus\raw'; break }
+    $probe = Split-Path $probe -Parent
+}
+if (-not $rawCorpus) { $rawCorpus = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'out\work\donnees\corpus\raw' }
 $rawWork = Join-Path $build 'modules\raw\e2e_work'
 if ((Test-Path $rawCorpus) -and (Test-Path $rawWork)) {
     New-Item -ItemType Directory -Force (Join-Path $inputDir 'web') | Out-Null

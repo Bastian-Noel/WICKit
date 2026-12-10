@@ -1,0 +1,109 @@
+# Application d'installation et runtime
+
+> Extrait de `CLAUDE.md` le 2026-12-10. Les numéros de section (§) sont ceux de `CLAUDE.md`, cités tels quels dans le code et les notes.
+> §10.1, §10.3 et §10.4 réécrits le 2026-12-10 (exe unique, modes Portable et Installer : voir `docs/DECISIONS.md`).
+
+## 10. Application d'installation (OmniCodec)
+
+> Décision du 2026-12-10 (voir `docs/DECISIONS.md`) : remplace l'installeur Inno Setup prévu au départ.
+
+### 10.1 Principe
+
+**Un seul fichier à télécharger : `OmniCodec.exe`**, sans zip ni installateur séparé. C'est l'application
+WinUI 3 (C#, .NET autonome, Windows App SDK autonome), publiée en un seul exécutable qui **contient** la CLI
+`omnicodec.exe` et les DLL des modules.
+
+Au premier lancement, l'app propose deux modes :
+
+| Mode | L'app (GUI) | Runtime : DLL, CLI, `install.json` |
+|---|---|---|
+| **Portable** | Reste où elle est (Téléchargements, clé USB…) ; elle ne s'installe pas | Copié dans `C:\Program Files\OmniCodec\` |
+| **Installer** | Copiée aussi dans `C:\Program Files\OmniCodec\`, raccourci dans le menu Démarrer | Pareil |
+
+- Dans les deux modes, les DLL sont **toujours** copiées dans Program Files, jamais enregistrées depuis le
+  dossier de l'exe : elles ne doivent pas dépendre de l'emplacement de l'app (déplacée ou supprimée, les
+  miniatures casseraient), et un dossier modifiable sans droits d'administrateur ne doit jamais contenir une
+  DLL chargée par l'Explorateur et par les applications lancées en administrateur.
+- Une seule invite UAC, au moment de copier dans Program Files.
+- Interface moderne : Mica, thème clair/sombre suivant Windows.
+- Choix des formats **par famille** (modules) ou **par extension**, généré depuis `formats.toml`.
+- **Binaires précompilés** par défaut ; **compilation depuis les sources** en option avancée
+  (vérifie VS Build Tools, affiche en direct le journal de `tools/build.ps1`).
+- Toute action passe par `omnicodec.exe` (même logique que la CLI, pas de deuxième implémentation).
+- **Mode silencieux** pour winget et les services informatiques : `OmniCodec.exe --install [--portable]
+  --silent --modules heif,web [--ext +.jxl,-.flif]` (sans fenêtre, code de sortie de la CLI).
+- Installateur **fait maison** (l'app + la CLI) : MSI/WiX, Inno Setup et MSIX écartés (voir `DECISIONS.md`).
+- Signature de code de l'exe : à prévoir avant la diffusion (sinon avertissement SmartScreen au premier
+  lancement) ; le certificat est une décision de l'humain.
+
+### 10.2 Fonctions
+
+1. **Installer, modifier, désinstaller** les modules et extensions cochés.
+2. **État** : `doctor`, décodeur réellement choisi par WIC pour chaque format, ce que Windows ou un autre
+   logiciel gère déjà (non coché par défaut), conflits (extensions du Store, Icaros…).
+3. **Formats propriétaires** (SDK Blackmagic RAW, RED ; éventuellement Ghostscript, extension HEVC) :
+   l'app ouvre la page officielle, surveille le dossier Téléchargements (`FOLDERID_Downloads`,
+   téléchargement terminé, taille stable), vérifie le SHA-256 ou la signature Authenticode, puis active
+   le module. Sélection manuelle du fichier et bouton « Passer » toujours possibles.
+   CLI équivalente : `omnicodec fetch <sdk>`.
+4. **Aperçu** avec la vraie vue de l'Explorateur (`IExplorerBrowser`, `FVM_THUMBNAIL`), mode avant/après ;
+   s'appuie sur `omnicodec clear-cache` (cache des miniatures).
+5. Options : décodeur HEVC (Media Foundation détecté / FFmpeg / libde265), encodeurs, conversion sRGB,
+   prise en charge des extensions déjà gérées par Windows (décoché par défaut), pack d'icônes (§6.4).
+
+### 10.3 Runtime et désinstallation
+
+Contenu de `C:\Program Files\OmniCodec\` :
+
+```
+OmniCodec.exe          l'app (mode Installer seulement)
+tools\omnicodec.exe    la CLI
+modules\img_*.dll      les décodeurs (+ plugins à côté)
+install.json           modules, extensions, icônes, clés sauvegardées, version, mode (portable / installer)
+```
+
+- La CLI fait tout le travail : `runtime install --from <paquet>` copie le runtime (fichiers en cours
+  d'utilisation : renommés puis supprimés au redémarrage) ; en mode Installer elle copie aussi l'app et crée
+  le raccourci du menu Démarrer.
+- Entrée dans **Paramètres › Applications** dans les deux modes : `UninstallString` vers
+  `tools\omnicodec.exe uninstall --all --elevate`, sauvegardée dans `install.json`. `uninstall --all` retire
+  tout : décodeurs, registre restauré, raccourci, dossier (DLL verrouillées : suppression au redémarrage ou
+  redémarrage de l'Explorateur). L'app peut aussi tout désinstaller.
+- **Retour arrière** : si la copie ou l'enregistrement échoue en cours de route, tout est remis comme avant
+  (le registre est déjà sauvegardé par la CLI ; les fichiers restent à traiter).
+- L'exe portable n'écrit rien à côté de lui ; ses réglages vont dans `%LOCALAPPDATA%\OmniCodec\app-settings.json`.
+- CLI équivalente : `omnicodec install --modules heif,web --ext +.jxl,-.flif`,
+  `omnicodec uninstall [--all | --orphans]`, `omnicodec doctor`, `omnicodec status`, `omnicodec clear-cache`,
+  `omnicodec fetch <sdk>`.
+
+### 10.4 Installation existante : détection au lancement
+
+Tout exe OmniCodec lancé plus tard (deuxième copie portable, version plus récente ou plus ancienne) retrouve
+l'installation : l'entrée Paramètres › Applications donne le dossier (`InstallLocation`), son `install.json`
+donne la version, le mode, les modules et les extensions.
+
+| Cas détecté | Ce que fait l'app |
+|---|---|
+| Même version installée | Affiche l'état, gère les formats ; rien n'est recopié |
+| L'exe est **plus récent** (`status.runtime.update_available`) | Bannière « Mettre à jour » : remplace le runtime en gardant les choix de formats |
+| L'exe est **plus ancien** | Message « une version plus récente est installée » ; pas de retour arrière sans confirmation |
+| Runtime installé en mode Portable, exe lancé en mode Installer | Copie seulement l'app et crée le raccourci |
+| DLL enregistrées **depuis un autre dossier** avec un `install.json` (`status.other_installs`, `previous`) | Bannière « Retirer l'ancienne installation » (`uninstall --all --install-dir <dossier>`), puis réinstallation ici |
+| Décodeurs enregistrés **sans `install.json`** (`orphan`) | Bannière « Nettoyer » (`uninstall --orphans`) |
+
+Quelle CLI est utilisée : pour lire et modifier l'état, toujours la CLI **installée** ; la copie contenue dans
+l'exe sert **seulement** à installer ou mettre à jour.
+
+### 10.5 État (2026-12-10)
+
+| Élément | État |
+|---|---|
+| CLI : `runtime install`, entrée Applications, `uninstall --all`, `clear-cache` | Fait (branche `feat/cli`) |
+| CLI : `status.other_installs`, `update_available`, `uninstall --orphans`, `fetch` | Fait (branche `feat/ui`, testé en racine de test) |
+| App : pages Formats, État (bannières), Paramètres, Composants externes, Aperçu | Écrit (branche `feat/ui`), pas encore vérifié à l'écran |
+| Exe unique (publication en un seul fichier, CLI et modules contenus dedans) | À faire ; la publication WinUI en un seul fichier reste à tester |
+| Choix Portable / Installer, copie de l'app, raccourci menu Démarrer, mode dans `install.json` | À faire |
+| Exe plus ancien que l'installation : avertissement | À faire |
+| Mode silencieux (`--install --silent`) | À faire |
+| Retour arrière des fichiers en cas d'échec | À faire |
+| Signature de code | À décider (humain) |

@@ -19,7 +19,8 @@ lance les tests et installe le résultat dans `out/<preset>/package/`.
 
 Si le dépôt est dans un dossier profond, MSVC peut échouer (chemins de plus de 250 caractères) :
 placez les builds ailleurs avec `-BuildRoot`, par exemple
-`.\tools\build.ps1 -Preset dev -BuildRoot $env:LOCALAPPDATA\OmniCodec\out`.
+`.\tools\build.ps1 -Preset dev -BuildRoot C:\b\omnicodec`. Dans le dossier de travail
+(`LISEZMOI.md` à sa racine), `build.ps1` compile déjà dans `builds\<nom>` à côté du dépôt.
 
 ## Sonde
 

@@ -27,7 +27,8 @@
     Folder for build trees and packages (default: <repo>\out). Use a short path when the
     repository sits in a deep folder: MSVC refuses object paths longer than ~250 characters.
 .PARAMETER VcpkgBuildtrees
-    Folder for vcpkg build trees (default: %LOCALAPPDATA%\OmniCodec\vcpkg-bt, from the preset).
+    Folder for vcpkg build trees (default: <work folder>\builds\vcpkg-buildtrees\<name> inside the work folder
+    of LISEZMOI.md, else %LOCALAPPDATA%\OmniCodec\vcpkg-bt from the preset).
     Give each copy of the repository its own folder when several builds run at the same time.
 .PARAMETER InstallMissing
     Install missing prerequisites with winget instead of only listing them.
@@ -157,7 +158,18 @@ if (-not $NoBundle) {
 
 Set-Location $Root
 $suffix = if ($Arch -eq 'arm64') { '-arm64' } else { '' }
-if (-not $BuildRoot) { $BuildRoot = Join-Path $Root 'out' }
+# Work folder (LISEZMOI.md): first parent holding "donnees". There, builds go to <workspace>\builds\<name>
+# (name: "main" for depot\, else the worktree folder name) and vcpkg build trees next to them.
+$workspace = $null
+$probe = Split-Path $Root -Parent
+for ($i = 0; $i -lt 3 -and $probe; $i++) {
+    if (Test-Path (Join-Path $probe 'donnees')) { $workspace = $probe; break }
+    $probe = Split-Path $probe -Parent
+}
+$leaf = Split-Path $Root -Leaf
+$workName = if ($leaf -eq 'depot') { 'main' } else { $leaf }
+if (-not $BuildRoot) { $BuildRoot = if ($workspace) { Join-Path $workspace "builds\$workName" } else { Join-Path $Root 'out' } }
+if (-not $VcpkgBuildtrees -and $workspace) { $VcpkgBuildtrees = Join-Path $workspace "builds\vcpkg-buildtrees\$workName" }
 $buildDir = Join-Path $BuildRoot "build\$Preset$suffix"
 $packageDir = Join-Path $BuildRoot "$Preset$suffix\package"
 if ($buildDir.Length -gt 130) {
@@ -173,6 +185,15 @@ if ($Modules) {
     }
 }
 if ($VcpkgBuildtrees) { $configure += "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=$VcpkgBuildtrees" }
+# vcpkg binary cache (CLAUDE.md §11.2): a library already built with the same ABI hash is restored from the
+# cache instead of being compiled again. Explicit local folder unless the caller set VCPKG_BINARY_SOURCES
+# (e.g. a NuGet feed in CI).
+if (-not $env:VCPKG_BINARY_SOURCES) {
+    $cache = Join-Path $env:LOCALAPPDATA 'vcpkg\archives'
+    New-Item -ItemType Directory -Force $cache | Out-Null
+    $env:VCPKG_BINARY_SOURCES = "clear;files,$cache,readwrite"
+}
+Write-Step "vcpkg binary cache: $env:VCPKG_BINARY_SOURCES"
 if ($WithHevc) { $configure += '-DOMNI_HEVC_SOFTWARE=ON' }
 if ($WithEncoders) { $configure += '-DOMNI_ENCODERS=ON' }
 
