@@ -1,0 +1,233 @@
+# Décisions
+
+## 2026-12-09 — C++23 activé
+Contexte : CLAUDE.md §4 prévoit C++20, ou C++23 si disponible pour `std::expected`.
+Décision : `cxx_std_23` sur toutes nos cibles (MSVC 14.44 : `/std:c++latest`). `std::print` et `std::format` sont utilisés dans les outils.
+Alternatives écartées : C++20 seul (pas de `std::expected` ni de `std::print`).
+Conséquences : VS 2022 17.10 ou plus récent requis. Le code COM reste sur des `HRESULT` (WIL), pas d'exception à la frontière COM.
+
+## 2026-12-09 — Un module n'est compilé (et ses dépendances vcpkg installées) que si ses sources existent
+Contexte : les presets `release`/`full` activent des modules pas encore écrits ; activer leur *feature* vcpkg ferait télécharger et compiler libheif, libjxl, etc. pour rien.
+Décision : `cmake/OmniOptions.cmake` n'active la feature vcpkg d'un module (et `add_subdirectory`) que si l'option est ON **et** `modules/<nom>/CMakeLists.txt` existe. Les modules activés mais absents sont listés à la configuration (« modules not written »).
+Alternatives écartées : erreur fatale (empêcherait d'utiliser les presets pendant le développement) ; features toujours actives (builds de 30 à 60 min inutiles).
+Conséquences : à retirer quand tous les modules existeront. Aucun changement pour l'utilisateur final.
+
+## 2026-12-09 — Dépendances de `core` ajoutées au fur et à mesure
+Contexte : CLAUDE.md §3.2 liste libjpeg-turbo, libspng, lcms2 et minizip-ng dans `core`.
+Décision : au jalon 0, `core` ne dépend que de WIL. Chaque bibliothèque est ajoutée à `vcpkg.json` avec le premier code qui l'utilise (libjpeg-turbo et lcms2 au jalon 1 ou 2).
+Alternatives écartées : tout déclarer dès maintenant (temps de build sans code qui les utilise).
+Conséquences : `vcpkg.json` ne déclare que des ports dont le nom est vérifié par un build ; les features `vector`, `video`, `video-pro`, `hevc-software`, `encoders` n'ont pas encore de dépendances (ports overlay à écrire).
+
+## 2026-12-09 — `formats.toml` : motifs texte et formats sans motif
+Contexte : saisir des motifs hexadécimaux à la main est source d'erreurs (une erreur trouvée sur ORF dès la première vérification).
+Décision : un motif peut s'écrire `text = "..."` (ASCII) au lieu de `pattern = "hex"` ; `check_formats.py --dump` affiche chaque motif décodé pour relecture. Aucun motif pour les formats dont la signature est générique (RAW basés sur TIFF, AI = PDF/PS, SVG texte, TGA) : détection par extension uniquement, pour ne jamais capter des fichiers que Windows décode déjà.
+Conséquences : le motif de pied de page TGA 2.0 (`EndOfStream`) n'est pas déclaré tant que la sémantique exacte de `Position` avec `EndOfStream` n'est pas vérifiée dans la documentation Microsoft (règle 9).
+
+## 2026-12-09 — Extensions déjà gérées par Windows décochées par défaut
+Contexte : §1 (non-objectifs) et §18 (« Ne pas écraser Windows par défaut »).
+Décision : `default = false` pour `.mkv`, `.webm`, `.mov`, `.3gp`, `.avi`, `.ogv`. Champ `overlap` pour les formats qu'une extension du Store peut aussi gérer (WebP, HEIF, AVIF, JXL, RAW), lu par la future page de conflits de l'installeur et par `doctor`.
+
+## 2026-12-09 — omniprobe : test e2e avec les codecs de Windows
+Contexte : au jalon 0 aucun module OmniCodec n'existe, mais le mode inproc de la sonde doit être vérifié.
+Décision : le test `omniprobe.e2e` charge le décodeur BMP directement depuis `WindowsCodecs.dll` (CLSID lu via `--list-decoders`, pas codé en dur) et compare les pixels du PNG produit à ceux de la source.
+Conséquences : le même chemin (LoadLibraryExW + DllGetClassObject + IClassFactory) servira tel quel pour nos DLL non enregistrées.
+
+## 2026-12-09 — Arbres de build vcpkg hors du dépôt
+Contexte : avec un dépôt situé dans un dossier profond, vcpkg échouait à détecter le compilateur (« no such file or directory » sur `ninja -v`) : ses dossiers de build dépassaient la limite de 260 caractères des chemins Windows.
+Décision : le preset `base` passe `--x-buildtrees-root=%LOCALAPPDATA%/OmniCodec/vcpkg-bt` via `VCPKG_INSTALL_OPTIONS`.
+Alternatives écartées : exiger les chemins longs dans le registre (modifie la machine) ; imposer un emplacement court au dépôt.
+Conséquences : dossier temporaire partagé entre presets dans `%LOCALAPPDATA%\OmniCodec\vcpkg-bt`, vidable sans risque.
+Même cause pour notre propre code : `cl.exe` échoue (C1083) quand le dossier des objets dépasse ~250 caractères. `build.ps1 -BuildRoot <chemin court>` place les arbres de build et le paquet ailleurs que dans `out/` ; le script avertit au-delà de 130 caractères.
+
+## 2026-12-09 — omniprobe : instance séparée pour QueryCapability
+Contexte : le décodeur BMP de Windows renvoie `WINCODEC_ERR_WRONGSTATE` si on appelle `Initialize` après `QueryCapability` sur la même instance.
+Décision : comme WIC, la sonde crée une instance pour `QueryCapability` et une autre pour `Initialize`.
+Conséquences : nos décodeurs devront accepter les deux usages, mais aucun client ne doit supposer qu'une instance interrogée reste utilisable.
+
+## 2026-12-09 — Configuration du Bac à sable générée
+Contexte : un fichier `.wsb` exige des chemins hôtes absolus.
+Décision : `tools/sandbox/new-sandbox.ps1` génère `tools/sandbox/omnicodec.wsb` (ignoré par git), réseau désactivé, paquet et corpus en lecture seule, dossier de résultats en écriture.
+
+## 2026-12-09 — Identité des décodeurs dans `formats.toml`, en-tête généré
+Contexte : les CLSID, GUID de conteneur, extensions, MIME et motifs doivent être identiques dans les DLL, l'enregistrement, l'installeur et `doctor`.
+Décision : chaque format WIC porte `clsid` et `container` (GUID propres au projet, générés une fois). `tools/gen_formats_header.py` produit `omni/formats_generated.h` (données `constexpr`) à chaque build ; il refuse une table invalide (même contrôle que `check_formats.py`).
+Conséquences : un format = un CLSID. Changer un GUID après une publication casserait les installations existantes : interdit.
+
+## 2026-12-09 — Décodeur WIC générique non templaté
+Contexte : `CLAUDE.md` §13 prévoit `WicDecoder<Backend>`.
+Décision : un seul `WicDecoder` paramétré à l'exécution par une `DecoderDescription` (CLSID, conteneur, fabrique de `Backend` virtuel). `createDecoder<Description>` fournit la fonction de création par CLSID.
+Alternatives écartées : un template par format (code dupliqué dans la DLL pour chaque format, sans gain).
+Conséquences : le comportement COM (verrou, cache des frames, erreurs) est écrit et testé une fois pour tous les formats.
+
+## 2026-12-09 — Thread et objets COM
+Décision : décodeur et frames agrègent le marshaleur libre (`FtmBase`), un `wil::srwlock` par décodeur protège le backend et le cache. Le compteur global du module (`ModuleReference`) est membre de chaque objet.
+Conséquences : `ThreadingModel=Both` à l'enregistrement.
+
+## 2026-12-09 — Binaires dans `bin/`, runtime ASan copié
+Contexte : un exécutable ASan lancé hors de l'environnement Visual Studio affiche « clang_rt.asan_dynamic-x86_64.dll was not found » et bloque (le test e2e attendait 60 s).
+Décision : `CMAKE_RUNTIME_OUTPUT_DIRECTORY = <build>/bin` ; avec `OMNI_ASAN`, la DLL du runtime est copiée dans `bin/` et installée avec les outils et les modules.
+Conséquences : `ctest` fonctionne depuis n'importe quel shell. Un paquet `dev` (ASan) n'est pas distribuable.
+
+## 2026-12-09 — PNM : validation de l'en-tête seulement dans QueryCapability
+Décision : `QueryCapability` et `Initialize` lisent l'en-tête complet (dimensions, maxval, taille minimale du raster disponible), jamais les pixels. Un raster corrompu derrière un en-tête valide est accepté puis échoue au premier `CopyPixels` (`WINCODEC_ERR_BADIMAGE`).
+Conséquences : conforme à `CLAUDE.md` §7.1 ; refus avant allocation des tailles incohérentes avec la taille du fichier.
+
+## 2026-12-09 — TGA, PCX, XPM réécrits depuis les spécifications, pas portés de KImageFormats
+Contexte : `CLAUDE.md` §16 prévoit de porter directement les parseurs de KImageFormats.
+Décision : TGA (spécification Truevision 2.0), PCX (ZSoft Technical Reference) et XPM (XPM Manual 3.4) sont
+écrits depuis les spécifications ; KImageFormats sert seulement à relever les cas limites (palette 15/16 bits,
+gris + alpha de GIMP, attributs alpha de l'extension TGA 2.0, palette VGA en fin de fichier PCX). XPM n'existe
+pas dans KImageFormats (Qt le gère nativement).
+Alternatives écartées : port direct. Le code est sous LGPL-2.0-or-later et lié statiquement dans la DLL
+(obligations de relink) ; il dépend de Qt (`QDataStream`, `QImage`) : le port reviendrait à une réécriture.
+Conséquences : pas de code tiers dans `img_legacy` ; la mention de KImageFormats comme source des cas limites
+est dans les en-têtes des fichiers. Pour PSD/XCF/KRA (jalon 4), la question de la licence sera reposée.
+
+## 2026-12-09 — Références clonées hors du dépôt
+Contexte : git échoue (« Filename too long ») dans `reference/` quand le dépôt est dans un dossier profond.
+Décision : `tools/fetch_references.ps1 -Target <dossier court>` ; clones avec `core.longpaths=true`.
+Utilisé ici : `%LOCALAPPDATA%\OmniCodec\reference`.
+Conséquences : `reference/` reste l'emplacement par défaut quand le chemin le permet.
+
+## 2026-12-09 — Un harnais libFuzzer par backend, corpus amorcé par les tests e2e
+Décision : fonction CMake `omni_legacy_fuzzer` ; chaque test e2e écrit ses fichiers (valides et corrompus)
+dans le corpus du fuzzer, qui dépend du test (`DEPENDS`). 20 s à chaque passage de `ctest`.
+Conséquences : le critère « fuzz 1 h » de §14.4 reste à faire séparément pour chaque format.
+
+## 2026-12-09 — Modèle d'enregistrement : clés possédées et valeurs partagées
+Contexte : `CLAUDE.md` §6.3 impose de sauvegarder et restaurer les valeurs existantes et de ne jamais toucher
+aux extensions non cochées.
+Décision : trois couches dans `core`. `registration` calcule le plan (aucun effet de bord, testé seul) ;
+`installer` l'applique ; `registry` écrit. Deux sortes d'entrées :
+- **clés possédées** (`CLSID\{décodeur}`, instance de catégorie) : supprimées en bloc à la désinstallation ;
+- **valeurs partagées** par extension (`Content Type`, `PerceivedType`, fournisseur de miniatures,
+  `PropertyHandlers`, `KindMap`) : l'état précédent (absent, ou type + données) est noté dans `install.json`
+  **avant** l'écriture ; à la désinstallation il est restauré **seulement si** la valeur contient encore ce
+  que nous avons écrit (sinon un autre programme l'a reprise : on la laisse et on le signale). Les clés créées
+  pour ces valeurs sont supprimées si elles sont vides ; une clé encore utilisée devient « orpheline » et est
+  réessayée à chaque retrait.
+`install.json` est réécrit (fichier temporaire puis remplacement) avant chaque écriture dans le registre :
+une installation interrompue reste réversible. `DllRegisterServer` et la CLI utilisent le même code ; la
+sélection d'extensions vient de `install.json`, sinon des valeurs par défaut de `formats.toml`.
+Alternatives écartées : sauvegarde dans le registre (moins lisible pour `doctor`) ; `reg export` global
+(restaurerait aussi les changements faits depuis par d'autres programmes).
+Conséquences : enregistrement par machine (HKLM, droits administrateur) ; nlohmann-json ajouté aux
+dépendances de base (en-têtes seulement).
+
+## 2026-12-09 — Racine de test du registre et test réel dans le Bac à sable
+Contexte : règle 6 (ne jamais enregistrer sur la machine réelle tant que la désinstallation n'est pas validée).
+Décision : toute la couche registre prend une racine : `HKLM` (réelle) ou `HKCU\<clé de test>` (`--test-root`),
+qui reproduit `SOFTWARE\Classes` et `SOFTWARE`. `ctest` fait l'aller-retour complet dans une racine de test
+(valeurs « étrangères » préexistantes, changement de sélection, valeur reprise par un tiers, comparaison de
+tout l'arbre). L'enregistrement réel est testé automatiquement dans le Bac à sable via la CLI `wsb`
+(`tools/sandbox/test-registration.ps1`) : réseau coupé, paquet en lecture seule, script invité en System.
+Un `install.json` écrit pour une racine est refusé pour une autre.
+Conséquences : aucune écriture HKLM sur la machine de développement ; `wsb` exige Windows 11 24H2 ou plus.
+
+## 2026-12-09 — Motifs obligatoires pour être choisi par WIC
+Contexte : relevé dans le Bac à sable : `CreateDecoderFromStream` (utilisé par l'Explorateur) ne propose un
+fichier qu'aux décodeurs dont un motif correspond ; l'extension n'intervient pas. Sans motif, TGA n'était
+jamais choisi (`WINCODEC_ERR_COMPONENTNOTFOUND`), ni les PCX non compressés.
+Décision : motifs masqués. TGA : 14 motifs de 16 octets à la position 1 (type de palette, type d'image,
+profondeur ; le reste masqué). PCX : un motif `0A000000`, masque `FFF8FEF0` (version 0–7, encodage 0–1,
+bits 0–15). `QueryCapability` valide ensuite tout l'en-tête ; le TGA refuse désormais des champs de palette
+non nuls sans palette (élimine les curseurs Windows `00 00 02 00`).
+Vérifié : après installation, 12 fichiers Windows (CUR, ANI, ICO, JPEG, PNG, GIF) gardent leur décodeur Windows.
+Conséquences : un TGA à combinaison rare n'est pas reconnu par WIC (noté dans PROGRESS).
+
+## 2026-12-09 — Valeurs d'enregistrement non reprises
+Décision : on n'écrit pas `ArbitrationPriority`, `Flags` (non documenté), `PhotoPropertyHandler` (doublon de
+`PropertyHandlers`), `ImageOptionFlags`, ni les listes `SystemFileAssociations` (colonnes de détails). `Vendor`
+est un GUID propre au projet (`formats.toml`), comme le fait Microsoft. `InprocServer32` en REG_SZ avec chemin
+absolu (Microsoft utilise REG_EXPAND_SZ pour `%SystemRoot%`, inutile ici).
+Conséquences : à revoir après le test manuel de l'Explorateur (volet de détails).
+
+## 2026-12-10 — WebP et JPEG XL : ne pas remplacer un décodeur de Windows qui fonctionne
+Contexte : `CLAUDE.md` §1 (« jamais par défaut » pour ce que Windows gère). Windows 11 enregistre dans WIC des
+décodeurs « Microsoft Webp Decoder » et « Microsoft JPEG XL Decoder » (`windowscodecs.dll`), mais ce sont des
+coquilles : sans l'extension correspondante du Microsoft Store, leur création échoue avec
+`WINCODEC_ERR_COMPONENTINITIALIZEFAILURE` (0x88982F8B). Relevé : dans le Bac à sable, aucun des deux ne
+démarre ; sur la machine de développement, WebP démarre, JPEG XL non.
+Décision : `formats.toml` garde `default = true` ; à l'installation (CLI et `DllRegisterServer`), une extension
+n'est pas cochée par défaut si un décodeur WIC qui n'est pas le nôtre la déclare **et** peut être instancié
+(`IWICBitmapDecoderInfo::CreateInstance`). La CLI l'annonce (`default: .webp not selected…`) ; `--ext +.webp`
+force. `doctor` signale les décodeurs concurrents qui ne démarrent pas.
+Alternatives écartées : `default = false` en dur (Windows 10 et les machines sans extension n'auraient rien) ;
+se fier à la seule liste WIC (aurait laissé `.jxl` sans décodeur sur la plupart des machines).
+Conséquences : la sélection dépend de la machine au moment de l'installation ; elle est ensuite figée dans
+`install.json`. Non vérifié : lequel des deux décodeurs WIC choisit quand le nôtre est forcé à côté d'un
+décodeur Windows qui fonctionne (pas d'extension du Store dans le Bac à sable).
+
+## 2026-12-10 — Formats non écrits : `implemented = false`
+Contexte : FLIF appartient à `img_web` dans `formats.toml` mais n'a pas de décodeur (pas de port vcpkg).
+L'enregistrer pointerait une classe COM absente de la DLL.
+Décision : champ `implemented` (défaut `true`) ; à `false`, le format n'est jamais coché ni planifié
+(`planModule` renvoie `E_NOTIMPL`, la CLI refuse `--ext +.flif` avec un message).
+Conséquences : FLIF est repassé à `true` le même jour (port overlay libflif) ; le mécanisme reste pour
+les formats suivants.
+
+## 2026-12-10 — libjxl sans paquet CMake ; ASan et bibliothèques vcpkg
+Décision : le port vcpkg libjxl n'installe que des fichiers pkg-config ; `modules/web/CMakeLists.txt` déclare
+ses bibliothèques statiques (`jxl`, `jxl_threads`, `jxl_cms`, `lcms2`, Highway, Brotli). Les builds ASan
+définissent `_DISABLE_VECTOR_ANNOTATION` et `_DISABLE_STRING_ANNOTATION` : les bibliothèques vcpkg sont
+compilées sans ASan et le lien échouait sinon (LNK2038 `annotate_vector`).
+Conséquences : pas de détection de débordement de `std::vector`/`std::string` par annotation ; ASan reste actif
+pour le reste (tas, pile).
+
+## 2026-12-10 — Tests img_web : fichiers produits par les encodeurs de référence
+Décision : `make_web_samples` (test seulement, jamais installé) encode des fichiers WebP/JXL avec libwebp et
+libjxl à partir de pixels connus et écrit les pixels attendus (`manifest.json`). Fichiers sans perte : pixels
+exacts. Avec perte : proches de la source et, si Windows a un décodeur qui fonctionne, de son résultat.
+Tout fichier est aussi comparé au décodeur de Windows quand il existe (contrôle du générateur).
+
+## 2026-12-10 — `build.ps1` : dossier Installer de Visual Studio dans le PATH
+Contexte : `VsDevCmd.bat` lance `vswhere.exe` par son nom depuis le dossier Installer ; quand le dossier courant
+n'est pas cherché (`NoDefaultCurrentDirectoryInExePath`), cmd affichait « 'vswhere.exe' n'est pas reconnu ».
+Décision : `build.ps1` ajoute `%ProgramFiles(x86)%\Microsoft Visual Studio\Installer` au PATH avant
+`Enter-VsDevShell` (copie installée seulement, jamais un `vswhere.exe` téléchargé ailleurs).
+
+## 2026-12-10 — FLIF : port overlay libflif, décodeur Apache-2.0 seul dans la DLL
+Contexte : FLIF n'a pas de port vcpkg ; le projet est archivé (v0.4, 2021). La licence est double :
+implémentation complète LGPL-3.0+, décodeur seul (`libflif_dec`, `-DDECODER_ONLY`) Apache-2.0. Le CMake
+d'origine exige libpng et construit les outils.
+Décision : `ports/libflif` (commit `0074d6fd`, tag v0.4) avec un `CMakeLists.txt` minimal qui reprend les
+listes de fichiers d'origine et construit deux bibliothèques statiques : `flif_dec` (lié dans `img_web.dll`)
+et `flif` (encodeur LGPL, lié seulement dans le générateur d'échantillons de test). libpng est remplacé par
+`FLIF_USE_STB_IMAGE` (option d'origine ; ces chargeurs de fichiers ne sont pas utilisés).
+Fichier tronqué : libflif interpole la partie manquante d'un fichier progressif et renvoie un succès. Le
+décodeur passe un callback de progression (première qualité cible 10000) et refuse le fichier si la qualité
+atteinte est inférieure à 10000, comme pour WebP/JXL (WIC ne sait pas signaler une image partielle).
+Alternatives écartées : bibliothèque complète LGPL dans la DLL (licence plus contraignante pour une DLL liée
+statiquement) ; afficher l'image interpolée (corruption silencieuse).
+Conséquences : `formats.toml` : FLIF `implemented = true`, `animation = true`, formats `bgra8`/`rgba16`.
+Windows n'a pas de décodeur FLIF : `.flif` est coché par défaut. Le test du Bac à sable désenregistre
+maintenant chaque DLL de module (`img_legacy`, `img_web`) avant de comparer le registre.
+
+## 2026-12-10 — Application WinUI 3 portable à la place d'Inno Setup ; runtime, SDK, aperçu, icônes
+Contexte : décisions produit validées par l'humain (discussion annexe, confirmée dans cette session).
+Décision :
+1. L'installeur Inno Setup (§10) est remplacé par une **application WinUI 3 portable**, sans installateur
+   (Mica, thème clair/sombre ; formats par famille ou par extension ; binaires précompilés par défaut,
+   compilation depuis les sources en option avancée avec journal de `build.ps1` en direct).
+   Langage C# ou C++/WinRT : **encore à confirmer**.
+2. **SDK propriétaires** (BRAW, RED, éventuellement Ghostscript et l'extension HEVC) : l'app ouvre la page
+   officielle, surveille Téléchargements (`FOLDERID_Downloads`, taille stable), vérifie SHA-256 ou Authenticode,
+   puis active le module ; sélection manuelle et « Passer » possibles. CLI : `omnicodec fetch <sdk>`.
+3. Installation, modification et désinstallation depuis l'app ; état (`doctor`, décodeur réellement choisi
+   par WIC) et détection de ce que Windows ou un autre logiciel gère déjà (non coché par défaut).
+4. L'app ne s'installe pas, mais le **runtime** va dans `C:\Program Files\OmniCodec\` avec une entrée
+   Paramètres › Applications (`UninstallString` → `omnicodec.exe uninstall --all`) ; `omnicodec.exe` gagne
+   la copie des fichiers, l'entrée Applications (sauvegardée dans `install.json`) et `uninstall --all`
+   (suppression du dossier, au redémarrage si des DLL sont verrouillées).
+5. **Aperçu** dans l'app avec la vraie vue de l'Explorateur (`IExplorerBrowser`, `FVM_THUMBNAIL`), avant/après ;
+   `omnicodec clear-cache` à écrire.
+6. **Pack d'icônes** : ProgID `OmniCodec.<ext>` + `DefaultIcon` + `FriendlyTypeName`, `OpenWithProgids` ;
+   icône fournie seulement si Windows n'en affiche aucune (`AssocQueryStringW`, `ASSOCSTR_DEFAULTICON`),
+   jamais à la place d'une icône existante ; réversible via `install.json`. Champs `icon_family`,
+   `icon_label`, `icon_variant` dans `formats.toml`, script `tools/gen_icons.py`.
+Alternatives écartées : Inno Setup (interface datée, deuxième implémentation de la logique d'installation en Pascal).
+Conséquences : `CLAUDE.md` §1, §6.4, §10, §12 et §15 mis à jour ; travail planifié après le jalon 1
+(jalon 3 pour l'app, le runtime, l'aperçu et les icônes ; jalon 4 pour `omnicodec fetch`). Toutes les
+valeurs de registre nouvelles (entrée Applications, ProgID, icônes) sont à vérifier dans la doc Microsoft
+avant usage (règle 9).
+

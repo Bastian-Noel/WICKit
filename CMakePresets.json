@@ -1,0 +1,85 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 28, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/build/${presetName}",
+      "installDir": "${sourceDir}/out/${presetName}/package",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "architecture": { "value": "x64", "strategy": "external" },
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static",
+        "VCPKG_INSTALL_OPTIONS": "--x-buildtrees-root=$env{LOCALAPPDATA}/OmniCodec/vcpkg-bt",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "dev",
+      "displayName": "Dev (Debug, ASan, fuzzers)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "OMNI_ASAN": "ON",
+        "OMNI_FUZZERS": "ON",
+        "OMNI_MODULE_LEGACY": "ON",
+        "OMNI_MODULE_WEB": "ON",
+        "OMNI_MODULE_HEIF": "ON"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Release (public modules, no software HEVC, no proprietary SDK)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "OMNI_MODULE_LEGACY": "ON",
+        "OMNI_MODULE_WEB": "ON",
+        "OMNI_MODULE_HEIF": "ON",
+        "OMNI_MODULE_RAW": "ON",
+        "OMNI_MODULE_PRO": "ON",
+        "OMNI_MODULE_LAYERS": "ON",
+        "OMNI_MODULE_VECTOR": "ON",
+        "OMNI_MODULE_VIDEO": "ON",
+        "OMNI_MODULE_VIDEO_PRO": "OFF",
+        "OMNI_HEVC_SOFTWARE": "OFF",
+        "OMNI_ENCODERS": "OFF"
+      }
+    },
+    {
+      "name": "full",
+      "displayName": "Full (everything, software HEVC and encoders)",
+      "inherits": "release",
+      "cacheVariables": {
+        "OMNI_MODULE_VIDEO_PRO": "ON",
+        "OMNI_HEVC_SOFTWARE": "ON",
+        "OMNI_ENCODERS": "ON"
+      }
+    },
+    {
+      "name": "minimal",
+      "displayName": "Minimal (core + legacy + web)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "OMNI_MODULE_LEGACY": "ON",
+        "OMNI_MODULE_WEB": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "dev", "configurePreset": "dev" },
+    { "name": "release", "configurePreset": "release" },
+    { "name": "full", "configurePreset": "full" },
+    { "name": "minimal", "configurePreset": "minimal" }
+  ],
+  "testPresets": [
+    { "name": "dev", "configurePreset": "dev", "output": { "outputOnFailure": true } },
+    { "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true } },
+    { "name": "full", "configurePreset": "full", "output": { "outputOnFailure": true } },
+    { "name": "minimal", "configurePreset": "minimal", "output": { "outputOnFailure": true } }
+  ]
+}

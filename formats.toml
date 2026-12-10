@@ -1,0 +1,751 @@
+# OmniCodec — format table (single source of truth).
+#
+# Every extension belongs to exactly one module; tools/check_formats.py enforces it.
+# Consumers: CMake (module list), tools/gen_installer.py, tools/gen_ffmpeg_config.py,
+# DllRegisterServer of each module (registration data), omnicodec doctor.
+#
+# Fields of [[format]]:
+#   id          unique identifier (lowercase)
+#   name        human-readable name (installer)
+#   module      key of a [modules.*] table
+#   clsid       decoder CLSID (WIC modules; generated once, never change it)
+#   container   container format GUID returned by GetContainerFormat (WIC modules)
+#   extensions  lowercase, with leading dot
+#   mime        MIME types, first one is the primary "Content Type"
+#   kind        KindMap value: "picture" or "video"
+#   default     checked by default in the installer; false when Windows already
+#               handles the format well (CLAUDE.md §1, non-goals)
+#   patterns    WIC detection patterns (WIC codecs only): position (bytes from start),
+#               pattern (hex) or text (ASCII, converted to hex by the tools),
+#               optional mask (hex, same length). No pattern means
+#               detection by extension only (format without a reliable signature, or
+#               signature shared with a format Windows already decodes, e.g. TIFF).
+#   demuxer     FFmpeg demuxer (video module, used by gen_ffmpeg_config.py)
+#   overlap     optional note: another Windows component may already claim the format
+#               (checked by the installer conflict page and by `omnicodec doctor`)
+#   pixel_formats  WIC decoders: pixel formats CopyPixels may return, registered under
+#               CLSID\{decoder}\Formats. Values: bgra8, rgba16, rgbahalf, rgbafloat. Default ["bgra8"].
+#   implemented  WIC decoders: false while the module DLL has no decoder for the format
+#               (never registered, see docs/PROGRESS.md). Default true.
+#   lossless, animation, multiframe   WIC decoders: SupportLossless / SupportAnimation /
+#               SupportMultiframe registry values. Defaults: true, false, false.
+
+schema_version = 1
+
+# WIC "Vendor" value of every OmniCodec decoder (generated once, never change it).
+vendor = "{60CDB242-5405-4F9F-B902-18015D2277A5}"
+
+# ---------------------------------------------------------------------------
+# Modules
+# ---------------------------------------------------------------------------
+
+[modules.legacy]
+dll = "img_legacy.dll"
+handler = "wic"
+option = "OMNI_MODULE_LEGACY"
+milestone = 1
+
+[modules.web]
+dll = "img_web.dll"
+handler = "wic"
+option = "OMNI_MODULE_WEB"
+milestone = 1
+
+[modules.heif]
+dll = "img_heif.dll"
+handler = "wic"
+option = "OMNI_MODULE_HEIF"
+milestone = 2
+
+[modules.raw]
+dll = "img_raw.dll"
+handler = "wic"
+option = "OMNI_MODULE_RAW"
+milestone = 2
+
+[modules.pro]
+dll = "img_pro.dll"
+handler = "wic"
+option = "OMNI_MODULE_PRO"
+milestone = 2
+
+[modules.layers]
+dll = "img_layers.dll"
+handler = "wic"
+option = "OMNI_MODULE_LAYERS"
+milestone = 4
+
+[modules.vector]
+dll = "img_vector.dll"
+handler = "wic"
+option = "OMNI_MODULE_VECTOR"
+milestone = 4
+
+[modules.video]
+dll = "video.dll"
+handler = "shell"
+option = "OMNI_MODULE_VIDEO"
+milestone = 3
+
+[modules.video_pro]
+dll = "video_pro.dll"
+handler = "shell"
+option = "OMNI_MODULE_VIDEO_PRO"
+milestone = 4
+
+# ---------------------------------------------------------------------------
+# legacy
+# ---------------------------------------------------------------------------
+
+[[format]]
+id = "tga"
+name = "Truevision TGA"
+module = "legacy"
+clsid = "{449A39E2-CED0-4580-AE83-132827A6B231}"      # decoder CLSID (OmniCodec)
+container = "{D8153A05-F53C-4DEF-97BE-4973BA457589}"  # container format GUID (OmniCodec)
+extensions = [".tga", ".icb", ".vda", ".vst"]
+mime = ["image/x-tga"]
+kind = "picture"
+default = true
+# No magic number: color map type (offset 1) + image type (offset 2) + pixel depth
+# (offset 16), other bytes masked. QueryCapability then validates the whole header.
+patterns = [
+  { position = 1, pattern = "0002000000000000000000000000000F", mask = "FFFF00000000000000000000000000FF" },  # cmap 0, type 2, 15 bits
+  { position = 1, pattern = "00020000000000000000000000000010", mask = "FFFF00000000000000000000000000FF" },  # cmap 0, type 2, 16 bits
+  { position = 1, pattern = "00020000000000000000000000000018", mask = "FFFF00000000000000000000000000FF" },  # cmap 0, type 2, 24 bits
+  { position = 1, pattern = "00020000000000000000000000000020", mask = "FFFF00000000000000000000000000FF" },  # cmap 0, type 2, 32 bits
+  { position = 1, pattern = "000A000000000000000000000000000F", mask = "FFFF00000000000000000000000000FF" },  # cmap 0, type 10, 15 bits
+  { position = 1, pattern = "000A0000000000000000000000000010", mask = "FFFF00000000000000000000000000FF" },  # cmap 0, type 10, 16 bits
+  { position = 1, pattern = "000A0000000000000000000000000018", mask = "FFFF00000000000000000000000000FF" },  # cmap 0, type 10, 24 bits
+  { position = 1, pattern = "000A0000000000000000000000000020", mask = "FFFF00000000000000000000000000FF" },  # cmap 0, type 10, 32 bits
+  { position = 1, pattern = "00030000000000000000000000000008", mask = "FFFF00000000000000000000000000FF" },  # cmap 0, type 3, 8 bits
+  { position = 1, pattern = "00030000000000000000000000000010", mask = "FFFF00000000000000000000000000FF" },  # cmap 0, type 3, 16 bits
+  { position = 1, pattern = "000B0000000000000000000000000008", mask = "FFFF00000000000000000000000000FF" },  # cmap 0, type 11, 8 bits
+  { position = 1, pattern = "000B0000000000000000000000000010", mask = "FFFF00000000000000000000000000FF" },  # cmap 0, type 11, 16 bits
+  { position = 1, pattern = "01010000000000000000000000000008", mask = "FFFF00000000000000000000000000FF" },  # cmap 1, type 1, 8 bits
+  { position = 1, pattern = "01090000000000000000000000000008", mask = "FFFF00000000000000000000000000FF" },  # cmap 1, type 9, 8 bits
+]
+
+[[format]]
+id = "pcx"
+name = "ZSoft PCX"
+module = "legacy"
+clsid = "{EF9A06B9-8259-43B4-957A-CC3CCF9F642A}"      # decoder CLSID (OmniCodec)
+container = "{DAC8A3EA-37CB-4142-A5E8-1EE5AD3EE014}"  # container format GUID (OmniCodec)
+extensions = [".pcx"]
+mime = ["image/vnd.zbrush.pcx", "image/x-pcx"]
+kind = "picture"
+default = true
+# Manufacturer 0x0A, version 0-7, encoding 0-1 (raw or RLE), bits per plane 0-15 (mask).
+patterns = [{ position = 0, pattern = "0A000000", mask = "FFF8FEF0" }]
+
+[[format]]
+id = "xpm"
+name = "X PixMap"
+module = "legacy"
+clsid = "{AC0703C0-FF9E-4BE2-8424-03970A395069}"      # decoder CLSID (OmniCodec)
+container = "{3E648185-EC36-4E9D-BED0-2F1EC2D28E81}"  # container format GUID (OmniCodec)
+extensions = [".xpm"]
+mime = ["image/x-xpixmap"]
+kind = "picture"
+default = true
+patterns = [{ position = 0, pattern = "2F2A2058504D202A2F" }]  # "/* XPM */"
+
+[[format]]
+id = "pbm"
+name = "Portable Bitmap"
+module = "legacy"
+clsid = "{496ACE4C-AACB-4398-ACD4-143C976A0CF3}"      # decoder CLSID (OmniCodec)
+container = "{8C8FD8FD-1AF4-4F38-9F47-11F73469C792}"  # container format GUID (OmniCodec)
+extensions = [".pbm"]
+mime = ["image/x-portable-bitmap"]
+kind = "picture"
+default = true
+patterns = [{ position = 0, pattern = "5031" }, { position = 0, pattern = "5034" }]  # P1, P4
+
+[[format]]
+id = "pgm"
+name = "Portable Graymap"
+module = "legacy"
+clsid = "{5E71D708-E1A2-4803-B2D8-CE5D25D80517}"      # decoder CLSID (OmniCodec)
+container = "{C7710608-5634-485D-B18D-F37691EC72E2}"  # container format GUID (OmniCodec)
+extensions = [".pgm"]
+mime = ["image/x-portable-graymap"]
+kind = "picture"
+default = true
+pixel_formats = ["bgra8", "rgba16"]
+patterns = [{ position = 0, pattern = "5032" }, { position = 0, pattern = "5035" }]  # P2, P5
+
+[[format]]
+id = "ppm"
+name = "Portable Pixmap"
+module = "legacy"
+clsid = "{B2BAA561-0298-42ED-A7B0-F53CBB87E53D}"      # decoder CLSID (OmniCodec)
+container = "{B692E011-0FBD-4FF3-90C1-1A180D48F813}"  # container format GUID (OmniCodec)
+extensions = [".ppm", ".pnm"]
+mime = ["image/x-portable-pixmap", "image/x-portable-anymap"]
+kind = "picture"
+default = true
+pixel_formats = ["bgra8", "rgba16"]
+patterns = [{ position = 0, pattern = "5033" }, { position = 0, pattern = "5036" }]  # P3, P6
+
+[[format]]
+id = "pam"
+name = "Portable Arbitrary Map"
+module = "legacy"
+clsid = "{F050FA64-3E86-490E-A8C8-D751DC727AF6}"      # decoder CLSID (OmniCodec)
+container = "{95E1645D-B882-4EBC-913E-3E150A9E009A}"  # container format GUID (OmniCodec)
+extensions = [".pam"]
+mime = ["image/x-portable-arbitrarymap"]
+kind = "picture"
+default = true
+pixel_formats = ["bgra8", "rgba16"]
+patterns = [{ position = 0, pattern = "50370A" }]  # "P7\n"
+
+# ---------------------------------------------------------------------------
+# web
+# ---------------------------------------------------------------------------
+
+[[format]]
+id = "webp"
+name = "WebP"
+module = "web"
+clsid = "{5FB3B454-F660-4222-B41F-E932B1073F27}"      # decoder CLSID (OmniCodec)
+container = "{12BCE55C-27A9-4C1F-ABD4-24194D2565E0}"  # container format GUID (OmniCodec)
+extensions = [".webp"]
+mime = ["image/webp"]
+kind = "picture"
+default = true
+overlap = "Microsoft WebP Image Extension"
+patterns = [{ position = 0, pattern = "524946460000000057454250", mask = "FFFFFFFF00000000FFFFFFFF" }]
+animation = true
+
+[[format]]
+id = "jxl"
+name = "JPEG XL"
+module = "web"
+clsid = "{B483178A-E195-42A9-89CD-35CF3F7F8B02}"      # decoder CLSID (OmniCodec)
+container = "{C9AF1F8D-39EB-4FD8-A320-593C42FABC8D}"  # container format GUID (OmniCodec)
+extensions = [".jxl"]
+mime = ["image/jxl"]
+kind = "picture"
+default = true
+overlap = "Microsoft JPEG XL Image Extension (recent Windows 11 builds)"
+patterns = [
+  { position = 0, pattern = "FF0A" },                      # bare codestream
+  { position = 0, pattern = "0000000C4A584C200D0A870A" },  # ISOBMFF container
+]
+pixel_formats = ["bgra8", "rgba16", "rgbafloat"]
+animation = true
+
+[[format]]
+id = "flif"
+name = "Free Lossless Image Format"
+module = "web"
+clsid = "{B66B7CF6-A964-40F5-A055-FE81F9F46B49}"      # decoder CLSID (OmniCodec)
+container = "{D5C04C41-32B9-4470-9F70-78DEC3E687EB}"  # container format GUID (OmniCodec)
+extensions = [".flif"]
+mime = ["image/flif"]
+kind = "picture"
+default = true
+patterns = [{ position = 0, pattern = "464C4946" }]  # "FLIF"
+pixel_formats = ["bgra8", "rgba16"]
+animation = true
+
+# ---------------------------------------------------------------------------
+# heif
+# ---------------------------------------------------------------------------
+
+[[format]]
+id = "heic"
+name = "HEIC (HEVC in HEIF)"
+module = "heif"
+clsid = "{50C4C1C9-D2D9-4B2A-AB6A-18012A303137}"      # decoder CLSID (OmniCodec)
+container = "{A23393E2-D4A6-499A-BC7C-3B19023B6E2A}"  # container format GUID (OmniCodec)
+extensions = [".heic", ".hif"]
+mime = ["image/heic", "image/heic-sequence"]
+kind = "picture"
+default = true
+overlap = "Microsoft HEIF Image Extension + HEVC Video Extensions"
+patterns = [
+  { position = 4, pattern = "6674797068656963" },  # ftypheic
+  { position = 4, pattern = "6674797068656978" },  # ftypheix
+  { position = 4, pattern = "6674797068657663" },  # ftyphevc
+  { position = 4, pattern = "6674797068657678" },  # ftyphevx
+]
+
+[[format]]
+id = "heif"
+name = "HEIF (generic)"
+module = "heif"
+clsid = "{CE74176B-BBAB-438D-BF85-2CDF2ED33ED3}"      # decoder CLSID (OmniCodec)
+container = "{964FC671-4F8E-4B4E-A73C-A29BED8EA4E2}"  # container format GUID (OmniCodec)
+extensions = [".heif"]
+mime = ["image/heif", "image/heif-sequence"]
+kind = "picture"
+default = true
+overlap = "Microsoft HEIF Image Extension"
+patterns = [
+  { position = 4, pattern = "667479706D696631" },  # ftypmif1
+  { position = 4, pattern = "667479706D736631" },  # ftypmsf1
+]
+
+[[format]]
+id = "avif"
+name = "AVIF"
+module = "heif"
+clsid = "{479BD09D-0CAA-4775-9F2A-D95DC1123E0A}"      # decoder CLSID (OmniCodec)
+container = "{4FFE4565-2976-431A-B70A-CC76FFB9D0DE}"  # container format GUID (OmniCodec)
+extensions = [".avif"]
+mime = ["image/avif"]
+kind = "picture"
+default = true
+overlap = "Microsoft AV1 Video Extension"
+patterns = [
+  { position = 4, pattern = "6674797061766966" },  # ftypavif
+  { position = 4, pattern = "6674797061766973" },  # ftypavis
+]
+
+[[format]]
+id = "bpg"
+name = "Better Portable Graphics"
+module = "heif"
+clsid = "{25EE8B22-E2E9-46A5-A664-ACE668F6A67B}"      # decoder CLSID (OmniCodec)
+container = "{214DD562-C792-4ACF-9E9C-29D22F7CBC24}"  # container format GUID (OmniCodec)
+extensions = [".bpg"]
+mime = ["image/bpg"]
+kind = "picture"
+default = true
+patterns = [{ position = 0, pattern = "425047FB" }]
+
+# ---------------------------------------------------------------------------
+# raw (TIFF-based RAW files have no pattern: the signature is the TIFF one)
+# ---------------------------------------------------------------------------
+
+[[format]]
+id = "raw_canon"
+name = "Canon RAW (CR2, CR3, CRW)"
+module = "raw"
+clsid = "{76071C06-1D91-424B-830D-C5E62AD8763A}"      # decoder CLSID (OmniCodec)
+container = "{49AE617A-AF52-45A1-9334-2B87D38335E2}"  # container format GUID (OmniCodec)
+extensions = [".cr2", ".cr3", ".crw"]
+mime = ["image/x-canon-cr2", "image/x-canon-cr3", "image/x-canon-crw"]
+kind = "picture"
+default = true
+overlap = "Microsoft Raw Image Extension"
+patterns = [
+  { position = 0, pattern = "49492A00000000004352", mask = "FFFFFFFF00000000FFFF" },  # CR2: TIFF II + "CR"
+  { position = 4, pattern = "6674797063727820" },                                  # CR3: ftypcrx
+  { position = 6, pattern = "4845415043434452" },                                  # CRW: HEAPCCDR
+]
+
+[[format]]
+id = "raw_nikon"
+name = "Nikon RAW (NEF, NRW)"
+module = "raw"
+clsid = "{13DAD0B9-0499-48B1-BD80-31BE2192E76E}"      # decoder CLSID (OmniCodec)
+container = "{32F1E54E-9709-471C-8228-E8156AF5EE32}"  # container format GUID (OmniCodec)
+extensions = [".nef", ".nrw"]
+mime = ["image/x-nikon-nef", "image/x-nikon-nrw"]
+kind = "picture"
+default = true
+overlap = "Microsoft Raw Image Extension"
+patterns = []
+
+[[format]]
+id = "raw_sony"
+name = "Sony RAW (ARW, SRF, SR2)"
+module = "raw"
+clsid = "{F2F8FF05-1DA7-4DB3-BC15-C786A7CA46CB}"      # decoder CLSID (OmniCodec)
+container = "{EB62EE01-B815-49C8-BE1F-C8AFFFBEA95B}"  # container format GUID (OmniCodec)
+extensions = [".arw", ".srf", ".sr2"]
+mime = ["image/x-sony-arw", "image/x-sony-srf", "image/x-sony-sr2"]
+kind = "picture"
+default = true
+overlap = "Microsoft Raw Image Extension"
+patterns = []
+
+[[format]]
+id = "raw_olympus"
+name = "Olympus RAW (ORF)"
+module = "raw"
+clsid = "{B6C1F211-9CEA-4914-8E91-861548785093}"      # decoder CLSID (OmniCodec)
+container = "{2259EC85-24AA-484C-B617-C1E82D4BF10C}"  # container format GUID (OmniCodec)
+extensions = [".orf"]
+mime = ["image/x-olympus-orf"]
+kind = "picture"
+default = true
+overlap = "Microsoft Raw Image Extension"
+patterns = [
+  { position = 0, pattern = "4949524F" },  # IIRO
+  { position = 0, pattern = "49495253" },  # IIRS
+  { position = 0, pattern = "4D4D4F52" },  # MMOR
+]
+
+[[format]]
+id = "raw_fuji"
+name = "Fujifilm RAW (RAF)"
+module = "raw"
+clsid = "{25BDF665-783E-4301-ACDE-C5F5400D44CC}"      # decoder CLSID (OmniCodec)
+container = "{9A5A419A-DB53-4B91-A5E4-6F0246A9A1B7}"  # container format GUID (OmniCodec)
+extensions = [".raf"]
+mime = ["image/x-fuji-raf"]
+kind = "picture"
+default = true
+overlap = "Microsoft Raw Image Extension"
+patterns = [{ position = 0, pattern = "46554A4946494C4D4343442D524157" }]  # FUJIFILMCCD-RAW
+
+[[format]]
+id = "raw_dng"
+name = "Adobe DNG"
+module = "raw"
+clsid = "{76ADBF2D-B1FE-4EAB-A4B4-EB431EC6AC61}"      # decoder CLSID (OmniCodec)
+container = "{9EB6A9CB-9AB5-4B46-8AB6-6EDF76CF7B02}"  # container format GUID (OmniCodec)
+extensions = [".dng"]
+mime = ["image/x-adobe-dng"]
+kind = "picture"
+default = true
+overlap = "Microsoft Raw Image Extension"
+patterns = []
+
+[[format]]
+id = "raw_panasonic"
+name = "Panasonic / Leica RAW (RW2, RWL)"
+module = "raw"
+clsid = "{2F85D1E4-AB27-48BC-8432-42E437693180}"      # decoder CLSID (OmniCodec)
+container = "{2042B87B-630F-4420-9D94-C4F75F72D9EC}"  # container format GUID (OmniCodec)
+extensions = [".rw2", ".rwl"]
+mime = ["image/x-panasonic-rw2", "image/x-leica-rwl"]
+kind = "picture"
+default = true
+overlap = "Microsoft Raw Image Extension"
+patterns = [{ position = 0, pattern = "49495500" }]
+
+[[format]]
+id = "raw_pentax"
+name = "Pentax RAW (PEF)"
+module = "raw"
+clsid = "{6B55F842-D701-4F0C-8730-35182FF07E80}"      # decoder CLSID (OmniCodec)
+container = "{D2879A4C-756B-40F5-A110-562823CE6217}"  # container format GUID (OmniCodec)
+extensions = [".pef"]
+mime = ["image/x-pentax-pef"]
+kind = "picture"
+default = true
+overlap = "Microsoft Raw Image Extension"
+patterns = []
+
+[[format]]
+id = "raw_other"
+name = "Other RAW (SRW, X3F, 3FR, MEF, MOS, ERF, KDC, DCR, IIQ)"
+module = "raw"
+clsid = "{7B572849-0199-4BA4-9A47-FD7B4C7BF5D8}"      # decoder CLSID (OmniCodec)
+container = "{63EDC7FE-4514-437B-878A-CB804FC25DA1}"  # container format GUID (OmniCodec)
+extensions = [".srw", ".x3f", ".3fr", ".mef", ".mos", ".erf", ".kdc", ".dcr", ".iiq"]
+mime = ["image/x-dcraw"]
+kind = "picture"
+default = true
+overlap = "Microsoft Raw Image Extension"
+patterns = [{ position = 0, pattern = "464F5662" }]  # X3F: FOVb
+
+# ---------------------------------------------------------------------------
+# pro
+# ---------------------------------------------------------------------------
+
+[[format]]
+id = "exr"
+name = "OpenEXR"
+module = "pro"
+clsid = "{E83B144E-0362-4571-8C6A-FB839BC1711A}"      # decoder CLSID (OmniCodec)
+container = "{5446338D-55F8-478F-B316-DF12ED8BEDF5}"  # container format GUID (OmniCodec)
+extensions = [".exr"]
+mime = ["image/x-exr"]
+kind = "picture"
+default = true
+patterns = [{ position = 0, pattern = "762F3101" }]
+
+[[format]]
+id = "jp2"
+name = "JPEG 2000 (JP2, JPF, JPX)"
+module = "pro"
+clsid = "{DB903DF8-3448-406A-9710-7A653C995282}"      # decoder CLSID (OmniCodec)
+container = "{FA373248-D289-4578-A978-4CE114B5AE7F}"  # container format GUID (OmniCodec)
+extensions = [".jp2", ".jpf", ".jpx"]
+mime = ["image/jp2", "image/jpx"]
+kind = "picture"
+default = true
+patterns = [{ position = 0, pattern = "0000000C6A5020200D0A870A" }]
+
+[[format]]
+id = "j2k"
+name = "JPEG 2000 codestream (J2K, J2C, JHC)"
+module = "pro"
+clsid = "{4401BFF3-8B83-44F9-851B-7C2034C293B6}"      # decoder CLSID (OmniCodec)
+container = "{755B7287-92F6-4F40-94CE-A6E2F581DEB4}"  # container format GUID (OmniCodec)
+extensions = [".j2k", ".j2c", ".jpc", ".jhc"]
+mime = ["image/x-jp2-codestream"]
+kind = "picture"
+default = true
+patterns = [{ position = 0, pattern = "FF4FFF51" }]
+
+[[format]]
+id = "dpx"
+name = "Digital Picture Exchange"
+module = "pro"
+clsid = "{11676CB8-B2D3-4F56-AF4E-24DAB06BA258}"      # decoder CLSID (OmniCodec)
+container = "{E8DD758D-2744-43F3-BF38-4945304AB0BB}"  # container format GUID (OmniCodec)
+extensions = [".dpx"]
+mime = ["image/x-dpx"]
+kind = "picture"
+default = true
+patterns = [{ position = 0, pattern = "53445058" }, { position = 0, pattern = "58504453" }]  # SDPX, XPDS
+
+[[format]]
+id = "hdr"
+name = "Radiance HDR (RGBE)"
+module = "pro"
+clsid = "{1FACAF92-DF39-42CD-B3AF-E235B23A4E5E}"      # decoder CLSID (OmniCodec)
+container = "{3B819547-E414-4D55-99B2-198BD92CD42F}"  # container format GUID (OmniCodec)
+extensions = [".hdr", ".rgbe", ".pic"]
+mime = ["image/vnd.radiance"]
+kind = "picture"
+default = true
+patterns = [
+  { position = 0, pattern = "233F52414449414E4345" },  # #?RADIANCE
+  { position = 0, pattern = "233F52474245" },          # #?RGBE
+]
+
+# ---------------------------------------------------------------------------
+# layers
+# ---------------------------------------------------------------------------
+
+[[format]]
+id = "psd"
+name = "Adobe Photoshop (PSD, PSB)"
+module = "layers"
+clsid = "{FF7F5D22-09EB-4A49-9DCE-B057AB28FF25}"      # decoder CLSID (OmniCodec)
+container = "{6030F299-0D42-4530-86E1-DEFC5D96D2F6}"  # container format GUID (OmniCodec)
+extensions = [".psd", ".psb"]
+mime = ["image/vnd.adobe.photoshop"]
+kind = "picture"
+default = true
+patterns = [{ position = 0, pattern = "384250530001" }, { position = 0, pattern = "384250530002" }]
+
+[[format]]
+id = "xcf"
+name = "GIMP XCF"
+module = "layers"
+clsid = "{ECA56779-6EAD-4551-A3D0-BF56159A8819}"      # decoder CLSID (OmniCodec)
+container = "{318F5B8D-DC9B-49A1-837E-1BC80F78BCF9}"  # container format GUID (OmniCodec)
+extensions = [".xcf"]
+mime = ["image/x-xcf"]
+kind = "picture"
+default = true
+patterns = [{ position = 0, pattern = "67696D7020786366" }]  # "gimp xcf"
+
+[[format]]
+id = "kra"
+name = "Krita"
+module = "layers"
+clsid = "{F1D7371F-BB07-489D-B736-C0F5D9634065}"      # decoder CLSID (OmniCodec)
+container = "{30C24350-3AA2-4B60-8010-1C3A98DC1ED8}"  # container format GUID (OmniCodec)
+extensions = [".kra"]
+mime = ["application/x-krita"]
+kind = "picture"
+default = true
+# ZIP whose first stored entry is "mimetype" containing "application/x-krita"
+patterns = [{ position = 30, text = "mimetypeapplication/x-krita" }]
+
+[[format]]
+id = "ora"
+name = "OpenRaster"
+module = "layers"
+clsid = "{A04CE887-A1B4-4758-A01D-C55C42B0FA2C}"      # decoder CLSID (OmniCodec)
+container = "{71475AB2-1DFF-4655-A5D6-54DFDE917F3D}"  # container format GUID (OmniCodec)
+extensions = [".ora"]
+mime = ["image/openraster"]
+kind = "picture"
+default = true
+# ZIP whose first stored entry is "mimetype" containing "image/openraster"
+patterns = [{ position = 30, text = "mimetypeimage/openraster" }]
+
+# ---------------------------------------------------------------------------
+# vector
+# ---------------------------------------------------------------------------
+
+[[format]]
+id = "svg"
+name = "Scalable Vector Graphics"
+module = "vector"
+clsid = "{89245396-A27D-43EB-B20E-0EF6D2AEBE33}"      # decoder CLSID (OmniCodec)
+container = "{67BAB00F-E814-4986-8DC8-2CB81225C09A}"  # container format GUID (OmniCodec)
+extensions = [".svg", ".svgz"]
+mime = ["image/svg+xml"]
+kind = "picture"
+default = true
+patterns = []  # text / gzip: detection by extension only
+
+[[format]]
+id = "eps"
+name = "Encapsulated PostScript"
+module = "vector"
+clsid = "{CF33F660-5BA8-444F-A0A2-D0388307D207}"      # decoder CLSID (OmniCodec)
+container = "{DD549472-5D3E-466A-91A7-1160FA0C3F36}"  # container format GUID (OmniCodec)
+extensions = [".eps", ".epsf", ".epsi"]
+mime = ["application/postscript", "image/x-eps"]
+kind = "picture"
+default = true
+patterns = [{ position = 0, pattern = "C5D0D3C6" }]  # DOS EPS binary header; plain PS is not claimed
+
+[[format]]
+id = "ai"
+name = "Adobe Illustrator"
+module = "vector"
+clsid = "{79ED74EA-EC89-48C9-AF84-6C03E4518BCF}"      # decoder CLSID (OmniCodec)
+container = "{142857D6-6AA4-496B-A0FC-9E82BC8C9AE0}"  # container format GUID (OmniCodec)
+extensions = [".ai"]
+mime = ["application/illustrator"]
+kind = "picture"
+default = true
+patterns = []  # PDF/PS signature: never claim generic PDF/PS content
+
+# ---------------------------------------------------------------------------
+# video
+# ---------------------------------------------------------------------------
+
+[[format]]
+id = "flv"
+name = "Flash Video"
+module = "video"
+extensions = [".flv", ".f4v"]
+mime = ["video/x-flv"]
+kind = "video"
+default = true
+demuxer = "flv"
+
+[[format]]
+id = "rm"
+name = "RealMedia"
+module = "video"
+extensions = [".rm", ".rmvb", ".rv"]
+mime = ["application/vnd.rn-realmedia", "application/vnd.rn-realmedia-vbr"]
+kind = "video"
+default = true
+demuxer = "rm"
+
+[[format]]
+id = "vob"
+name = "DVD Video Object"
+module = "video"
+extensions = [".vob"]
+mime = ["video/mpeg"]
+kind = "video"
+default = true
+demuxer = "mpeg"
+
+[[format]]
+id = "ifo"
+name = "DVD Information File"
+module = "video"
+extensions = [".ifo"]
+mime = ["application/x-dvd-ifo"]
+kind = "video"
+default = true
+demuxer = "dvdvideo"
+
+[[format]]
+id = "ogv"
+name = "Ogg Video (Theora)"
+module = "video"
+extensions = [".ogv", ".ogm"]
+mime = ["video/ogg"]
+kind = "video"
+default = false
+overlap = "Windows Web Media Extensions"
+demuxer = "ogg"
+
+[[format]]
+id = "vvc"
+name = "H.266 / VVC elementary stream"
+module = "video"
+extensions = [".266", ".vvc"]
+mime = ["video/h266"]
+kind = "video"
+default = true
+demuxer = "vvc"
+
+[[format]]
+id = "mkv"
+name = "Matroska"
+module = "video"
+extensions = [".mkv", ".mk3d"]
+mime = ["video/x-matroska"]
+kind = "video"
+default = false
+overlap = "Windows (native Matroska support)"
+demuxer = "matroska"
+
+[[format]]
+id = "webm"
+name = "WebM"
+module = "video"
+extensions = [".webm"]
+mime = ["video/webm"]
+kind = "video"
+default = false
+overlap = "Windows Web Media Extensions"
+demuxer = "matroska"
+
+[[format]]
+id = "mov"
+name = "QuickTime (ProRes, DNxHR, CineForm)"
+module = "video"
+extensions = [".mov", ".qt"]
+mime = ["video/quicktime"]
+kind = "video"
+default = false
+overlap = "Windows (native QuickTime/MP4 support)"
+demuxer = "mov"
+
+[[format]]
+id = "3gp"
+name = "3GPP / 3GPP2"
+module = "video"
+extensions = [".3gp", ".3g2"]
+mime = ["video/3gpp", "video/3gpp2"]
+kind = "video"
+default = false
+overlap = "Windows (native MP4 family support)"
+demuxer = "mov"
+
+[[format]]
+id = "avi"
+name = "AVI (exotic codecs)"
+module = "video"
+extensions = [".avi", ".divx"]
+mime = ["video/x-msvideo"]
+kind = "video"
+default = false
+overlap = "Windows (native AVI support)"
+demuxer = "avi"
+
+# ---------------------------------------------------------------------------
+# video_pro (proprietary SDKs, downloaded manually)
+# ---------------------------------------------------------------------------
+
+[[format]]
+id = "braw"
+name = "Blackmagic RAW"
+module = "video_pro"
+extensions = [".braw"]
+mime = ["video/x-braw"]
+kind = "video"
+default = true
+
+[[format]]
+id = "r3d"
+name = "RED R3D"
+module = "video_pro"
+extensions = [".r3d"]
+mime = ["video/x-r3d"]
+kind = "video"
+default = true

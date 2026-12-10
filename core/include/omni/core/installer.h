@@ -1,0 +1,122 @@
+// Applies registration plans to the registry and undoes them, keeping in install.json what is
+// needed to restore the machine exactly:
+//  - owned keys are deleted on uninstall;
+//  - before an extension value is written, its previous state (absent, or type + data) is saved;
+//    on uninstall it is restored only if the value still holds what we wrote (a value changed by
+//    another program since is left alone and reported);
+//  - keys created for extension values are deleted on uninstall when they are empty.
+// install.json is saved before each registry write, so an interrupted install can be undone.
+#pragma once
+
+#include <filesystem>
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "omni/core/registration.h"
+#include "omni/core/registry.h"
+
+namespace omni::installer
+{
+
+struct BackupEntry
+{
+    std::string module;
+    std::wstring extension;
+    reg::Hive hive = reg::Hive::Classes;
+    std::wstring key;
+    std::wstring name;
+    std::optional<reg::Value> previous; // empty: the value did not exist
+    reg::Value written;
+};
+
+struct CreatedKey
+{
+    std::string module; // empty with an empty extension: orphan, deleted once empty
+    std::wstring extension;
+    reg::Hive hive = reg::Hive::Classes;
+    std::wstring key;
+};
+
+struct OwnedKeyRef
+{
+    reg::Hive hive = reg::Hive::Classes;
+    std::wstring key;
+};
+
+struct ModuleState
+{
+    std::string id;
+    std::wstring dll;
+    std::vector<std::wstring> extensions;
+    std::vector<OwnedKeyRef> ownedKeys;
+};
+
+struct InstallState
+{
+    std::wstring root; // reg::Root::id() the state applies to
+    std::vector<ModuleState> modules;
+    std::vector<BackupEntry> backups;
+    std::vector<CreatedKey> createdKeys;
+
+    [[nodiscard]] const ModuleState* module(std::string_view id) const noexcept;
+
+    // S_FALSE (and an empty state) when the file does not exist.
+    static HRESULT load(const std::filesystem::path& file, InstallState& out) noexcept;
+    // Written to a temporary file, then moved over the old one.
+    HRESULT save(const std::filesystem::path& file) const noexcept;
+};
+
+// Something that does not match what was installed (doctor, uninstall).
+struct Issue
+{
+    std::wstring text;
+};
+
+class Installer
+{
+  public:
+    Installer(reg::Root root, std::filesystem::path stateFile) : m_root(std::move(root)), m_file(std::move(stateFile))
+    {
+    }
+
+    // Loads install.json; refuses a state written for another root (E_INVALIDARG).
+    HRESULT open() noexcept;
+    [[nodiscard]] const InstallState& state() const noexcept
+    {
+        return m_state;
+    }
+
+    // Brings one module to `plan`: removes the extensions it no longer has, rewrites its owned
+    // keys, writes the new extensions (with backup).
+    HRESULT apply(const registration::ModulePlan& plan) noexcept;
+    // Undoes everything a module wrote. Values changed by others since are left and reported.
+    HRESULT remove(std::string_view module) noexcept;
+
+    // Compares the registry with the state: missing owned keys, extension values changed by others.
+    HRESULT check(std::vector<Issue>& issues) const noexcept;
+
+    // Reports collected during apply/remove (values left in place because others changed them).
+    [[nodiscard]] const std::vector<Issue>& warnings() const noexcept
+    {
+        return m_warnings;
+    }
+
+  private:
+    HRESULT restoreExtension(std::string_view module, std::wstring_view extension) noexcept;
+    HRESULT writeExtension(std::string_view module, const registration::ExtensionPlan& ext) noexcept;
+    HRESULT deleteOwnedKeys(const ModuleState& module) noexcept;
+    // Deletes the created keys selected by `pred` (and the orphans) when they are empty, deepest
+    // first. A key still in use (by another extension or module) becomes an orphan: module and
+    // extension cleared, retried at every later removal.
+    HRESULT pruneCreatedKeys(const std::function<bool(const CreatedKey&)>& pred) noexcept;
+    HRESULT writeValue(const registration::ValueWrite& v) noexcept;
+
+    reg::Root m_root;
+    std::filesystem::path m_file;
+    InstallState m_state;
+    std::vector<Issue> m_warnings;
+};
+
+} // namespace omni::installer

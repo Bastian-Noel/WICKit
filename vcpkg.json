@@ -1,0 +1,56 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "omnicodec",
+  "version": "0.1.0",
+  "description": "WIC codecs and Shell handlers for image and video formats Windows does not support.",
+  "dependencies": [
+    "nlohmann-json",
+    "wil"
+  ],
+  "features": {
+    "legacy": {
+      "description": "img_legacy: TGA, PCX, XPM, PBM/PGM/PPM/PAM (parsers ported in-tree)"
+    },
+    "web": {
+      "description": "img_web: WebP, JPEG XL, FLIF",
+      "dependencies": [
+        { "name": "libwebp", "default-features": false, "features": [ "simd", "libwebpmux" ] },
+        "libjxl",
+        "libflif"
+      ]
+    },
+    "heif": {
+      "description": "img_heif: HEIC, HEIF, AVIF, BPG",
+      "dependencies": [
+        { "name": "libheif", "default-features": false, "features": [ "dav1d" ] }
+      ]
+    },
+    "raw": {
+      "description": "img_raw: camera RAW files",
+      "dependencies": [ "libraw" ]
+    },
+    "pro": {
+      "description": "img_pro: EXR, JPEG 2000, DPX, HDR",
+      "dependencies": [ "openexr" ]
+    },
+    "layers": {
+      "description": "img_layers: PSD, PSB, XCF, KRA, ORA",
+      "dependencies": [ "minizip-ng", "libspng" ]
+    },
+    "vector": {
+      "description": "img_vector: SVG, AI, EPS (resvg and pdfium-binaries come from overlay ports, milestone 4)"
+    },
+    "video": {
+      "description": "video: thumbnails and properties via a minimal FFmpeg build (overlay port, milestone 3)"
+    },
+    "video-pro": {
+      "description": "video_pro: BRAW and R3D (proprietary SDKs, downloaded manually)"
+    },
+    "hevc-software": {
+      "description": "Software HEVC plugins for libheif (FFmpeg hevc decoder, libde265)"
+    },
+    "encoders": {
+      "description": "WIC encoders (milestone 5)"
+    }
+  }
+}

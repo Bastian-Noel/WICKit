@@ -1,0 +1,20 @@
+# Build outputs
+/out/
+/build/
+CMakeUserPresets.json
+# vcpkg
+/vcpkg_installed/
+# Cloned references (never built)
+/reference/
+# Test corpus (downloaded / personal files)
+/tests/corpus/*
+!/tests/corpus/README.md
+# Generated sandbox config (contains absolute host paths)
+/tools/sandbox/omnicodec.wsb
+# Python
+__pycache__/
+*.pyc
+# IDE
+.vs/
+.vscode/
+*.user

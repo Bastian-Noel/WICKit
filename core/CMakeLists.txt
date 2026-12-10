@@ -1,0 +1,24 @@
+add_library(omni_core STATIC
+    src/buffered_reader.cpp
+    src/com_module.cpp
+    src/image.cpp
+    src/installer.cpp
+    src/registration.cpp
+    src/registry.cpp
+    src/self_registration.cpp
+    src/stream_reader.cpp
+    src/text.cpp
+    src/wic_decoder.cpp
+    src/wic_inventory.cpp
+)
+add_library(omni::core ALIAS omni_core)
+
+target_include_directories(omni_core PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+
+target_link_libraries(omni_core
+    PUBLIC WIL::WIL omni::formats
+    PRIVATE nlohmann_json::nlohmann_json
+    PUBLIC ole32 windowscodecs runtimeobject advapi32 shell32)
+
+omni_target_defaults(omni_core)

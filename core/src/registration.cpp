@@ -1,0 +1,250 @@
+#include "omni/core/registration.h"
+
+#include <algorithm>
+#include <cwctype>
+
+#include <wincodec.h>
+
+#include <wil/result.h>
+
+#include "omni/core/image.h"
+#include "omni/core/text.h"
+
+namespace omni::registration
+{
+
+namespace
+{
+
+std::wstring lower(std::wstring_view s)
+{
+    std::wstring out(s);
+    std::ranges::transform(out, out.begin(), [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
+    return out;
+}
+
+std::wstring guidText(const GUID& guid)
+{
+    return toUtf16(guidToString(guid));
+}
+
+std::wstring join(std::span<const std::wstring_view> items)
+{
+    std::wstring out;
+    for (const auto item : items)
+    {
+        out += out.empty() ? L"" : L",";
+        out += item;
+    }
+    return out;
+}
+
+PixelFormat toCorePixelFormat(formats::PixelFormat pf) noexcept
+{
+    switch (pf)
+    {
+    case formats::PixelFormat::Rgba16:
+        return PixelFormat::Rgba16;
+    case formats::PixelFormat::RgbaHalf:
+        return PixelFormat::RgbaHalf;
+    case formats::PixelFormat::RgbaFloat:
+        return PixelFormat::RgbaFloat;
+    default:
+        return PixelFormat::Bgra8;
+    }
+}
+
+void addDecoderKeys(const formats::Format& f, std::wstring_view dllPath, std::span<const std::wstring> extensions,
+                    ModulePlan& plan)
+{
+    using reg::Hive;
+    using reg::Value;
+    const std::wstring clsid = guidText(f.clsid);
+    const std::wstring friendly = L"OmniCodec " + std::wstring(f.name) + L" Decoder";
+
+    OwnedKey decoder{Hive::Classes, L"CLSID\\" + clsid, {}};
+    const auto add = [&](std::wstring_view sub, std::wstring_view name, Value v) {
+        std::wstring key = decoder.key;
+        if (!sub.empty())
+        {
+            key += L'\\';
+            key += sub;
+        }
+        decoder.values.push_back(ValueWrite{Hive::Classes, std::move(key), std::wstring(name), std::move(v)});
+    };
+
+    // Only the selected extensions: WIC also matches decoders by extension.
+    std::wstring exts;
+    for (const auto& e : extensions)
+    {
+        exts += exts.empty() ? L"" : L",";
+        exts += e;
+    }
+
+    add(L"", L"FriendlyName", Value::sz(friendly));
+    add(L"", L"Description", Value::sz(friendly));
+    add(L"", L"Author", Value::sz(L"OmniCodec contributors"));
+    add(L"", L"Vendor", Value::sz(guidText(formats::kVendor)));
+    add(L"", L"Version", Value::sz(kProductVersion));
+    add(L"", L"SpecVersion", Value::sz(L"1.0.0.0"));
+    add(L"", L"ContainerFormat", Value::sz(guidText(f.container)));
+    add(L"", L"FileExtensions", Value::sz(exts));
+    add(L"", L"MimeTypes", Value::sz(join(f.mimeTypes)));
+    add(L"", L"SupportAnimation", Value::dword(f.animation ? 1 : 0));
+    add(L"", L"SupportChromaKey", Value::dword(0));
+    add(L"", L"SupportLossless", Value::dword(f.lossless ? 1 : 0));
+    add(L"", L"SupportMultiframe", Value::dword(f.multiframe ? 1 : 0));
+    add(L"InprocServer32", L"", Value::sz(dllPath));
+    add(L"InprocServer32", L"ThreadingModel", Value::sz(L"Both"));
+    for (const auto pf : f.pixelFormats)
+    {
+        // Empty key named after the pixel format GUID (REG_NONE: create the key only).
+        decoder.values.push_back(ValueWrite{Hive::Classes, decoder.key + L"\\Formats\\" +
+                                                                guidText(toWicGuid(toCorePixelFormat(pf))),
+                                            L"", Value{}});
+    }
+    for (size_t i = 0; i < f.patterns.size(); ++i)
+    {
+        const auto& p = f.patterns[i];
+        const std::wstring sub = L"Patterns\\" + std::to_wstring(i);
+        add(sub, L"Position", Value::dword(p.position));
+        add(sub, L"Length", Value::dword(static_cast<uint32_t>(p.bytes.size())));
+        add(sub, L"Pattern", Value::binary(p.bytes));
+        add(sub, L"Mask", Value::binary(p.mask));
+    }
+    plan.ownedKeys.push_back(std::move(decoder));
+
+    OwnedKey instance{Hive::Classes, L"CLSID\\" + std::wstring(kDecoderCategory) + L"\\Instance\\" + clsid, {}};
+    instance.values.push_back(ValueWrite{Hive::Classes, instance.key, L"CLSID", Value::sz(clsid)});
+    instance.values.push_back(ValueWrite{Hive::Classes, instance.key, L"FriendlyName", Value::sz(friendly)});
+    plan.ownedKeys.push_back(std::move(instance));
+}
+
+ExtensionPlan extensionValues(const formats::Format& f, const std::wstring& ext)
+{
+    using reg::Hive;
+    using reg::Value;
+    ExtensionPlan e{ext, std::string(f.id), {}};
+    const bool picture = f.kind == formats::Kind::Picture;
+    e.values.push_back(ValueWrite{Hive::Classes, ext, L"Content Type", Value::sz(f.mimeTypes[0])});
+    e.values.push_back(ValueWrite{Hive::Classes, ext, L"PerceivedType", Value::sz(picture ? L"image" : L"video")});
+    if (picture)
+    {
+        // Windows' own photo thumbnail provider and property handler read the file through WIC.
+        e.values.push_back(ValueWrite{Hive::Classes, ext + L"\\ShellEx\\" + std::wstring(kThumbnailProviderIid), L"",
+                                      Value::sz(kPhotoThumbnailProvider)});
+        e.values.push_back(ValueWrite{Hive::Software, std::wstring(kPropertyHandlersKey) + L"\\" + ext, L"",
+                                      Value::sz(kPhotoPropertyHandler)});
+    }
+    e.values.push_back(ValueWrite{Hive::Software, std::wstring(kKindMapKey), ext, Value::sz(picture ? L"picture" : L"video")});
+    return e;
+}
+
+} // namespace
+
+const formats::Module* findModule(std::string_view id) noexcept
+{
+    for (const auto& m : formats::kModules)
+    {
+        if (m.id == id)
+        {
+            return &m;
+        }
+    }
+    return nullptr;
+}
+
+const formats::Format* findExtension(std::wstring_view extension) noexcept
+try
+{
+    const std::wstring wanted = lower(extension);
+    for (const auto& f : formats::kAll)
+    {
+        for (const auto e : f.extensions)
+        {
+            if (e == wanted)
+            {
+                return &f;
+            }
+        }
+    }
+    return nullptr;
+}
+catch (...)
+{
+    return nullptr;
+}
+
+std::vector<std::wstring> defaultExtensions(std::string_view module)
+{
+    std::vector<std::wstring> out;
+    for (const auto& f : formats::kAll)
+    {
+        if (f.module == module && f.enabledByDefault && f.implemented)
+        {
+            for (const auto e : f.extensions)
+            {
+                out.emplace_back(e);
+            }
+        }
+    }
+    return out;
+}
+
+HRESULT planModule(std::string_view module, std::wstring_view dllPath, std::span<const std::wstring> extensions,
+                   ModulePlan& out) noexcept
+try
+{
+    const formats::Module* m = findModule(module);
+    RETURN_HR_IF(E_INVALIDARG, m == nullptr || !m->isWic);
+    // Full path only: the host process must never search for our DLL (CLAUDE.md §4).
+    RETURN_HR_IF(E_INVALIDARG, dllPath.size() < 3 || dllPath[1] != L':' || dllPath[2] != L'\\');
+
+    std::vector<std::wstring> selected;
+    for (const auto& e : extensions)
+    {
+        const formats::Format* f = findExtension(e);
+        RETURN_HR_IF(E_INVALIDARG, f == nullptr || f->module != module);
+        // A format whose decoder is not written must never be registered (CLAUDE.md §2, rule 4).
+        RETURN_HR_IF(E_NOTIMPL, !f->implemented);
+        std::wstring le = lower(e);
+        if (std::ranges::find(selected, le) == selected.end())
+        {
+            selected.push_back(std::move(le));
+        }
+    }
+
+    ModulePlan plan;
+    plan.module = std::string(module);
+    plan.dllPath = std::wstring(dllPath);
+    // Formats.toml order, so that plans (and install.json) are stable.
+    for (const auto& f : formats::kAll)
+    {
+        if (f.module != module)
+        {
+            continue;
+        }
+        std::vector<std::wstring> mine;
+        for (const auto e : f.extensions)
+        {
+            if (std::ranges::find(selected, e) != selected.end())
+            {
+                mine.emplace_back(e);
+            }
+        }
+        if (mine.empty())
+        {
+            continue;
+        }
+        addDecoderKeys(f, dllPath, mine, plan);
+        for (const auto& e : mine)
+        {
+            plan.extensions.push_back(extensionValues(f, e));
+        }
+    }
+    out = std::move(plan);
+    return S_OK;
+}
+CATCH_RETURN()
+
+} // namespace omni::registration

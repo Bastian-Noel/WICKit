@@ -1,0 +1,55 @@
+# Tests manuels sous Windows
+
+À faire dans le Bac à sable (`tools/sandbox/new-sandbox.ps1 -Launch`) ou une VM,
+jamais sur la machine réelle tant que la désinstallation n'est pas validée (CLAUDE.md §2, règle 6).
+
+## Jalon 0
+
+Rien à tester à la main : aucune DLL n'est enregistrée. La sonde est couverte par `ctest`.
+
+## Jalon 1 — img_legacy dans l'Explorateur
+
+Ce que les tests automatiques ne voient pas : le rendu dans l'Explorateur et les applis.
+
+1. Compiler le paquet Release : `.\tools\build.ps1 -Preset minimal`
+   (ajouter `-BuildRoot "$env:LOCALAPPDATA\OmniCodec\out"` si le dépôt est dans un dossier profond).
+2. Lancer : `.\tools\sandbox\test-registration.ps1 -Preset minimal -KeepInstalled` (même `-BuildRoot`).
+   Le Bac à sable reste ouvert, codecs installés ; les vérifications automatiques s'affichent dans la console.
+3. Dans le Bac à sable, ouvrir `C:\OmniCodec\input\samples` (34 petits fichiers TGA, PCX, XPM, PNM) et
+   suivre la checklist ci-dessous. Les images de référence sont dans `C:\OmniCodec\results\png`.
+4. Fermer le Bac à sable (tout est effacé).
+
+Points précis à noter :
+- les images font 3×2 pixels : vérifier surtout qu'une miniature apparaît (pas d'icône générique) ;
+- `rgba32_topdown.tga`, `rgba.pam`, `basic.xpm` : la transparence est-elle visible ?
+- `ext_retain.tga` doit être opaque, `ext_premultiplied.tga` semi-transparent ;
+- volet de détails : les dimensions (3 x 2) s'affichent-elles ?
+
+## Jalon 1 — img_web dans l'Explorateur
+
+Même procédure que pour img_legacy (`test-registration.ps1 -Preset minimal -KeepInstalled`) : le Bac à sable n'a
+pas les extensions WebP/JPEG XL du Store, donc nos décodeurs y sont installés par défaut. Fichiers dans
+`C:\OmniCodec\input\web` (20 fichiers WebP, JXL et FLIF de quelques pixels, et trois dégradés 32×24).
+
+Points précis à noter :
+- `animated.webp`, `animated.jxl`, `animated.flif` : une miniature apparaît (première image) ;
+- `orientation6.jxl` : la miniature est en portrait (2 de large, 3 de haut) ;
+- `p3.jxl`, `icc.webp` : couleurs proches de `lossless_opaque.webp` ;
+- `float_linear.jxl`, `rgb16.jxl` : une miniature apparaît (formats 16 bits et flottant) ;
+- `gray.flif`, `rgba16.flif`, `rgb_noninterlaced.flif` : une miniature apparaît ;
+- Photos et Paint ouvrent `lossy.jxl`, `lossy.webp` et `lossy.flif`.
+
+## Checklist type par module (à partir du jalon 1)
+
+Pour chaque extension du module :
+
+- [ ] Miniatures dans l'Explorateur en affichage Très grandes / Grandes / Moyennes / Petites icônes et Détails.
+- [ ] Volet de détails : dimensions, résolution, profondeur de couleur.
+- [ ] Colonnes Dimensions, Largeur, Hauteur dans la vue Détails.
+- [ ] Ouverture dans Photos, la Visionneuse de photos Windows et Paint.
+- [ ] Couleurs comparées à la référence (`tests/golden/`) côte à côte.
+- [ ] Fichier corrompu ou tronqué : pas de plantage de l'Explorateur, miniature générique.
+- [ ] Fichier sur un partage réseau.
+- [ ] Fichier dans un dossier OneDrive (fichier en ligne uniquement : pas de téléchargement forcé à l'affichage du dossier).
+- [ ] `omnicodec doctor` indique le décodeur choisi.
+- [ ] Désinstallation : plus de miniature, clés restaurées (associations d'origine de retour).

@@ -1,0 +1,7 @@
+libflif installs two static libraries and no CMake package:
+
+    find_path(FLIF_INCLUDE_DIR flif/flif_dec.h)
+    find_library(FLIF_DEC_LIBRARY flif_dec)   # decoder only, Apache-2.0: the one to ship
+    find_library(FLIF_LIBRARY flif)           # encoder + decoder, LGPL-3.0-or-later
+
+Never link both into the same binary (same symbols).
