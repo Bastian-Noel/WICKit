@@ -175,12 +175,40 @@ catch (...)
     return nullptr;
 }
 
-std::vector<std::wstring> defaultExtensions(std::string_view module)
+bool formatAvailable(const formats::Format& format, std::wstring_view dllPath) noexcept
+try
+{
+    if (format.requiresAny.empty())
+    {
+        return true;
+    }
+    const size_t slash = dllPath.find_last_of(L'\\');
+    if (slash == std::wstring_view::npos)
+    {
+        return false;
+    }
+    for (const auto name : format.requiresAny)
+    {
+        const std::wstring path = std::wstring(dllPath.substr(0, slash + 1)) + std::wstring(name);
+        const DWORD attributes = GetFileAttributesW(path.c_str());
+        if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+catch (...)
+{
+    return false;
+}
+
+std::vector<std::wstring> defaultExtensions(std::string_view module, std::wstring_view dllPath)
 {
     std::vector<std::wstring> out;
     for (const auto& f : formats::kAll)
     {
-        if (f.module == module && f.enabledByDefault && f.implemented)
+        if (f.module == module && f.enabledByDefault && f.implemented && formatAvailable(f, dllPath))
         {
             for (const auto e : f.extensions)
             {
@@ -207,6 +235,7 @@ try
         RETURN_HR_IF(E_INVALIDARG, f == nullptr || f->module != module);
         // A format whose decoder is not written must never be registered (CLAUDE.md §2, rule 4).
         RETURN_HR_IF(E_NOTIMPL, !f->implemented);
+        RETURN_HR_IF(HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND), !formatAvailable(*f, dllPath));
         std::wstring le = lower(e);
         if (std::ranges::find(selected, le) == selected.end())
         {

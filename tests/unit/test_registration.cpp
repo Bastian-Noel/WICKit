@@ -60,7 +60,7 @@ void testValues()
 
 void testPlan()
 {
-    const auto defaults = registration::defaultExtensions("legacy");
+    const auto defaults = registration::defaultExtensions("legacy", L"C:\\OmniCodec\\modules\\img_legacy.dll");
     EXPECT(std::ranges::find(defaults, L".tga") != defaults.end());
     EXPECT(std::ranges::find(defaults, L".pbm") != defaults.end());
 
@@ -69,6 +69,18 @@ void testPlan()
     EXPECT(FAILED(registration::planModule("nope", L"C:\\x.dll", defaults, plan)));
     const std::vector<std::wstring> foreign{L".webp"};
     EXPECT(FAILED(registration::planModule("legacy", L"C:\\x.dll", foreign, plan)));
+
+    // HEIC needs an HEVC plugin next to the module DLL (formats.toml requires_any, CLAUDE.md §3.3):
+    // none in a folder that does not exist, so it is neither selected nor planned.
+    const std::wstring noPlugin = L"C:\\OmniCodec-no-such-folder\\modules\\img_heif.dll";
+    const formats::Format* heic = formats::find("heic");
+    EXPECT(heic != nullptr && !registration::formatAvailable(*heic, noPlugin));
+    EXPECT(registration::formatAvailable(*formats::find("avif"), noPlugin));
+    const auto heifDefaults = registration::defaultExtensions("heif", noPlugin);
+    EXPECT(std::ranges::find(heifDefaults, L".heic") == heifDefaults.end());
+    EXPECT(std::ranges::find(heifDefaults, L".avif") != heifDefaults.end());
+    const std::vector<std::wstring> heicExt{L".heic"};
+    EXPECT(registration::planModule("heif", noPlugin, heicExt, plan) == HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND));
 
     // TGA with two of its four extensions, plus PGM: two decoders, four extensions.
     const std::vector<std::wstring> exts{L".tga", L".VST", L".pgm"};

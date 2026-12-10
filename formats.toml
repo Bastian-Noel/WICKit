@@ -273,6 +273,8 @@ patterns = [
   { position = 4, pattern = "6674797068657663" },  # ftyphevc
   { position = 4, pattern = "6674797068657678" },  # ftyphevx
 ]
+pixel_formats = ["bgra8", "rgba16"]
+requires_any = ["heif-ffmpegdec.dll"]  # HEVC decoder plugin (CLAUDE.md §3.3)
 
 [[format]]
 id = "heif"
@@ -289,6 +291,8 @@ patterns = [
   { position = 4, pattern = "667479706D696631" },  # ftypmif1
   { position = 4, pattern = "667479706D736631" },  # ftypmsf1
 ]
+pixel_formats = ["bgra8", "rgba16"]
+requires_any = ["heif-ffmpegdec.dll"]  # HEVC decoder plugin (CLAUDE.md §3.3)
 
 [[format]]
 id = "avif"
@@ -305,6 +309,7 @@ patterns = [
   { position = 4, pattern = "6674797061766966" },  # ftypavif
   { position = 4, pattern = "6674797061766973" },  # ftypavis
 ]
+pixel_formats = ["bgra8", "rgba16"]
 
 [[format]]
 id = "bpg"
@@ -321,6 +326,7 @@ patterns = [{ position = 0, pattern = "425047FB" }]
 # ---------------------------------------------------------------------------
 # raw (TIFF-based RAW files have no pattern: the signature is the TIFF one)
 # ---------------------------------------------------------------------------
+implemented = false  # libbpg overlay port not written yet
 
 [[format]]
 id = "raw_canon"

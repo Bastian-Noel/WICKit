@@ -20,9 +20,11 @@
       ]
     },
     "heif": {
-      "description": "img_heif: HEIC, HEIF, AVIF, BPG",
+      "description": "img_heif: HEIC, HEIF, AVIF, BPG. Test sample encoders only, never next to the DLL: libavif + aom (AVIF), libheif[hevc] (heif-x265.dll plugin, GPL). libyuv[jpeg]: libavif.pc requires libjpeg",
       "dependencies": [
-        { "name": "libheif", "default-features": false, "features": [ "dav1d" ] }
+        { "name": "libheif", "default-features": false, "features": [ "dav1d", "hevc" ] },
+        { "name": "libavif", "features": [ "aom" ] },
+        { "name": "libyuv", "features": [ "jpeg" ] }
       ]
     },
     "raw": {
@@ -47,7 +49,11 @@
       "description": "video_pro: BRAW and R3D (proprietary SDKs, downloaded manually)"
     },
     "hevc-software": {
-      "description": "Software HEVC plugins for libheif (FFmpeg hevc decoder, libde265)"
+      "description": "Software HEVC decoder plugin for libheif (heif-ffmpegdec.dll, libavcodec). ffmpeg listed here so that vcpkg does not add its default features (avfilter, avdevice, swresample...)",
+      "dependencies": [
+        { "name": "libheif", "default-features": false, "features": [ "ffmpeg-decoder" ] },
+        { "name": "ffmpeg", "default-features": false, "features": [ "avcodec" ] }
+      ]
     },
     "encoders": {
       "description": "WIC encoders (milestone 5)"

@@ -358,7 +358,7 @@ int cmdInstall(const Options& o, const Context& c)
         {
             // Never replace a decoder that is already there by default (CLAUDE.md §1): --ext +.x forces it.
             std::vector<std::pair<std::wstring, std::wstring>> skipped;
-            exts = registration::defaultExtensionsForMachine(id, &skipped);
+            exts = registration::defaultExtensionsForMachine(id, dll->wstring(), &skipped);
             for (const auto& [e, by] : skipped)
             {
                 out(std::format(L"default: {} not selected, already decoded by \"{}\" (--ext +{} to force)", e, by, e));
@@ -391,6 +391,17 @@ int cmdInstall(const Options& o, const Context& c)
         registration::ModulePlan plan;
         if (const HRESULT hr = registration::planModule(id, dll->wstring(), exts, plan); FAILED(hr))
         {
+            if (hr == HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND))
+            {
+                for (const auto& e : exts)
+                {
+                    const formats::Format* f = registration::findExtension(e);
+                    if (f && !registration::formatAvailable(*f, dll->wstring()))
+                    {
+                        err(std::format(L"{}: no {} decoder plugin next to {} (CLAUDE.md §3.3)", e, f->name, m->dll));
+                    }
+                }
+            }
             err(L"plan failed: " + failure(hr));
             return kExitFailed;
         }

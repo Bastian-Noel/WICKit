@@ -1,0 +1,15 @@
+diff --git a/libheif/plugins_windows.cc b/libheif/plugins_windows.cc
+index 1342857..2557c03 100644
+--- a/libheif/plugins_windows.cc
++++ b/libheif/plugins_windows.cc
+@@ -26,7 +26,9 @@
+ 
+ std::vector<std::string> get_plugin_directories_from_environment_variable_windows()
+ {
+-  char* path_variable = getenv("LIBHEIF_PLUGIN_PATH");
++  // OmniCodec: libheif runs inside Explorer and other host processes; plugins are loaded only
++  // by full path (heif_load_plugin), never from a directory named by the environment.
++  char* path_variable = nullptr;
+   if (path_variable == nullptr) {
+     return {};
+   }

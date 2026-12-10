@@ -44,7 +44,7 @@ try
     installer::Installer inst(reg::Root::system(), installDirOf(dll) / L"install.json");
     RETURN_IF_FAILED(inst.open());
     const installer::ModuleState* state = inst.state().module(module);
-    const std::vector<std::wstring> extensions = state ? state->extensions : defaultExtensionsForMachine(module);
+    const std::vector<std::wstring> extensions = state ? state->extensions : defaultExtensionsForMachine(module, dllPath);
     ModulePlan plan;
     RETURN_IF_FAILED(planModule(module, dllPath, extensions, plan));
     RETURN_IF_FAILED(inst.apply(plan));

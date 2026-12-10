@@ -231,3 +231,59 @@ Conséquences : `CLAUDE.md` §1, §6.4, §10, §12 et §15 mis à jour ; travail
 valeurs de registre nouvelles (entrée Applications, ProgID, icônes) sont à vérifier dans la doc Microsoft
 avant usage (règle 9).
 
+
+## 2026-12-10 — libheif en DLL (LGPL-3.0), plugins chargés par chemin complet
+Contexte : libheif est sous LGPL-3.0-only ; liée statiquement dans `img_heif.dll`, elle imposerait de fournir de
+quoi relinker. Le port vcpkg 1.23.7 active par défaut x265 (GPL) et libde265.
+Décision : triplet overlay `triplets/x64-windows-static.cmake` : tout reste statique (/MT) sauf les ports listés
+(`libheif`), construits en DLL (toujours /MT). `vcpkg.json` : `libheif` sans fonctions par défaut, avec `dav1d`
+(le port en fait alors le plugin `heif-dav1d.dll`). `img_heif.dll` charge `heif.dll` à côté d'elle par chemin
+complet avant tout appel (chargement différé, `CLAUDE.md` §4), puis les plugins avec `heif_load_plugin(chemin complet)`.
+Alternatives écartées : liaison statique (obligations LGPL) ; fonctions par défaut du port (x265 GPL).
+Conséquences : HEVC (HEIC) viendra d'un plugin chargé de la même façon (FFmpeg d'abord, §3.3).
+
+## 2026-12-10 — Développement des modules en parallèle (dérogation à la règle 2)
+Contexte : demande de l'humain : plusieurs agents en parallèle sur des formats indépendants.
+Décision : dépôt git local (sans dépôt distant). Une branche et une copie de travail par **module** (jamais deux agents
+sur un même module : même DLL, même `dllmain.cpp`) : `module/heif` (dossier principal), `module/raw`, `module/pro`,
+`module/layers`, `module/vector`, copies dans `%LOCALAPPDATA%\OmniCodec\wt\<module>`. Chaque copie a son dossier de
+build et ses arbres vcpkg (`build.ps1 -BuildRoot … -VcpkgBuildtrees …`). Les agents ne lancent pas le Bac à sable
+(une seule instance possible) et écrivent leur avancement dans `docs/notes/<module>.md` ; la fusion des branches,
+`PROGRESS.md`, `DECISIONS.md` et les tests du Bac à sable sont faits ensuite, un module à la fois.
+Conséquences : les règles 1, 3 à 10 restent valables dans chaque branche.
+
+## 2026-12-10 — Licences des bibliothèques du jalon 2 et suivants
+- **LibRaw** (LGPL-2.1 ou CDDL-1.0, au choix) : liaison statique sous **CDDL-1.0** (copyleft au niveau des fichiers,
+  pas d'obligation de relink) ; source de LibRaw 0.22.3 non modifiée publiée ou référencée, `LICENSE.CDDL`,
+  `COPYRIGHT` et la mention BSD-3 (DCB/FBDD) dans `THIRD_PARTY_NOTICES.md`.
+- **JPEG 2000** : **OpenJPEG** 2.5.4 (BSD-2, port vcpkg, HTJ2K, décodage réduit et par région) au lieu de Grok,
+  prévu par `CLAUDE.md` §5 : Grok est sous **AGPL-3.0**, qui s'étendrait à `img_pro.dll`, et n'a pas de port vcpkg
+  (sous-modules non publiés). À rediscuter si une licence commerciale de Grok devient une option.
+- **PSD/PSB, ORA, KRA, HDR, DPX** : écrits depuis les spécifications (comme TGA/PCX/XPM) ; KImageFormats
+  (LGPL) sert seulement à relever les cas limites. XCF : plus tard.
+- **SVG** : resvg (API C), port overlay ; AI (PDFium) et EPS (Ghostscript hors processus) : plus tard.
+
+## 2026-12-10 — Accélération GPU : vidéo seulement, si mesurée utile
+Contexte : question de l'humain sur l'usage du GPU. Tout le décodage actuel est logiciel (dav1d, libheif + FFmpeg ;
+le plugin FFmpeg de libheif ne crée aucun contexte matériel malgré son nom). Pour une photo, le GPU n'apporte
+qu'un gain faible ou nul (HEIC découpé en ~48 tuiles 512×512, dav1d aussi rapide que le matériel sur image fixe)
+et coûte 50–150 ms d'initialisation, plus le risque d'un pilote qui plante dans le processus hôte.
+Décision (humain) : pas de GPU pour les images. Décodage matériel (FFmpeg `d3d11va`) envisagé uniquement pour le
+module `video`, et seulement si une mesure montre un vrai gain ; repli logiciel systématique.
+Le plugin Media Foundation pour HEIC reste au jalon 4 (§3.3 : pour l'extension HEVC du Store, pas pour la vitesse).
+Alternatives écartées : plugin Media Foundation avancé au jalon 2 pour le décodage matériel HEVC/AV1 des photos.
+Conséquences : la priorité de performance des photos est la miniature embarquée (§7.2), pas le GPU.
+
+## 2026-12-10 — HEIC : plugin FFmpeg de libheif, formats conditionnés à un plugin
+Contexte : §3.2 prévoit un `plugins/hevc_ffmpeg.dll` maison. libheif 1.23 fournit déjà un plugin de décodage FFmpeg
+(`decoder_ffmpeg.cc`), maintenu par son auteur ; §3.3 : sans décodeur HEVC, `.heic`/`.heif` ne doivent pas être enregistrés.
+Décision : utiliser ce plugin (`heif-ffmpegdec.dll`, feature `ffmpeg-decoder` ajoutée au port overlay libheif), avec
+FFmpeg limité à `avcodec` (déclaré dans le manifeste racine, sinon vcpkg ajoute les features par défaut : avfilter,
+swresample…). Option `OMNI_HEVC_SOFTWARE` (presets `dev` et `full`). Nouveau champ `requires_any` dans `formats.toml` :
+au moins un de ces fichiers doit être à côté de la DLL du module, sinon le format n'est ni coché par défaut ni
+enregistrable (`HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND)`, message explicite dans la CLI). Les codecs du port sont tous
+construits en plugins séparés : aucun codec (ni l'encodeur x265 GPL des tests) n'entre dans `heif.dll`.
+Le plugin Media Foundation (§3.3, priorité 1) et libde265 viendront s'ajouter à `requires_any`.
+Alternatives écartées : écrire notre propre plugin FFmpeg ; libde265 d'abord (plus lent).
+Conséquences : le preset `release` n'enregistre pas `.heic` tant qu'aucun plugin HEVC n'est livré. Le décodeur FFmpeg
+embarque encore tous les décodeurs de libavcodec (FFmpeg minimal à faire, §11.2).

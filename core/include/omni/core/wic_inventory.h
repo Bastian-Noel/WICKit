@@ -32,7 +32,8 @@ HRESULT wicDecodersByExtension(std::map<std::wstring, std::vector<WicDecoderEntr
 // installed decoder that works already handles (Windows' WebP decoder with its Store extension...).
 // `skipped` receives each removed extension with the name of the decoder that handles it.
 // If WIC cannot be queried, the formats.toml defaults are returned unchanged.
-std::vector<std::wstring> defaultExtensionsForMachine(std::string_view module,
+// `dllPath`: full path of the module DLL (formats whose plugin is missing are left out).
+std::vector<std::wstring> defaultExtensionsForMachine(std::string_view module, std::wstring_view dllPath,
                                                       std::vector<std::pair<std::wstring, std::wstring>>* skipped = nullptr);
 
 } // namespace omni::registration

@@ -114,7 +114,8 @@ try {
         $webBefore[$w.Name] = if ($r.Code -eq 0 -and $r.Output -match 'decoder\s*:\s*(.+)') { $Matches[1].Trim() } else { '' }
     }
     $webExtTaken = @{}
-    foreach ($e in '.webp', '.jxl', '.flif') {
+    $webExtList = @($webSamples | ForEach-Object Extension | Sort-Object -Unique)
+    foreach ($e in $webExtList) {
         $webExtTaken[$e] = @($webSamples | Where-Object { $_.Extension -eq $e -and $webBefore[$_.Name] }).Count -gt 0
         Write-Log "before install: $e decoded by Windows: $($webExtTaken[$e])"
     }
@@ -140,9 +141,8 @@ try {
 
     # img_web, default selection: an extension Windows decodes is left to Windows; the others are ours.
     $state = Get-Content (Join-Path $dir 'install.json') -Raw | ConvertFrom-Json
-    $webState = @($state.modules | Where-Object { $_.id -eq 'web' })
-    $webExts = if ($webState) { @($webState[0].extensions) } else { @() }
-    foreach ($e in '.webp', '.jxl', '.flif') {
+    $webExts = @($state.modules | Where-Object { $_.id -in 'web', 'heif' } | ForEach-Object { $_.extensions })
+    foreach ($e in $webExtList) {
         Test-Check "default selection of $e" (($webExts -contains $e) -ne $webExtTaken[$e]) "selected: $($webExts -contains $e), Windows decoder: $($webExtTaken[$e])"
     }
     foreach ($w in $webSamples) {
@@ -169,8 +169,10 @@ try {
         foreach ($w in $webSamples) {
             $r = Invoke-Tool $omniprobe @($w.FullName)
             $now = if ($r.Code -eq 0 -and $r.Output -match 'decoder\s*:\s*(.+)') { $Matches[1].Trim() } else { '' }
-            if ($w.Extension -eq '.flif') {
-                Test-Check "back to default: $($w.Name)" ($now -match 'OmniCodec') "decoder: $now"
+            if ($w.Extension -notin '.webp', '.jxl') {
+                # Not touched by the forced install: still the default selection.
+                $want = if ($webBefore[$w.Name]) { [regex]::Escape($webBefore[$w.Name]) } else { 'OmniCodec' }
+                Test-Check "back to default: $($w.Name)" ($now -match $want) "decoder: $now"
             } else {
                 $want = if ($webBefore[$w.Name]) { $webBefore[$w.Name] } else { '' }
                 Test-Check "back to default: $($w.Name)" ($now -eq $want) "decoder: $now"

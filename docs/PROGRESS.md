@@ -91,6 +91,38 @@ Dernière mise à jour : 2026-12-10.
 - **JPEG XL avec perte** : le décodeur JPEG XL de Windows ne démarre pas sur cette machine (extension du
   Store absente) : seule la comparaison à la source est faite (écart max 24 sur un dégradé 32×24).
 
+## Jalon 2 — en cours
+
+Développement en parallèle (branches `module/*`, voir `docs/DECISIONS.md` 2026-12-10) : `heif` ici,
+`raw`, `pro`, `layers`, `vector` dans des copies de travail séparées, fusionnées après relecture.
+
+| Élément | État | Tests | Remarques |
+|---|---|---|---|
+| `core/side_by_side` : chargement par chemin complet à côté du module + hook `/DELAYLOAD` | ✅ fait | via `heif.e2e`, `heif.avif.fuzz` | `LoadLibraryExW(LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | SYSTEM32)`, jamais de recherche |
+| Port overlay `ports/libheif` (1.23.7, `heif.dll` LGPL, plugin `heif-dav1d.dll`) | ✅ fait | build `dev` | Correctif : `LIBHEIF_PLUGIN_PATH` ignoré ; plugins chargés par chemin complet |
+| `img_heif.dll` : AVIF | ⏳ décodage + enregistrement OK | `heif.e2e` 9 fichiers + 2 corrompus, `heif.avif.fuzz` 20 s, Bac à sable 159/159 | Voir format ci-dessous |
+| `img_heif.dll` : HEIC / HEIF | ⏳ décodage OK | `heif.e2e` 3 fichiers + troncatures, `heif.heic.fuzz` 20 s, `core.unit` (plugin absent → non enregistré) | Plugin HEVC `heif-ffmpegdec.dll` (libavcodec seul) du preset `full`/`dev` ; sans lui `.heic`/`.heif` ne sont ni cochés ni enregistrés (`requires_any`). Bac à sable : à faire avec un paquet qui contient le plugin |
+| `formats.toml` : champ `requires_any` (plugins requis à côté de la DLL) | ✅ fait | `core.unit`, `formats.table` | `omnicodec install --ext +.heic` sans plugin : erreur explicite |
+| `img_heif.dll` : BPG | ❌ pas commencé | — | `implemented = false` : port overlay libbpg à écrire |
+
+| Module | Format | État | Tests | Remarques |
+|---|---|---|---|---|
+| heif | AVIF | ⏳ décodage OK | e2e 9 fichiers (sans perte exacts : alpha, opaque, ICC, rotation irot, 10 et 12 bits, gris 4:0:0, alpha prémultiplié ; avec perte 4:2:0 comparé à la source et au décodeur AV1 de Windows), 2 corrompus, fuzz 20 s | Image principale seulement ; 8 bits → BGRA, 9–16 bits → RGBA16 ; alpha prémultiplié converti ; limites de sécurité libheif imposées par contexte (l'environnement `LIBHEIF_SECURITY_LIMITS` ne les relâche pas), 100 Mpx. Manque : séquences (avis), nclx → ICC, miniature embarquée (§7.2), EXIF/XMP, Bac à sable, Explorateur, fuzz 1 h |
+
+| heif | HEIC | ⏳ décodage OK | e2e : sans perte 8 bits exacts (alpha, opaque), avec perte 4:2:0 comparé à la source et au décodeur HEIF de Windows | Image principale, grilles de tuiles (libheif). Pas d'échantillon 10 bits (x265 de vcpkg en 8 bits seulement). Manque : miniature embarquée, EXIF/XMP, nclx → ICC, Bac à sable, Explorateur, fuzz 1 h |
+
+### Limites connues (heif)
+
+- Échantillons AVIF produits par libavif + aom (`make_heif_samples`, outil de test, jamais distribué).
+- Avec perte en 4:2:0, libheif et l'extension AV1 de Windows sur-échantillonnent la chrominance différemment :
+  écart max 13 entre eux, chacun à ~3,5 en moyenne de la source.
+- HEIC avec perte : le décodeur HEIF de Windows est plus loin de la source (moyenne 5,8, max 20) que libheif + FFmpeg
+  (moyenne 2,7, max 12) ; écart toléré entre eux : 24.
+- FFmpeg du port vcpkg : `avcodec` seul, mais tous ses décodeurs (taille de `heif-ffmpegdec.dll`) ; un FFmpeg
+  minimal (décodeur hevc seul, §11.2) reste à faire avec le port overlay du module vidéo.
+- `heif_load_plugin` passe par `LoadLibraryA` : un dossier d'installation non représentable dans la page de
+  code ANSI désactive le plugin (AVIF refusé proprement au décodage).
+
 ## Reste de `core`
 
 - `Registry`, `Log`, `Resize`, `Color` (lcms2), `Exif`.

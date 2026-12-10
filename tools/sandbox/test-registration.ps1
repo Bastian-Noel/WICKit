@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Real registration test of the legacy and web modules in Windows Sandbox (CLAUDE.md §2 rule 6).
+    Real registration test of the legacy, web and heif modules in Windows Sandbox (CLAUDE.md §2 rule 6).
 
 .DESCRIPTION
     Starts a disposable sandbox (networking off, package read-only), runs
@@ -56,20 +56,23 @@ $samples = foreach ($w in $work) {
 if (-not $samples) { throw "No sample in $($work -join ', '): run the tests of preset $Preset first" }
 $samples | Copy-Item -Destination (Join-Path $inputDir 'samples')
 
-# img_web samples (written by make_web_samples during web.e2e), in their own folder: the
-# guest checks which decoder Windows picks for them (Windows 11 has its own WebP and JPEG XL).
-$webSamples = Join-Path $build 'modules\web\e2e_work\samples'
-if (Test-Path $webSamples) {
-    New-Item -ItemType Directory -Force (Join-Path $inputDir 'web') | Out-Null
-    Get-ChildItem $webSamples -File | Where-Object { $_.Extension -in '.webp', '.jxl', '.flif' } |
-        Copy-Item -Destination (Join-Path $inputDir 'web')
+# img_web / img_heif samples (written by make_web_samples / make_heif_samples during the e2e
+# tests), in their own folder: the guest checks which decoder Windows picks for them (Windows 11
+# has its own WebP and JPEG XL, and AVIF with the AV1 extension of the Store).
+foreach ($m in 'web', 'heif') {
+    $dirSamples = Join-Path $build "modules\$m\e2e_work\samples"
+    if (Test-Path $dirSamples) {
+        New-Item -ItemType Directory -Force (Join-Path $inputDir 'web') | Out-Null
+        Get-ChildItem $dirSamples -File | Where-Object { $_.Extension -in '.webp', '.jxl', '.flif', '.avif' } |
+            Copy-Item -Destination (Join-Path $inputDir 'web')
+    }
 }
 
-# Extensions and CLSIDs of the legacy and web modules, from formats.toml.
+# Extensions and CLSIDs of the tested modules (implemented formats only), from formats.toml.
 $py = @'
 import json, sys, tomllib
 data = tomllib.load(open(sys.argv[1], "rb"))
-fmts = [f for f in data["format"] if f["module"] in ("legacy", "web")]
+fmts = [f for f in data["format"] if f["module"] in ("legacy", "web", "heif") and f.get("implemented", True)]
 print(json.dumps({"extensions": sorted({e for f in fmts for e in f["extensions"]}),
                   "clsids": [f["clsid"] for f in fmts]}))
 '@

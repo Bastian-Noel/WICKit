@@ -79,6 +79,9 @@ def generate(data: dict) -> str:
     w("    bool multiframe;")
     w("    std::wstring_view overlap; // empty when no other Windows component claims the format")
     w("    bool implemented; // false: the module DLL has no decoder for it yet, never registered")
+    w("    // Plugin files of which at least one must sit next to the module DLL (HEVC decoders for HEIC);")
+    w("    // empty: none. Without one the format is neither selected nor registered (CLAUDE.md §3.3).")
+    w("    std::span<const std::wstring_view> requiresAny;")
     w("};")
     w("")
     w("struct Module")
@@ -119,10 +122,14 @@ def generate(data: dict) -> str:
             w(f"inline constexpr PixelFormat f_{fid}_pf[] = {{{', '.join('PixelFormat::' + pf_names[p] for p in pfs)}}};")
         pf_span = f"detail::f_{fid}_pf" if pfs else "std::span<const PixelFormat>{}"
         flags = ", ".join("true" if fmt.get(k, d) else "false" for k, d in (("lossless", True), ("animation", False), ("multiframe", False)))
+        req = fmt.get("requires_any", [])
+        if req:
+            w(f"inline constexpr std::wstring_view f_{fid}_req[] = {{{', '.join(cpp_string(r, wide=True) for r in req)}}};")
+        req_span = f"detail::f_{fid}_req" if req else "std::span<const std::wstring_view>{}"
         entries.append(
             f"    Format{{{cpp_string(fid)}, {cpp_string(fmt['name'], wide=True)}, {cpp_string(fmt['module'])}, "
             f"{'true' if is_wic else 'false'}, {clsid}, {container}, detail::f_{fid}_ext, detail::f_{fid}_mime, {patterns_span}, "
-            f"{kind}, {'true' if fmt['default'] else 'false'}, {pf_span}, {flags}, {cpp_string(fmt.get('overlap', ''), wide=True)}, {'true' if fmt.get('implemented', True) else 'false'}}},"
+            f"{kind}, {'true' if fmt['default'] else 'false'}, {pf_span}, {flags}, {cpp_string(fmt.get('overlap', ''), wide=True)}, {'true' if fmt.get('implemented', True) else 'false'}, {req_span}}},"
         )
     w("} // namespace detail")
     w("")

@@ -63,13 +63,19 @@ inline constexpr std::wstring_view kProductVersion = L"0.1.0.0";
 const formats::Module* findModule(std::string_view id) noexcept;
 // Module and format owning an extension (case-insensitive), or nullptr.
 const formats::Format* findExtension(std::wstring_view extension) noexcept;
-// Extensions checked by default for a module (formats.toml "default", implemented formats only).
-std::vector<std::wstring> defaultExtensions(std::string_view module);
+// True when the format's decoder can run with the module DLL at `dllPath` (full path): no
+// formats.toml "requires_any", or at least one of those plugin files next to the DLL.
+bool formatAvailable(const formats::Format& format, std::wstring_view dllPath) noexcept;
+
+// Extensions checked by default for a module (formats.toml "default", implemented formats only,
+// available next to `dllPath`).
+std::vector<std::wstring> defaultExtensions(std::string_view module, std::wstring_view dllPath);
 
 // Builds the plan of a WIC module for the given extensions (each must belong to the module).
 // Formats with no selected extension are not registered at all.
 // E_INVALIDARG for an unknown module, a non-WIC module, a foreign extension or a relative DLL path;
-// E_NOTIMPL for a format whose decoder is not written (formats.toml "implemented = false").
+// E_NOTIMPL for a format whose decoder is not written (formats.toml "implemented = false");
+// HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND) for a format whose required plugin is missing.
 HRESULT planModule(std::string_view module, std::wstring_view dllPath, std::span<const std::wstring> extensions,
                    ModulePlan& out) noexcept;
 

@@ -6,6 +6,7 @@ add_library(omni_core STATIC
     src/registration.cpp
     src/registry.cpp
     src/self_registration.cpp
+    src/side_by_side.cpp
     src/stream_reader.cpp
     src/text.cpp
     src/wic_decoder.cpp

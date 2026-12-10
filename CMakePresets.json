@@ -27,7 +27,8 @@
         "OMNI_FUZZERS": "ON",
         "OMNI_MODULE_LEGACY": "ON",
         "OMNI_MODULE_WEB": "ON",
-        "OMNI_MODULE_HEIF": "ON"
+        "OMNI_MODULE_HEIF": "ON",
+        "OMNI_HEVC_SOFTWARE": "ON"
       }
     },
     {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end test of the WebP, JPEG XL and FLIF decoders of img_web.dll, loaded unregistered.
+"""End-to-end test of a decoder DLL loaded unregistered: img_web (WebP, JPEG XL, FLIF), img_heif (AVIF).
 
 make_web_samples (libwebp / libjxl encoders) writes the test files and manifest.json with the
 expected pixels. For each file omniprobe decodes every frame through the DLL (inproc mode) and
@@ -11,7 +11,7 @@ When Windows has its own decoder for the format (WebP, JPEG XL on Windows 11), e
 compared with it, which checks the generator as well. Corrupt and truncated files must fail cleanly.
 Files also seed the fuzz corpora (<work>/fuzz_<format>).
 
-Usage: python -I test_web.py <omniprobe.exe> <img_web.dll> <formats.toml> <make_web_samples.exe> <work dir>
+Usage: python -I test_web.py <omniprobe.exe> <module.dll> <formats.toml> <sample generator.exe> <work dir>
 """
 
 from __future__ import annotations
@@ -70,7 +70,13 @@ def bad_cases(samples: Path, manifest) -> list[tuple[str, str, bytes]]:
     out.append(("junk.flif", "flif", b"FLIF" + bytes(range(1, 200))))
     out.append(("huge.flif", "flif", b"FLIF\x34\x31\xff\xff\xff\x7f\xff\xff\xff\x7f" + bytes(64)))
     out.append(("junk_container.jxl", "jxl", bytes.fromhex("0000000C4A584C200D0A870A") + b"\x00" * 64))
-    return out
+    # HEIF family (img_heif): valid ftyp, then no meta box or a broken one.
+    out.append(("ftyp_only.avif", "avif", bytes.fromhex("0000001C667479706176696600000000617669666D696631") + b"\x00" * 4))
+    out.append(("junk_meta.avif", "avif", bytes.fromhex("0000001C667479706176696600000000617669666D696631")
+                + bytes.fromhex("FFFFFFF06D657461") + bytes(range(64))))
+    # Keep only the formats this run covers (the script serves img_web and img_heif).
+    present = {case["format"] for case in manifest["cases"]}
+    return [c for c in out if c[1] in present]
 
 
 def main() -> int:

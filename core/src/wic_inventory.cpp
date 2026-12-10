@@ -126,10 +126,10 @@ try
 }
 CATCH_RETURN()
 
-std::vector<std::wstring> defaultExtensionsForMachine(std::string_view module,
+std::vector<std::wstring> defaultExtensionsForMachine(std::string_view module, std::wstring_view dllPath,
                                                       std::vector<std::pair<std::wstring, std::wstring>>* skipped)
 {
-    std::vector<std::wstring> exts = defaultExtensions(module);
+    std::vector<std::wstring> exts = defaultExtensions(module, dllPath);
     if (skipped)
     {
         skipped->clear();

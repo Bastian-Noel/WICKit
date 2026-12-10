@@ -26,6 +26,7 @@ from pathlib import Path
 EXT_RE = re.compile(r"^\.[a-z0-9]+$")
 ID_RE = re.compile(r"^[a-z0-9_]+$")
 HEX_RE = re.compile(r"^(?:[0-9A-Fa-f]{2})+$")
+DLL_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+\.dll$")
 VALID_KINDS = {"picture", "video"}
 VALID_HANDLERS = {"wic", "shell"}
 VALID_PIXEL_FORMATS = {"bgra8", "rgba16", "rgbahalf", "rgbafloat"}
@@ -176,8 +177,11 @@ def check(data: dict) -> list[str]:
             for flag in ("lossless", "animation", "multiframe", "implemented"):
                 if flag in fmt and not isinstance(fmt[flag], bool):
                     errors.append(f"{where}: {flag} must be true or false")
+            req = fmt.get("requires_any", [])
+            if not isinstance(req, list) or not all(isinstance(r, str) and DLL_NAME_RE.match(r) for r in req):
+                errors.append(f"{where}: requires_any must be a list of DLL file names (no path)")
         elif handler == "shell":
-            for key in ("pixel_formats", "lossless", "animation", "multiframe", "implemented"):
+            for key in ("pixel_formats", "lossless", "animation", "multiframe", "implemented", "requires_any"):
                 if key in fmt:
                     errors.append(f"{where}: {key} is only valid for WIC modules")
             if patterns:
