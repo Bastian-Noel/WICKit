@@ -40,10 +40,10 @@ std::wstring widen(const char* s)
     return out;
 }
 
-// Decodes a PNG to 32bppBGRA with WIC. Empty on failure.
-std::vector<BYTE> readPng(const char* path, UINT& w, UINT& h)
+// Decodes a PNG to 64bppRGBA with WIC. Empty on failure.
+std::vector<uint16_t> readPng(const char* path, UINT& w, UINT& h)
 {
-    std::vector<BYTE> pixels;
+    std::vector<uint16_t> pixels;
     wil::com_ptr_nothrow<IWICImagingFactory> factory;
     if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))))
     {
@@ -56,13 +56,14 @@ std::vector<BYTE> readPng(const char* path, UINT& w, UINT& h)
                                                   WICDecodeMetadataCacheOnDemand, &decoder)) ||
         FAILED(decoder->GetFrame(0, &frame)) || FAILED(frame->GetSize(&w, &h)) ||
         FAILED(factory->CreateFormatConverter(&converter)) ||
-        FAILED(converter->Initialize(frame.get(), GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,
+        FAILED(converter->Initialize(frame.get(), GUID_WICPixelFormat64bppRGBA, WICBitmapDitherTypeNone, nullptr, 0.0,
                                      WICBitmapPaletteTypeCustom)))
     {
         return pixels;
     }
     pixels.resize(static_cast<size_t>(w) * h * 4);
-    if (FAILED(converter->CopyPixels(nullptr, w * 4, static_cast<UINT>(pixels.size()), pixels.data())))
+    if (FAILED(converter->CopyPixels(nullptr, w * 8, static_cast<UINT>(pixels.size() * 2),
+                                     reinterpret_cast<BYTE*>(pixels.data()))))
     {
         pixels.clear();
     }
@@ -115,7 +116,7 @@ int main(int argc, char** argv)
     int err = 0;
     std::unique_ptr<libraw_processed_image_t, decltype(&LibRaw::dcraw_clear_mem)> image(
         lr->dcraw_make_mem_image(&err), &LibRaw::dcraw_clear_mem);
-    if (!image || err != LIBRAW_SUCCESS || image->bits != 8 || (image->colors != 3 && image->colors != 1))
+    if (!image || err != LIBRAW_SUCCESS || image->bits != 16 || (image->colors != 3 && image->colors != 1))
     {
         std::println(stderr, "dcraw_make_mem_image: {}", libraw_strerror(err));
         return 2;
@@ -128,7 +129,7 @@ int main(int argc, char** argv)
     {
         UINT w = 0;
         UINT h = 0;
-        const std::vector<BYTE> png = readPng(argv[2], w, h);
+        const std::vector<uint16_t> png = readPng(argv[2], w, h);
         nlohmann::json cmp{{"width", w}, {"height", h}, {"max_diff", -1}, {"differing", -1}};
         if (!png.empty() && w == image->width && h == image->height)
         {
@@ -137,17 +138,17 @@ int main(int argc, char** argv)
             const int colors = image->colors;
             for (size_t i = 0, n = static_cast<size_t>(w) * h; i < n; ++i)
             {
-                const unsigned char* s = image->data + i * colors;
-                const BYTE* p = png.data() + i * 4;
+                const auto* s = reinterpret_cast<const uint16_t*>(image->data) + i * colors;
+                const uint16_t* p = png.data() + i * 4;
                 const int rgb[3] = {s[0], colors == 3 ? s[1] : s[0], colors == 3 ? s[2] : s[0]};
-                const int got[3] = {p[2], p[1], p[0]};
+                const int got[3] = {p[0], p[1], p[2]};
                 for (int c = 0; c < 3; ++c)
                 {
                     const int diff = std::abs(rgb[c] - got[c]);
                     maxDiff = std::max(maxDiff, diff);
                     differing += diff > 1 ? 1 : 0;
                 }
-                maxDiff = std::max(maxDiff, 255 - static_cast<int>(p[3]));
+                maxDiff = std::max(maxDiff, 65535 - static_cast<int>(p[3]));
             }
             cmp["max_diff"] = maxDiff;
             cmp["differing"] = differing;

@@ -10,6 +10,8 @@
 #include <wil/com.h>
 
 #include "omni/core/backend.h"
+#include "omni/core/exif.h"
+#include "omni/core/resize.h"
 #include OMNI_FUZZ_HEADER
 
 namespace
@@ -56,6 +58,33 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
             {
                 sink = sink ^ b;
             }
+        }
+    }
+    // Metadata blocks and their rebuild (what WicFrame does before WIC's readers see them).
+    {
+        omni::Backend::Metadata metadata;
+        if (SUCCEEDED(backend->metadata(reader, metadata)))
+        {
+            std::vector<std::byte> block;
+            std::span<const std::byte> tiff;
+            if (const auto at = omni::exif::tiffHeaderOffset(metadata.exif))
+            {
+                tiff = std::span<const std::byte>(metadata.exif).subspan(*at);
+            }
+            omni::exif::resetXmpOrientation(metadata.xmp);
+            (void)omni::exif::rebuild(tiff, {metadata.orientationApplied, metadata.xmp}, block);
+        }
+    }
+    // Native reduced decoding (IWICBitmapSourceTransform) to a thumbnail size, then the core scaler.
+    {
+        const uint32_t w = info.width > 64 ? info.width / 8 : info.width;
+        const uint32_t h = info.height > 64 ? info.height / 8 : info.height;
+        omni::ImageBuffer reduced;
+        if (SUCCEEDED(backend->decodeReduced(reader, 0, w, h, reduced)) && reduced.width >= w &&
+            reduced.height >= h && reduced.width <= info.width && reduced.height <= info.height)
+        {
+            omni::ImageBuffer scaled;
+            (void)omni::downscale(reduced, w, h, scaled);
         }
     }
     for (uint32_t i = 0; i < info.frameCount && i < 4; ++i)

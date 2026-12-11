@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <exception>
 #include <memory>
@@ -34,11 +35,15 @@
 #include <ImfHeader.h>
 #include <ImfIO.h>
 #include <ImfInputFile.h>
+#include <ImfPreviewImage.h>
+#include <ImfPreviewImageAttribute.h>
+#include <ImfStandardAttributes.h>
 #include <ImfRgbaFile.h>
 #include <ImfTileDescription.h>
 
 #include <wil/result_macros.h>
 
+#include "omni/core/exif.h"
 #include "pro/backends.h"
 
 namespace omni::pro
@@ -49,6 +54,7 @@ namespace
 // Per-file limits handed to the OpenEXR core (in addition to our 100 Mpx check).
 constexpr int kMaxDimension = 1 << 16;
 constexpr int kMaxTile = 1 << 14;
+constexpr uint32_t kMaxPreviewSide = 4096;
 constexpr uint32_t kVersionDeepFlag = 0x800;      // "non-image" (deep data) bit of the version field
 constexpr uint32_t kVersionMultipartFlag = 0x1000;
 
@@ -264,6 +270,124 @@ class ExrBackend final : public Backend
         {
             copyIntoDisplay(temp, out);
         }
+        return S_OK;
+    }
+    CATCH_RETURN()
+
+    // The "preview" attribute (CLAUDE.md §7.2): a small 8-bit RGBA picture of the display window,
+    // written by compositing tools. Header only; the size comes from the decoded attribute and is
+    // checked against its pixel count. The core refuses it when it is not as large as the request
+    // or not the aspect ratio of the image.
+    HRESULT embeddedImage(StreamReader& stream, EmbeddedImage kind, ImageBuffer& out) noexcept override
+    try
+    {
+        RETURN_HR_IF(E_UNEXPECTED, !m_open);
+        RETURN_HR_IF_EXPECTED(WINCODEC_ERR_CODECNOTHUMBNAIL, kind != EmbeddedImage::Thumbnail);
+        RETURN_IF_FAILED(stream.seek(0));
+        ExrStream exrStream(stream);
+        try
+        {
+            Imf::InputFile file("stream", contextFor(exrStream), 0);
+            const Imf::PreviewImageAttribute* attribute = file.header().findTypedAttribute<Imf::PreviewImageAttribute>("preview");
+            RETURN_HR_IF_NULL_EXPECTED(WINCODEC_ERR_CODECNOTHUMBNAIL, attribute);
+            const Imf::PreviewImage& preview = attribute->value();
+            const uint32_t width = preview.width();
+            const uint32_t height = preview.height();
+            RETURN_HR_IF(WINCODEC_ERR_CODECNOTHUMBNAIL, width == 0 || height == 0 || width > kMaxPreviewSide ||
+                                                            height > kMaxPreviewSide);
+            RETURN_IF_FAILED(out.allocate(width, height, PixelFormat::Bgra8));
+            const Imf::PreviewRgba* in = preview.pixels();
+            for (size_t i = 0; i < static_cast<size_t>(width) * height; ++i)
+            {
+                auto* d = reinterpret_cast<uint8_t*>(out.pixels.data()) + i * 4;
+                d[0] = in[i].b;
+                d[1] = in[i].g;
+                d[2] = in[i].r;
+                d[3] = in[i].a;
+            }
+        }
+        catch (const std::exception&)
+        {
+            return WINCODEC_ERR_CODECNOTHUMBNAIL;
+        }
+        return S_OK;
+    }
+    CATCH_RETURN()
+
+    // EXR has no EXIF: the standard header attributes (owner, comments, capture date, aperture, exposure
+    // time, ISO speed, focus distance, GPS) are written as the EXIF tags they correspond to, so that
+    // the Details pane shows them. The values come from the header only (never trusted: the builder
+    // cuts and sanitizes strings, rationals need a non-zero denominator).
+    HRESULT metadata(StreamReader& stream, Metadata& out) noexcept override
+    try
+    {
+        out = {};
+        RETURN_HR_IF(E_UNEXPECTED, !m_open);
+        RETURN_IF_FAILED(stream.seek(0));
+        ExrStream exrStream(stream);
+        exif::Builder b;
+        try
+        {
+            Imf::InputFile file("stream", contextFor(exrStream), 0);
+            const Imf::Header& h = file.header();
+            using Ifd = exif::Builder::Ifd;
+            if (Imf::hasOwner(h))
+            {
+                b.ascii(Ifd::Ifd0, 315, Imf::owner(h)); // Artist
+            }
+            if (Imf::hasComments(h))
+            {
+                b.ascii(Ifd::Ifd0, 270, Imf::comments(h)); // ImageDescription
+            }
+            if (Imf::hasCapDate(h))
+            {
+                // "YYYY:MM:DD HH:MM:SS" (OpenEXR convention, same layout as EXIF).
+                b.ascii(Ifd::Exif, 36867, Imf::capDate(h)); // DateTimeOriginal
+            }
+            const auto positive = [](float v) { return std::isfinite(v) && v > 0.0f && v < 1.0e7f; };
+            if (Imf::hasAperture(h) && positive(Imf::aperture(h)))
+            {
+                b.rational(Ifd::Exif, 33437, static_cast<uint32_t>(Imf::aperture(h) * 1000.0f + 0.5f), 1000); // FNumber
+            }
+            if (Imf::hasExpTime(h) && positive(Imf::expTime(h)))
+            {
+                b.rational(Ifd::Exif, 33434, static_cast<uint32_t>(Imf::expTime(h) * 1.0e6f + 0.5f), 1000000); // ExposureTime
+            }
+            if (Imf::hasIsoSpeed(h) && positive(Imf::isoSpeed(h)) && Imf::isoSpeed(h) < 65535.0f)
+            {
+                b.shortValue(Ifd::Exif, 34855, static_cast<uint16_t>(Imf::isoSpeed(h) + 0.5f)); // ISOSpeedRatings
+            }
+            if (Imf::hasFocus(h) && positive(Imf::focus(h)) && Imf::focus(h) < 1.0e5f)
+            {
+                b.rational(Ifd::Exif, 37382, static_cast<uint32_t>(Imf::focus(h) * 1000.0f + 0.5f), 1000); // SubjectDistance
+            }
+            const auto gps = [&](bool has, float v, uint16_t refTag, const char* pos, const char* neg, uint16_t valueTag) {
+                if (!has || !std::isfinite(v) || std::fabs(v) > 180.0f)
+                {
+                    return;
+                }
+                const double a = std::fabs(static_cast<double>(v));
+                const auto deg = static_cast<uint32_t>(a);
+                const double minutes = (a - deg) * 60.0;
+                const auto min = static_cast<uint32_t>(minutes);
+                const auto sec = static_cast<uint32_t>((minutes - min) * 60.0 * 1000.0 + 0.5);
+                const uint32_t n[3] = {deg, min, sec};
+                const uint32_t d[3] = {1, 1, 1000};
+                b.ascii(Ifd::Gps, refTag, v < 0 ? neg : pos);
+                b.rationals(Ifd::Gps, valueTag, n, d);
+            };
+            gps(Imf::hasLatitude(h), Imf::hasLatitude(h) ? Imf::latitude(h) : 0.0f, 1, "N", "S", 2);
+            gps(Imf::hasLongitude(h), Imf::hasLongitude(h) ? Imf::longitude(h) : 0.0f, 3, "E", "W", 4);
+        }
+        catch (const std::exception&)
+        {
+            return S_FALSE;
+        }
+        if (b.empty())
+        {
+            return S_FALSE;
+        }
+        RETURN_IF_FAILED(b.build(out.exif));
         return S_OK;
     }
     CATCH_RETURN()

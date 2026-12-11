@@ -46,12 +46,20 @@ struct OwnedKeyRef
     std::wstring key;
 };
 
+struct OwnedValueRef
+{
+    reg::Hive hive = reg::Hive::Software;
+    std::wstring key;
+    std::wstring name;
+};
+
 struct ModuleState
 {
     std::string id;
     std::wstring dll;
     std::vector<std::wstring> extensions;
     std::vector<OwnedKeyRef> ownedKeys;
+    std::vector<OwnedValueRef> ownedValues; // absent from install.json files written before them
 };
 
 // Runtime copied to its own folder (CLAUDE.md §10.3: C:\Program Files\OmniCodec) and its entry in

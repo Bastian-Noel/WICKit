@@ -1,8 +1,10 @@
 // Registration plan of a module: every key and value to write, computed from formats.toml
 // without touching the registry. Values are those relevés in docs/WINDOWS_REFERENCE.md.
 //
-// Two kinds of entries:
+// Three kinds of entries:
 //  - owned keys (decoder CLSID, category instance): belong to OmniCodec, deleted as a whole;
+//  - owned values: named after an OmniCodec GUID inside a key shared with Windows (photo property
+//    handler container associations), deleted one by one;
 //  - extension values (Content Type, thumbnail handler, KindMap...): shared with Windows and
 //    other software, saved before writing and restored on uninstall (see installer.h).
 #pragma once
@@ -45,6 +47,7 @@ struct ModulePlan
     std::string module;
     std::wstring dllPath;
     std::vector<OwnedKey> ownedKeys;
+    std::vector<ValueWrite> ownedValues;
     std::vector<ExtensionPlan> extensions;
 };
 
@@ -56,6 +59,13 @@ inline constexpr std::wstring_view kPhotoPropertyHandler = L"{a38b883c-1682-497e
 inline constexpr std::wstring_view kKindMapKey = L"Microsoft\\Windows\\CurrentVersion\\Explorer\\KindMap";
 inline constexpr std::wstring_view kPropertyHandlersKey =
     L"Microsoft\\Windows\\CurrentVersion\\PropertySystem\\PropertyHandlers";
+// "Integration with Windows Photo Gallery and Windows Explorer" (learn.microsoft.com, wic
+// -wic-integrationregentries): {Container Format GUID} = TIFF container GUID tells the photo
+// property handler that the container "understands the same metadata query language paths" as
+// TIFF, which WicFrame's metadata block (an IFD with exif/gps/xmp) does.
+inline constexpr std::wstring_view kContainerAssociationsKey =
+    L"Microsoft\\Windows\\CurrentVersion\\PhotoPropertyHandler\\ContainerAssociations";
+inline constexpr std::wstring_view kTiffContainer = L"{163bcc30-e2e9-4f0b-961d-a3e9fdb788a3}";
 
 // Product version written in the decoder "Version" value.
 inline constexpr std::wstring_view kProductVersion = L"0.1.0.0";

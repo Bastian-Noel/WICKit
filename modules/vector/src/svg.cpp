@@ -2,7 +2,8 @@
 //
 // open() reads the whole file (SVG cannot be sized without parsing it): it checks that the root
 // element is <svg>, inflates SVGZ with a size limit, parses the document with resvg and keeps the
-// tree; decodeFrame() renders it. Safety (CLAUDE.md §9):
+// tree; decodeFrame() renders it, decodeReduced() renders it at the size asked through
+// IWICBitmapSourceTransform (sharp thumbnails). Safety (CLAUDE.md §9):
 //   - external resources are never read: the resvg port is patched so that <image> hrefs other
 //     than data: URLs are ignored (usvg never fetches URLs, and ignores external <use> targets);
 //     no resources directory is set;
@@ -292,24 +293,41 @@ class SvgBackend final : public Backend
     }
 
     HRESULT decodeFrame(StreamReader&, uint32_t index, ImageBuffer& out) noexcept override
-    try
     {
         RETURN_HR_IF(WINCODEC_ERR_FRAMEMISSING, index != 0);
+        return render(m_info.width, m_info.height, out);
+    }
+
+    // Rendering at the target size (CLAUDE.md §7.2): a sharp thumbnail instead of a scaled-down
+    // full render, and much less work for large documents.
+    HRESULT decodeReduced(StreamReader&, uint32_t index, uint32_t minWidth, uint32_t minHeight,
+                          ImageBuffer& out) noexcept override
+    {
+        RETURN_HR_IF(WINCODEC_ERR_FRAMEMISSING, index != 0);
+        RETURN_HR_IF(E_INVALIDARG, minWidth == 0 || minHeight == 0 || minWidth > m_info.width || minHeight > m_info.height);
+        return render(minWidth, minHeight, out);
+    }
+
+  private:
+    // Renders the whole document stretched to width x height (the aspect ratio of info() is kept by
+    // the callers, up to rounding).
+    HRESULT render(uint32_t width, uint32_t height, ImageBuffer& out) noexcept
+    try
+    {
         RETURN_HR_IF(WINCODEC_ERR_WRONGSTATE, !m_tree);
-        RETURN_IF_FAILED(out.allocate(m_info.width, m_info.height, PixelFormat::Bgra8));
-        RETURN_HR_IF(E_UNEXPECTED, out.stride != m_info.width * 4u); // resvg renders packed rows
+        RETURN_IF_FAILED(out.allocate(width, height, PixelFormat::Bgra8));
+        RETURN_HR_IF(E_UNEXPECTED, out.stride != width * 4u); // resvg renders packed rows
 
         resvg_transform transform = resvg_transform_identity();
-        transform.a = m_scaleX;
-        transform.d = m_scaleY;
+        transform.a = m_scaleX * static_cast<float>(width) / static_cast<float>(m_info.width);
+        transform.d = m_scaleY * static_cast<float>(height) / static_cast<float>(m_info.height);
         RETURN_IF_FAILED(runWithLargeStack([&] {
-            resvg_render(m_tree.get(), transform, m_info.width, m_info.height,
-                         reinterpret_cast<char*>(out.pixels.data()));
+            resvg_render(m_tree.get(), transform, width, height, reinterpret_cast<char*>(out.pixels.data()));
         }));
 
         // Premultiplied RGBA -> straight BGRA.
         auto* p = reinterpret_cast<uint8_t*>(out.pixels.data());
-        const size_t count = static_cast<size_t>(m_info.width) * m_info.height;
+        const size_t count = static_cast<size_t>(width) * height;
         for (size_t i = 0; i < count; ++i, p += 4)
         {
             const uint32_t a = p[3];
@@ -334,7 +352,6 @@ class SvgBackend final : public Backend
     }
     CATCH_RETURN()
 
-  private:
     ImageInfo m_info;
     TreePtr m_tree;
     float m_scaleX = 1.0f;

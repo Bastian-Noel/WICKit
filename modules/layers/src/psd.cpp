@@ -31,6 +31,7 @@
 #include <wil/result.h>
 
 #include "omni/core/byte_reader.h"
+#include "omni/core/embedded.h"
 
 namespace omni::layers
 {
@@ -60,9 +61,12 @@ enum ResourceId : uint16_t
     kResolutionInfo = 1005,
     kThumbnailPs4 = 1033, // same layout as 1036, but BGR
     kThumbnail = 1036,
+    kIptc = 1028, // IPTC-NAA records (IIM)
     kIccProfile = 1039,
     kTransparencyIndex = 1047,
     kVersionInfo = 1057,
+    kExif = 1058, // TIFF structure ("II*\0" / "MM\0*")
+    kXmp = 1060,  // XMP packet
 };
 
 // Bounds on what is read from the optional sections (resources, layer section scan).
@@ -71,6 +75,7 @@ constexpr uint32_t kMaxAdditionalInfoBlocks = 4'096;
 constexpr uint32_t kMaxIccBytes = 16u << 20;
 constexpr uint32_t kMaxThumbnailBytes = 16u << 20;
 constexpr uint32_t kMaxThumbnailSide = 4'096;
+constexpr uint32_t kMaxMetadataResourceBytes = 8u << 20;
 
 constexpr uint32_t fourcc(const char (&s)[5]) noexcept
 {
@@ -134,35 +139,6 @@ bool unpackBits(std::span<const std::byte> in, std::span<std::byte> out) noexcep
     }
     return true;
 }
-
-// Decodes a JPEG (embedded thumbnail) with the JPEG decoder of Windows, to 32bppBGRA.
-HRESULT decodeJpeg(std::span<const std::byte> jpeg, ImageBuffer& out) noexcept
-try
-{
-    RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, jpeg.empty() || jpeg.size() > kMaxThumbnailBytes);
-    wil::com_ptr_nothrow<IWICImagingFactory> factory;
-    RETURN_IF_FAILED(
-        CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory)));
-    wil::com_ptr_nothrow<IStream> stream;
-    stream.attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(jpeg.data()), static_cast<UINT>(jpeg.size())));
-    RETURN_IF_NULL_ALLOC(stream);
-    wil::com_ptr_nothrow<IWICBitmapDecoder> decoder;
-    RETURN_IF_FAILED(factory->CreateDecoder(GUID_ContainerFormatJpeg, nullptr, &decoder));
-    RETURN_IF_FAILED(decoder->Initialize(stream.get(), WICDecodeMetadataCacheOnDemand));
-    wil::com_ptr_nothrow<IWICBitmapFrameDecode> frame;
-    RETURN_IF_FAILED(decoder->GetFrame(0, &frame));
-    UINT width = 0;
-    UINT height = 0;
-    RETURN_IF_FAILED(frame->GetSize(&width, &height));
-    RETURN_HR_IF(WINCODEC_ERR_BADIMAGE,
-                 width == 0 || height == 0 || width > kMaxThumbnailSide || height > kMaxThumbnailSide);
-    wil::com_ptr_nothrow<IWICBitmapSource> converted;
-    RETURN_IF_FAILED(WICConvertBitmapSource(GUID_WICPixelFormat32bppBGRA, frame.get(), &converted));
-    RETURN_IF_FAILED(out.allocate(width, height, PixelFormat::Bgra8));
-    return converted->CopyPixels(nullptr, out.stride, static_cast<UINT>(out.pixels.size()),
-                                 reinterpret_cast<BYTE*>(out.pixels.data()));
-}
-CATCH_RETURN()
 
 class PsdBackend final : public Backend
 {
@@ -399,6 +375,30 @@ class PsdBackend final : public Backend
     }
     CATCH_RETURN()
 
+    // EXIF (1058), XMP (1060) and IPTC (1028) image resources. Photoshop does not rotate the pixels
+    // for the EXIF orientation: reported as stored.
+    HRESULT metadata(StreamReader& stream, Metadata& out) noexcept override
+    try
+    {
+        out = {};
+        const auto load = [&](const Range& r, std::vector<std::byte>& dst) {
+            if (r.size == 0 || r.size > kMaxMetadataResourceBytes)
+            {
+                return;
+            }
+            std::vector<std::byte> data(r.size);
+            if (SUCCEEDED(stream.readAt(r.offset, data)))
+            {
+                dst = std::move(data);
+            }
+        };
+        load(m_exifRange, out.exif);
+        load(m_xmpRange, out.xmp);
+        load(m_iptcRange, out.iptc);
+        return out.exif.empty() && out.xmp.empty() && out.iptc.empty() ? S_FALSE : S_OK;
+    }
+    CATCH_RETURN()
+
     HRESULT embeddedImage(StreamReader& stream, EmbeddedImage kind, ImageBuffer& out) noexcept override
     try
     {
@@ -422,7 +422,7 @@ class PsdBackend final : public Backend
         const auto payload = std::span(data).subspan(r.position());
         if (*format == 1) // kJpegRGB
         {
-            RETURN_IF_FAILED(decodeJpeg(payload, out));
+            RETURN_IF_FAILED(decodeJpegWithWindows(payload, kMaxThumbnailSide, out, embeddedMinWidth(), embeddedMinHeight()));
         }
         else if (*format == 0) // kRawRGB: rows of `widthbytes` bytes, 24 bits per pixel
         {
@@ -541,6 +541,15 @@ class PsdBackend final : public Backend
                 m_thumbnailBgr = id == kThumbnailPs4;
                 thumbnailFound = id == kThumbnail;
             }
+            break;
+        case kExif:
+            m_exifRange = {offset, size};
+            break;
+        case kXmp:
+            m_xmpRange = {offset, size};
+            break;
+        case kIptc:
+            m_iptcRange = {offset, size};
             break;
         case kIccProfile:
             if (size >= 128 && size <= kMaxIccBytes)
@@ -838,6 +847,14 @@ class PsdBackend final : public Backend
     bool m_hasRealMergedData = true;
     std::array<std::byte, 768> m_palette{};
     uint32_t m_transparentIndex = 0x10000; // none
+    struct Range
+    {
+        uint64_t offset = 0;
+        uint32_t size = 0;
+    };
+    Range m_exifRange;
+    Range m_xmpRange;
+    Range m_iptcRange;
     double m_dpiX = 96.0;
     double m_dpiY = 96.0;
     std::vector<std::byte> m_icc;

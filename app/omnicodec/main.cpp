@@ -782,6 +782,10 @@ Result installModules(const Options& o, const Context& c, installer::Installer& 
                         L"] = " + (v.value.type == REG_NONE ? L"(key)" : v.value.describe()));
                 }
             }
+            for (const auto& v : plan.ownedValues)
+            {
+                out(L"  owned " + c.root.describe(v.hive, v.key) + L" [" + v.name + L"] = " + v.value.describe());
+            }
             for (const auto& e : plan.extensions)
             {
                 for (const auto& v : e.values)

@@ -33,6 +33,7 @@
 #include <limits>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -40,6 +41,7 @@
 #include <zlib.h>
 
 #include "omni/core/byte_reader.h"
+#include "omni/core/exif.h"
 
 namespace omni::layers
 {
@@ -54,6 +56,7 @@ constexpr uint32_t kMaxLayers = 65'536;       // layer pointers read from the im
 constexpr uint32_t kMaxProperties = 65'536;   // per property list
 constexpr uint32_t kMaxPropertyBytes = 64u << 20;
 constexpr uint32_t kMaxIccBytes = 16u << 20;
+constexpr uint32_t kMaxMetadataBytes = 8u << 20;
 constexpr uint32_t kMaxGroupDepth = 64;
 constexpr uint64_t kMaxWork = 4'000'000'000;  // layer pixels composited, all layers together
 constexpr size_t kBandBudget = 64u << 20;     // bytes of float band buffers
@@ -1771,6 +1774,26 @@ class XcfBackend final : public Backend
     }
     CATCH_RETURN()
 
+    // EXIF / XMP parasites; the image comment becomes ImageDescription when there is no EXIF block.
+    HRESULT metadata(StreamReader&, Metadata& out) noexcept override
+    try
+    {
+        out = {};
+        out.exif = m_exif;
+        out.xmp = m_xmp;
+        if (out.exif.empty() && !m_comment.empty())
+        {
+            exif::Builder b;
+            b.ascii(exif::Builder::Ifd::Ifd0, 270, m_comment);
+            if (!b.empty())
+            {
+                RETURN_IF_FAILED(b.build(out.exif));
+            }
+        }
+        return out.exif.empty() && out.xmp.empty() ? S_FALSE : S_OK;
+    }
+    CATCH_RETURN()
+
     HRESULT colorProfile(std::vector<std::byte>& icc) noexcept override
     try
     {
@@ -1883,6 +1906,34 @@ class XcfBackend final : public Backend
             if (isIcc && payload->size() <= kMaxIccBytes)
             {
                 m_icc.assign(payload->begin(), payload->end());
+            }
+            // Metadata parasites: "exif-data" / "jpeg-exif-data" (GIMP 2.8 and earlier: an EXIF block,
+            // with or without the "Exif\0\0" prefix), "gimp-metadata" (XMP packet when it is one),
+            // "gimp-comment" (UTF-8 text).
+            const auto is = [&](std::string_view wanted) {
+                return name->size() == wanted.size() + 1 && name->back() == std::byte{0} &&
+                       std::memcmp(name->data(), wanted.data(), wanted.size()) == 0;
+            };
+            if (payload->size() <= kMaxMetadataBytes)
+            {
+                if (is("exif-data") || is("jpeg-exif-data"))
+                {
+                    m_exif.assign(payload->begin(), payload->end());
+                }
+                else if (is("gimp-metadata") || is("gimp-image-metadata"))
+                {
+                    constexpr std::string_view kMarker = "xmpmeta";
+                    if (std::search(payload->begin(), payload->end(), kMarker.begin(), kMarker.end(),
+                                    [](std::byte a, char b) { return a == static_cast<std::byte>(b); }) != payload->end())
+                    {
+                        m_xmp.assign(payload->begin(), payload->end());
+                    }
+                }
+                else if (is("gimp-comment"))
+                {
+                    m_comment.assign(reinterpret_cast<const char*>(payload->data()), payload->size());
+                    m_comment.resize(strnlen(m_comment.c_str(), m_comment.size()));
+                }
             }
         }
     }
@@ -2720,6 +2771,9 @@ class XcfBackend final : public Backend
     double m_dpiY = 96.0;
     std::vector<uint8_t> m_palette;
     std::vector<std::byte> m_icc;
+    std::vector<std::byte> m_exif;
+    std::vector<std::byte> m_xmp;
+    std::string m_comment;
     std::vector<Item> m_items;
     std::vector<size_t> m_roots;
     uint32_t m_depth = 0;

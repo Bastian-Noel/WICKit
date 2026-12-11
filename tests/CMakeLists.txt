@@ -3,6 +3,11 @@ target_link_libraries(test_core PRIVATE omni::core shlwapi)
 omni_target_defaults(test_core)
 add_test(NAME core.unit COMMAND test_core)
 
+add_executable(test_wic unit/test_wic.cpp)
+target_link_libraries(test_wic PRIVATE omni::core shlwapi propsys)
+omni_target_defaults(test_wic)
+add_test(NAME core.wic COMMAND test_wic)
+
 add_executable(test_registration unit/test_registration.cpp)
 target_link_libraries(test_registration PRIVATE omni::core)
 omni_target_defaults(test_registration)

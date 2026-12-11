@@ -6,9 +6,9 @@
 // WIC stream; decodeFrame() decodes the primary image, transformations (irot/imir/clap) applied
 // by libheif. Output: 8-bit -> BGRA8, 9 to 16-bit -> RGBA16 (values rescaled to 16 bits).
 // Premultiplied alpha ('prem' reference) is converted to straight alpha.
+// Thumbnail items -> embeddedImage(); Exif / XMP items -> metadata() (orientation reported as 1).
 // Not done yet (docs/PROGRESS.md): image sequences (avis/msf1: first image only), depth/aux
-// images, nclx (CICP) to ICC conversion (only embedded ICC profiles are exposed), thumbnails
-// through IWICBitmapDecoder::GetThumbnail, EXIF/XMP.
+// images, nclx (CICP) to ICC conversion (only embedded ICC profiles are exposed).
 
 #include <windows.h>
 #include <delayimp.h>
@@ -26,12 +26,16 @@
 
 #include "heif/backends.h"
 #include "library.h"
+#include "omni/core/exif.h"
 #include "omni/core/side_by_side.h"
 
 namespace omni::heif
 {
 namespace
 {
+
+// A thumbnail item shorter than this on its long side is used only when nothing larger exists.
+constexpr uint32_t kMinThumbnailSide = 256;
 
 // ---------------------------------------------------------------------------------- reader
 
@@ -117,17 +121,142 @@ class HeifBackend final : public Backend
     }
 
     HRESULT decodeFrame(StreamReader& stream, uint32_t index, ImageBuffer& out) noexcept override
-    try
     {
         RETURN_HR_IF(WINCODEC_ERR_FRAMEMISSING, index != 0);
         RETURN_HR_IF(WINCODEC_ERR_NOTINITIALIZED, !m_handle);
         m_stream = &stream; // WicDecoder moved the reader it gave to open()
+        return decodeHandle(m_handle.get(), m_info.nativeFormat == PixelFormat::Rgba16, m_info.width, m_info.height,
+                            m_info.hasAlpha, out);
+    }
 
-        const bool hdr = m_info.nativeFormat == PixelFormat::Rgba16;
+    // Thumbnail items of the primary image (CLAUDE.md §7.2): the iPhone / camera thumbnail of a
+    // HEIC, the "thmb" item of an AVIF. Thumbnail: the smallest one at least kMinThumbnailSide
+    // pixels long (else the largest); Preview: the largest. Decoded to BGRA, transformations
+    // applied by libheif like the primary image.
+    HRESULT embeddedImage(StreamReader& stream, EmbeddedImage kind, ImageBuffer& out) noexcept override
+    try
+    {
+        RETURN_HR_IF(WINCODEC_ERR_NOTINITIALIZED, !m_handle);
+        m_stream = &stream;
+        const int count = heif_image_handle_get_number_of_thumbnails(m_handle.get());
+        RETURN_HR_IF(WINCODEC_ERR_CODECNOTHUMBNAIL, count <= 0);
+        std::vector<heif_item_id> ids(static_cast<size_t>(std::min(count, 16)));
+        const int listed = heif_image_handle_get_list_of_thumbnail_IDs(m_handle.get(), ids.data(), static_cast<int>(ids.size()));
+        ids.resize(static_cast<size_t>(std::clamp(listed, 0, static_cast<int>(ids.size()))));
+
+        std::unique_ptr<heif_image_handle, HandleDeleter> best;
+        uint32_t bestSide = 0;
+        for (const heif_item_id id : ids)
+        {
+            heif_image_handle* raw = nullptr;
+            if (heif_image_handle_get_thumbnail(m_handle.get(), id, &raw).code != heif_error_Ok || raw == nullptr)
+            {
+                continue;
+            }
+            std::unique_ptr<heif_image_handle, HandleDeleter> thumb(raw);
+            const int w = heif_image_handle_get_width(raw);
+            const int h = heif_image_handle_get_height(raw);
+            // A "thumbnail" larger than the image itself is not one.
+            if (w <= 0 || h <= 0 || static_cast<uint32_t>(w) > m_info.width || static_cast<uint32_t>(h) > m_info.height)
+            {
+                continue;
+            }
+            const auto side = static_cast<uint32_t>(std::max(w, h));
+            const bool better = !best || (kind == EmbeddedImage::Preview
+                                              ? side > bestSide
+                                              : (bestSide < kMinThumbnailSide ? side > bestSide
+                                                                              : side >= kMinThumbnailSide && side < bestSide));
+            if (better)
+            {
+                best = std::move(thumb);
+                bestSide = side;
+            }
+        }
+        RETURN_HR_IF(WINCODEC_ERR_CODECNOTHUMBNAIL, !best);
+        const auto w = static_cast<uint32_t>(heif_image_handle_get_width(best.get()));
+        const auto h = static_cast<uint32_t>(heif_image_handle_get_height(best.get()));
+        const HRESULT hr = decodeHandle(best.get(), false, w, h, heif_image_handle_has_alpha_channel(best.get()) != 0, out);
+        return SUCCEEDED(hr) ? hr : WINCODEC_ERR_CODECNOTHUMBNAIL;
+    }
+    CATCH_RETURN()
+
+    // EXIF ("Exif" item: 4-byte offset to the TIFF header first, CLAUDE.md §8) and XMP
+    // ("mime" item, application/rdf+xml) attached to the primary image. libheif applies the
+    // orientation (irot/imir), so the core reports orientation 1.
+    HRESULT metadata(StreamReader& stream, Metadata& out) noexcept override
+    try
+    {
+        out = {};
+        RETURN_HR_IF(WINCODEC_ERR_NOTINITIALIZED, !m_handle);
+        m_stream = &stream;
+        out.orientationApplied = true;
+        const int count = heif_image_handle_get_number_of_metadata_blocks(m_handle.get(), nullptr);
+        if (count <= 0)
+        {
+            return S_FALSE;
+        }
+        std::vector<heif_item_id> ids(static_cast<size_t>(std::min(count, 64)));
+        const int listed = heif_image_handle_get_list_of_metadata_block_IDs(m_handle.get(), nullptr, ids.data(),
+                                                                            static_cast<int>(ids.size()));
+        ids.resize(static_cast<size_t>(std::clamp(listed, 0, static_cast<int>(ids.size()))));
+        for (const heif_item_id id : ids)
+        {
+            const std::string type = heif_image_handle_get_metadata_type(m_handle.get(), id);
+            const std::string contentType = heif_image_handle_get_metadata_content_type(m_handle.get(), id);
+            const bool isExif = type == "Exif" && out.exif.empty();
+            const bool isXmp = type == "mime" && contentType == "application/rdf+xml" && out.xmp.empty();
+            if (!isExif && !isXmp)
+            {
+                continue;
+            }
+            const size_t size = heif_image_handle_get_metadata_size(m_handle.get(), id);
+            if (size == 0 || size > exif::kMaxMetadataBytes)
+            {
+                continue;
+            }
+            std::vector<std::byte> data(size);
+            if (heif_image_handle_get_metadata(m_handle.get(), id, data.data()).code != heif_error_Ok)
+            {
+                continue;
+            }
+            if (isXmp)
+            {
+                out.xmp = std::move(data);
+                continue;
+            }
+            // ISO/IEC 23008-12 Annex A.2.1: exif_tiff_header_offset (big-endian), then the payload.
+            if (data.size() < 4)
+            {
+                continue;
+            }
+            const uint32_t offset = (std::to_integer<uint32_t>(data[0]) << 24) | (std::to_integer<uint32_t>(data[1]) << 16) |
+                                    (std::to_integer<uint32_t>(data[2]) << 8) | std::to_integer<uint32_t>(data[3]);
+            if (offset > data.size() - 4)
+            {
+                continue;
+            }
+            const auto payload = std::span<const std::byte>(data).subspan(4 + offset);
+            // Some writers put "Exif\0\0" before the header (and an offset of 0): accept both.
+            const auto header = exif::tiffHeaderOffset(payload);
+            if (header.has_value())
+            {
+                out.exif.assign(payload.begin() + static_cast<ptrdiff_t>(*header), payload.end());
+            }
+        }
+        return out.exif.empty() && out.xmp.empty() ? S_FALSE : S_OK;
+    }
+    CATCH_RETURN()
+
+  private:
+    // Decodes `handle` (primary image or thumbnail) to BGRA8 or, when hdr, to RGBA16.
+    HRESULT decodeHandle(heif_image_handle* handle, bool hdr, uint32_t width, uint32_t height, bool hasAlpha,
+                         ImageBuffer& out) noexcept
+    try
+    {
         std::unique_ptr<heif_decoding_options, OptionsDeleter> options(heif_decoding_options_alloc());
         RETURN_IF_NULL_ALLOC(options.get());
         heif_image* raw = nullptr;
-        const heif_error err = heif_decode_image(m_handle.get(), &raw, heif_colorspace_RGB,
+        const heif_error err = heif_decode_image(handle, &raw, heif_colorspace_RGB,
                                                  hdr ? heif_chroma_interleaved_RRGGBBAA_LE : heif_chroma_interleaved_RGBA,
                                                  options.get());
         std::unique_ptr<heif_image, ImageDeleter> image(raw);
@@ -136,34 +265,34 @@ class HeifBackend final : public Backend
                      err.code == heif_error_Unsupported_feature && err.subcode == heif_suberror_Unsupported_codec);
         RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, err.code != heif_error_Ok || !image);
         RETURN_HR_IF(WINCODEC_ERR_BADIMAGE,
-                     heif_image_get_width(image.get(), heif_channel_interleaved) != static_cast<int>(m_info.width) ||
-                         heif_image_get_height(image.get(), heif_channel_interleaved) != static_cast<int>(m_info.height));
+                     heif_image_get_width(image.get(), heif_channel_interleaved) != static_cast<int>(width) ||
+                         heif_image_get_height(image.get(), heif_channel_interleaved) != static_cast<int>(height));
 
         size_t srcStride = 0;
         const uint8_t* src = heif_image_get_plane_readonly2(image.get(), heif_channel_interleaved, &srcStride);
         RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, src == nullptr);
-        const size_t rowBytes = static_cast<size_t>(m_info.width) * (hdr ? 8 : 4);
+        const size_t rowBytes = static_cast<size_t>(width) * (hdr ? 8 : 4);
         RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, srcStride < rowBytes);
-        const bool premultiplied = m_info.hasAlpha && heif_image_is_premultiplied_alpha(image.get()) != 0;
+        const bool premultiplied = hasAlpha && heif_image_is_premultiplied_alpha(image.get()) != 0;
 
-        RETURN_IF_FAILED(out.allocate(m_info.width, m_info.height, m_info.nativeFormat));
+        RETURN_IF_FAILED(out.allocate(width, height, (hdr ? PixelFormat::Rgba16 : PixelFormat::Bgra8)));
         if (hdr)
         {
             const int range = heif_image_get_bits_per_pixel_range(image.get(), heif_channel_interleaved);
             RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, range < 1 || range > 16);
             const uint32_t maxValue = (1u << range) - 1;
-            for (uint32_t y = 0; y < m_info.height; ++y)
+            for (uint32_t y = 0; y < height; ++y)
             {
                 const uint8_t* s = src + y * srcStride;
                 auto* d = reinterpret_cast<uint16_t*>(out.pixels.data() + static_cast<size_t>(y) * out.stride);
-                for (uint32_t i = 0; i < m_info.width * 4; ++i)
+                for (uint32_t i = 0; i < width * 4; ++i)
                 {
                     const uint32_t v = std::min<uint32_t>(s[i * 2] | (s[i * 2 + 1] << 8), maxValue);
                     d[i] = static_cast<uint16_t>((v * 65535u + maxValue / 2) / maxValue);
                 }
                 if (premultiplied)
                 {
-                    for (uint32_t x = 0; x < m_info.width; ++x)
+                    for (uint32_t x = 0; x < width; ++x)
                     {
                         uint16_t* p = d + x * 4;
                         if (p[3] != 0 && p[3] != 65535)
@@ -179,11 +308,11 @@ class HeifBackend final : public Backend
         }
         else
         {
-            for (uint32_t y = 0; y < m_info.height; ++y)
+            for (uint32_t y = 0; y < height; ++y)
             {
                 const uint8_t* s = src + y * srcStride;
                 auto* d = reinterpret_cast<uint8_t*>(out.pixels.data() + static_cast<size_t>(y) * out.stride);
-                for (uint32_t x = 0; x < m_info.width; ++x)
+                for (uint32_t x = 0; x < width; ++x)
                 {
                     uint8_t r = s[x * 4], g = s[x * 4 + 1], b = s[x * 4 + 2];
                     const uint8_t a = s[x * 4 + 3];
@@ -204,6 +333,7 @@ class HeifBackend final : public Backend
     }
     CATCH_RETURN()
 
+  public:
     HRESULT colorProfile(std::vector<std::byte>& icc) noexcept override
     try
     {

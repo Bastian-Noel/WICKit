@@ -101,6 +101,13 @@ def main() -> int:
             expect(f"frame thumb   : {case['thumbnail']}" in res.stdout, f"{name}: frame thumbnail {case['thumbnail']}")
         else:
             expect("thumbnail     : none" in res.stdout, f"{name}: no thumbnail")
+        if "meta" in case:
+            # Metadata dump through the WIC query reader (EXIF / XMP / IPTC rebuilt by the core).
+            dump = subprocess.run([str(exe), str(src), "--dll", str(dll), "--clsid", clsid[fmt], "--metadata"],
+                                  capture_output=True, text=True, encoding="utf-8", timeout=120).stdout
+            print(dump)
+            for needle in case["meta"]:
+                expect(needle in dump, f"{name}: metadata contains {needle!r}")
         if not out.exists():
             expect(False, f"{name}: PNG written")
             continue

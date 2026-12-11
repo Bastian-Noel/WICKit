@@ -205,7 +205,8 @@ void testState(const std::filesystem::path& dir)
 {
     installer::InstallState s;
     s.root = L"test:X";
-    s.modules.push_back(installer::ModuleState{"legacy", L"C:\\é\\img_legacy.dll", {L".tga"}, {{Hive::Classes, L"CLSID\\{1}"}}});
+    s.modules.push_back(installer::ModuleState{"legacy", L"C:\\é\\img_legacy.dll", {L".tga"}, {{Hive::Classes, L"CLSID\\{1}"}},
+                                                {{Hive::Software, L"A\\B", L"{2}"}}});
     installer::BackupEntry b;
     b.module = "legacy";
     b.extension = L".tga";
@@ -226,6 +227,8 @@ void testState(const std::filesystem::path& dir)
     EXPECT(r.root == L"test:X");
     EXPECT(r.modules.size() == 1 && r.modules[0].dll == L"C:\\é\\img_legacy.dll" && r.modules[0].extensions[0] == L".tga");
     EXPECT(r.modules[0].ownedKeys.size() == 1 && r.modules[0].ownedKeys[0].key == L"CLSID\\{1}");
+    EXPECT(r.modules[0].ownedValues.size() == 1 && r.modules[0].ownedValues[0].key == L"A\\B" &&
+           r.modules[0].ownedValues[0].name == L"{2}" && r.modules[0].ownedValues[0].hive == Hive::Software);
     EXPECT(r.backups.size() == 2 && r.backups[0].previous && *r.backups[0].previous == Value::sz(L"old"));
     EXPECT(!r.backups[1].previous && r.backups[1].written == Value::dword(1) && r.backups[1].hive == Hive::Software);
     EXPECT(r.createdKeys.size() == 1 && r.createdKeys[0].key == L".tga");

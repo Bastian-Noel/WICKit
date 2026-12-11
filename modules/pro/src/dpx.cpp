@@ -23,11 +23,14 @@
 
 #include <array>
 #include <cstring>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include <wil/result_macros.h>
 
 #include "omni/core/byte_reader.h"
+#include "omni/core/exif.h"
 #include "pro/backends.h"
 
 namespace omni::pro
@@ -225,6 +228,57 @@ class DpxBackend final : public Backend
                 }
             }
         }
+        return S_OK;
+    }
+    CATCH_RETURN()
+
+    // Generic file header strings (SMPTE 268M): file name 36, creation date 136, creator 160, project
+    // 200 bytes at 260, copyright 200 bytes at 460; NUL padded, all ones when undefined. Written as
+    // the EXIF tags DocumentName, DateTime, Software, ImageDescription, Copyright.
+    HRESULT metadata(StreamReader& stream, Metadata& out) noexcept override
+    try
+    {
+        out = {};
+        std::vector<std::byte> header;
+        RETURN_IF_FAILED(stream.readHeader(kHeaderBytes, header));
+        if (header.size() < kHeaderBytes)
+        {
+            return S_FALSE;
+        }
+        const auto text = [&](size_t offset, size_t length) {
+            const char* p = reinterpret_cast<const char*>(header.data()) + offset;
+            return std::string_view(p, strnlen(p, length));
+        };
+        using Ifd = exif::Builder::Ifd;
+        exif::Builder b;
+        b.ascii(Ifd::Ifd0, 269, text(36, 100));  // DocumentName
+        b.ascii(Ifd::Ifd0, 305, text(160, 100)); // Software (creator)
+        b.ascii(Ifd::Ifd0, 270, text(260, 200)); // ImageDescription (project name)
+        b.ascii(Ifd::Ifd0, 33432, text(460, 200)); // Copyright
+        // "YYYY:MM:DD:HH:MM:SS:LTZ" -> "YYYY:MM:DD HH:MM:SS"
+        const std::string_view date = text(136, 24);
+        const auto digits = [&](size_t at, size_t n) {
+            for (size_t i = at; i < at + n; ++i)
+            {
+                if (i >= date.size() || date[i] < '0' || date[i] > '9')
+                {
+                    return false;
+                }
+            }
+            return true;
+        };
+        if (date.size() >= 19 && digits(0, 4) && digits(5, 2) && digits(8, 2) && digits(11, 2) && digits(14, 2) &&
+            digits(17, 2))
+        {
+            std::string stamp(date.substr(0, 19));
+            stamp[10] = ' ';
+            b.ascii(Ifd::Ifd0, 306, stamp); // DateTime
+        }
+        if (b.empty())
+        {
+            return S_FALSE;
+        }
+        RETURN_IF_FAILED(b.build(out.exif));
         return S_OK;
     }
     CATCH_RETURN()

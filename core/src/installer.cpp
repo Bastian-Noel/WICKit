@@ -138,6 +138,13 @@ try
         {
             ms.ownedKeys.push_back(OwnedKeyRef{hiveFromJson(k.at("hive")), u2w(k.at("key"))});
         }
+        if (m.contains("ownedValues"))
+        {
+            for (const auto& v : m.at("ownedValues"))
+            {
+                ms.ownedValues.push_back(OwnedValueRef{hiveFromJson(v.at("hive")), u2w(v.at("key")), u2w(v.at("name"))});
+            }
+        }
         s.modules.push_back(std::move(ms));
     }
     for (const auto& b : j.at("backups"))
@@ -211,6 +218,12 @@ try
         for (const auto& k : m.ownedKeys)
         {
             jm["ownedKeys"].push_back(json{{"hive", reg::hiveName(k.hive)}, {"key", w2u(k.key)}});
+        }
+        jm["ownedValues"] = json::array();
+        for (const auto& v : m.ownedValues)
+        {
+            jm["ownedValues"].push_back(
+                json{{"hive", reg::hiveName(v.hive)}, {"key", w2u(v.key)}, {"name", w2u(v.name)}});
         }
         j["modules"].push_back(std::move(jm));
     }
@@ -319,24 +332,38 @@ try
         it = std::prev(m_state.modules.end());
     }
 
-    // Track owned keys (and the parents we create for them) before writing anything.
+    // Track owned keys and values (and the parents we create for them) before writing anything.
     it->dll = plan.dllPath;
     it->ownedKeys.clear();
+    it->ownedValues.clear();
+    std::vector<OwnedKeyRef> parents; // ancestors of owned keys, and the keys of owned values
     for (const auto& k : plan.ownedKeys)
     {
         it->ownedKeys.push_back(OwnedKeyRef{k.hive, k.key});
         const auto prefixes = keyPrefixes(k.key);
         for (size_t i = 0; i + 1 < prefixes.size(); ++i)
         {
-            bool exists = false;
-            RETURN_IF_FAILED(reg::keyExists(m_root, k.hive, prefixes[i], exists));
-            const bool known = std::ranges::any_of(m_state.createdKeys, [&](const CreatedKey& c) {
-                return c.hive == k.hive && c.key == prefixes[i];
-            });
-            if (!exists && !known)
-            {
-                m_state.createdKeys.push_back(CreatedKey{plan.module, L"", k.hive, prefixes[i]});
-            }
+            parents.push_back(OwnedKeyRef{k.hive, prefixes[i]});
+        }
+    }
+    for (const auto& v : plan.ownedValues)
+    {
+        it->ownedValues.push_back(OwnedValueRef{v.hive, v.key, v.name});
+        for (const auto& prefix : keyPrefixes(v.key))
+        {
+            parents.push_back(OwnedKeyRef{v.hive, prefix});
+        }
+    }
+    for (const auto& p : parents)
+    {
+        bool exists = false;
+        RETURN_IF_FAILED(reg::keyExists(m_root, p.hive, p.key, exists));
+        const bool known = std::ranges::any_of(m_state.createdKeys, [&](const CreatedKey& c) {
+            return c.hive == p.hive && c.key == p.key;
+        });
+        if (!exists && !known)
+        {
+            m_state.createdKeys.push_back(CreatedKey{plan.module, L"", p.hive, p.key});
         }
     }
     RETURN_IF_FAILED(m_state.save(m_file));
@@ -347,6 +374,11 @@ try
         {
             RETURN_IF_FAILED(writeValue(v));
         }
+    }
+    for (const auto& v : plan.ownedValues)
+    {
+        RETURN_IF_FAILED(reg::createKey(m_root, v.hive, v.key));
+        RETURN_IF_FAILED(writeValue(v));
     }
 
     for (const auto& ext : plan.extensions)
@@ -454,6 +486,10 @@ HRESULT Installer::deleteOwnedKeys(const ModuleState& module) noexcept
     for (const auto& k : module.ownedKeys)
     {
         RETURN_IF_FAILED(reg::deleteTree(m_root, k.hive, k.key));
+    }
+    for (const auto& v : module.ownedValues)
+    {
+        RETURN_IF_FAILED(reg::deleteValue(m_root, v.hive, v.key, v.name));
     }
     return S_OK;
 }
@@ -595,6 +631,18 @@ try
                                            m_root.describe(k.hive, k.key),
                                        "inproc_server_mismatch", Severity::Error, L"",
                                        L"InprocServer32 ne désigne pas " + m.dll + L" : " + m_root.describe(k.hive, k.key)});
+            }
+        }
+    }
+    for (const auto& m : m_state.modules)
+    {
+        for (const auto& v : m.ownedValues)
+        {
+            std::optional<Value> current;
+            RETURN_IF_FAILED(reg::readValue(m_root, v.hive, v.key, v.name, current));
+            if (!current)
+            {
+                issues.push_back(Issue{L"value missing: " + m_root.describe(v.hive, v.key) + L" [" + v.name + L"]"});
             }
         }
     }

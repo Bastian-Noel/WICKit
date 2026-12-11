@@ -51,6 +51,7 @@ namespace
 constexpr uint32_t kMagic = 0x425047FB;
 // Extension data (ICC, EXIF, XMP, thumbnail) read at open(): bounded.
 constexpr uint32_t kMaxExtensionBytes = 64u << 20;
+constexpr size_t kMaxMetadataBytes = 8u << 20;
 // hevc_header_and_data read into memory at decode (or at open for animations).
 constexpr uint64_t kMaxDataBytes = 512ull << 20;
 constexpr size_t kMaxFrames = 65536;
@@ -208,6 +209,8 @@ struct Header
     uint64_t dataOffset = 0;        // hevc_header_and_data
     uint64_t dataSize = 0;
     std::vector<std::byte> icc;
+    std::vector<std::byte> exif;      // EXIF extension (tag 1)
+    std::vector<std::byte> xmp;       // XMP extension (tag 3)
     std::vector<std::byte> thumbnail; // nested BPG file (tag 4)
 
     [[nodiscard]] bool extraPlane() const noexcept
@@ -318,7 +321,14 @@ try
             animationControl = true;
             break;
         }
-        default: // EXIF (1), XMP (3), unknown tags: not exposed yet
+        case 1: // EXIF: a TIFF structure, with or without the "Exif\0\0" prefix (checked by the core)
+        case 3: // XMP packet
+            if (payload->size() <= kMaxMetadataBytes)
+            {
+                (*tag == 1 ? h.exif : h.xmp).assign(payload->begin(), payload->end());
+            }
+            break;
+        default: // unknown tags are ignored (a decoder must skip them, spec §3.1)
             break;
         }
     }
@@ -1396,6 +1406,18 @@ class BpgBackend final : public Backend
         }
         icc = m_image->header.icc;
         return S_OK;
+    }
+    CATCH_RETURN()
+
+    // EXIF (tag 1) and XMP (tag 3) extensions. libbpg does not apply the EXIF orientation: reported as is.
+    HRESULT metadata(StreamReader&, Metadata& out) noexcept override
+    try
+    {
+        out = {};
+        RETURN_HR_IF(WINCODEC_ERR_NOTINITIALIZED, !m_image);
+        out.exif = m_image->header.exif;
+        out.xmp = m_image->header.xmp;
+        return out.exif.empty() && out.xmp.empty() ? S_FALSE : S_OK;
     }
     CATCH_RETURN()
 

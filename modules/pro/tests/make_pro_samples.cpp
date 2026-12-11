@@ -33,6 +33,8 @@
 #include <ImfOutputFile.h>
 #include <ImfOutputPart.h>
 #include <ImfPartType.h>
+#include <ImfPreviewImage.h>
+#include <ImfStandardAttributes.h>
 #include <ImfRgbaFile.h>
 #include <ImfTiledOutputFile.h>
 #include <half.h>
@@ -629,6 +631,39 @@ void exrSamples()
             file.writePixels(h);
         }
         addCase("luma_chroma.exr", "exr", readBytes(path), expected, "rgbahalf", {{"tolerance", 0.02}});
+    }
+
+    // "preview" attribute (embedded thumbnail): 3x2 RGBA8 preview of a 6x4 image, written next to the
+    // pixels. Not in the manifest of expected pixels twice: same pixels as rgba_half_zip.exr.
+    {
+        Imf::Header h = exrHeader(box(0, 0, 5, 3), box(0, 0, 5, 3),
+                                  {{"R", Imf::HALF, r}, {"G", Imf::HALF, g}, {"B", Imf::HALF, b}}, Imf::ZIP_COMPRESSION);
+        Imf::PreviewImage preview(3, 2);
+        for (unsigned y = 0; y < 2; ++y)
+        {
+            for (unsigned x = 0; x < 3; ++x)
+            {
+                preview.pixel(x, y) = Imf::PreviewRgba(static_cast<unsigned char>(10 + x * 50),
+                                                       static_cast<unsigned char>(20 + y * 100), 30, 255);
+            }
+        }
+        h.setPreviewImage(preview);
+        // Standard attributes mapped to EXIF by the backend (metadata test of test_pro_backends).
+        Imf::addOwner(h, "ExrOwner");
+        Imf::addComments(h, "ExrComment");
+        Imf::addCapDate(h, "2024:05:06 07:08:09");
+        Imf::addAperture(h, 2.8f);
+        Imf::addExpTime(h, 0.004f);
+        Imf::addIsoSpeed(h, 400.0f);
+        Imf::addLatitude(h, -33.5f);
+        Imf::addLongitude(h, 151.25f);
+        const fs::path path = g_dir / "preview.exr";
+        std::vector<std::vector<char>> store;
+        const auto window = box(0, 0, 5, 3);
+        const std::vector<ExrChannel> channels{{"R", Imf::HALF, r}, {"G", Imf::HALF, g}, {"B", Imf::HALF, b}};
+        Imf::OutputFile file(path.string().c_str(), h);
+        file.setFrameBuffer(exrFrameBuffer(window, channels, store));
+        file.writePixels(4);
     }
 
     // Corrupt or unsupported files.

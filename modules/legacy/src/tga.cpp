@@ -9,12 +9,15 @@
 
 #include <algorithm>
 #include <array>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include <wil/result.h>
 
 #include "omni/core/buffered_reader.h"
 #include "omni/core/byte_reader.h"
+#include "omni/core/exif.h"
 
 namespace omni::legacy
 {
@@ -148,6 +151,71 @@ class TgaBackend final : public Backend
     {
         return m_info;
     }
+
+    // TGA 2.0 extension area (495 bytes): author name (2, 41 bytes), comments (43, four lines of 81),
+    // date/time stamp (367, six u16: month day year hour minute second), software id (426, 41 bytes).
+    // Written as Artist, ImageDescription, DateTime and Software.
+    HRESULT metadata(StreamReader& stream, Metadata& out) noexcept override
+    try
+    {
+        out = {};
+        if (stream.size() < kHeaderSize + kFooterSize)
+        {
+            return S_FALSE;
+        }
+        std::array<std::byte, kFooterSize> footer{};
+        RETURN_IF_FAILED(stream.readAt(stream.size() - kFooterSize, footer));
+        ByteReader f(footer);
+        const uint32_t extensionOffset = *f.u32le();
+        f.skip(4);
+        if (!f.startsWith(std::string_view("TRUEVISION-XFILE.\0", 18)) || extensionOffset == 0 ||
+            extensionOffset > stream.size() || stream.size() - extensionOffset < kExtensionSize)
+        {
+            return S_FALSE;
+        }
+        std::array<std::byte, kExtensionSize> area{};
+        RETURN_IF_FAILED(stream.readAt(extensionOffset, area));
+        if (ByteReader(std::span(area).first(2)).u16le() != kExtensionSize)
+        {
+            return S_FALSE;
+        }
+        const auto text = [&](size_t offset, size_t length) {
+            const char* p = reinterpret_cast<const char*>(area.data()) + offset;
+            return std::string_view(p, strnlen(p, length));
+        };
+        using Ifd = exif::Builder::Ifd;
+        exif::Builder b;
+        b.ascii(Ifd::Ifd0, 315, text(2, 41)); // Artist
+        std::string comment;
+        for (size_t line = 0; line < 4; ++line)
+        {
+            const auto l = text(43 + line * 81, 81);
+            if (!l.empty())
+            {
+                comment += (comment.empty() ? "" : " ");
+                comment += l;
+            }
+        }
+        b.ascii(Ifd::Ifd0, 270, comment); // ImageDescription
+        b.ascii(Ifd::Ifd0, 305, text(426, 41)); // Software
+        ByteReader d(std::span(area).subspan(367, 12));
+        const uint32_t month = d.u16le().value_or(0), day = d.u16le().value_or(0), year = d.u16le().value_or(0);
+        const uint32_t hour = d.u16le().value_or(99), minute = d.u16le().value_or(99), second = d.u16le().value_or(99);
+        if (month >= 1 && month <= 12 && day >= 1 && day <= 31 && year >= 1000 && year <= 9999 && hour < 24 &&
+            minute < 60 && second < 60)
+        {
+            char stamp[32];
+            snprintf(stamp, sizeof(stamp), "%04u:%02u:%02u %02u:%02u:%02u", year, month, day, hour, minute, second);
+            b.ascii(Ifd::Ifd0, 306, stamp); // DateTime
+        }
+        if (b.empty())
+        {
+            return S_FALSE;
+        }
+        RETURN_IF_FAILED(b.build(out.exif));
+        return S_OK;
+    }
+    CATCH_RETURN()
 
     HRESULT decodeFrame(StreamReader& stream, uint32_t index, ImageBuffer& out) noexcept override
     try

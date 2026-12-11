@@ -808,6 +808,27 @@ try
             {{"pixel_format", "32bpp BGRA"}, {"dpi", "300.0 x 300.0"}, {"icc", true}, {"thumbnail", "4x3"}});
     }
     {
+        // EXIF (1058), XMP (1060) and IPTC (1028) image resources.
+        const auto text = [](const std::string& t) { return Bytes(t.begin(), t.end()); };
+        // Big-endian TIFF: IFD0 {Make "TestMaker", Orientation 1}.
+        Bytes exif = {'M', 'M', 0, 42, 0, 0, 0, 8, 0, 2,
+                      0x01, 0x0F, 0, 2, 0, 0, 0, 10, 0, 0, 0, 38, // Make, 10 bytes at 38
+                      0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 1, 0, 0,   // Orientation = 1
+                      0, 0, 0, 0};
+        for (const char c : std::string("TestMaker")) exif.push_back(static_cast<uint8_t>(c));
+        exif.push_back(0);
+        const std::string xmpText =
+            "<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>"
+            "<rdf:Description rdf:about='' xmlns:xmp='http://ns.adobe.com/xap/1.0/' xmp:Rating=\"4\"/>"
+            "</rdf:RDF></x:xmpmeta>";
+        const std::string title = "PsdTitle";
+        Bytes iptc = {0x1C, 2, 5, 0, static_cast<uint8_t>(title.size())}; // record 2, dataset 5 (object name)
+        iptc.insert(iptc.end(), title.begin(), title.end());
+        Psd p{.width = 3, .height = 2, .channels = planes(opaque(kPic), 8, 3, false),
+              .resources = {{1028, iptc}, {1058, exif}, {1060, text(xmpText)}}};
+        add("meta.psd", "psd", buildPsd(p), opaque(kPic), 8, {{"pixel_format", "32bpp BGRA"}, {"meta", json::array({"TestMaker", "xmp:Rating"})}});
+    }
+    {
         Psd p{.width = 40, .height = 3, .channels = planes(banded(40, 3), 8, 3, false), .compression = 1};
         add("rgb8_rle.psd", "psd", buildPsd(p), banded(40, 3), 8, bgra);
     }

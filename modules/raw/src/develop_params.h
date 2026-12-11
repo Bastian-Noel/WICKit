@@ -3,8 +3,9 @@
 //
 // Choices (docs/notes/raw.md):
 // - camera white balance (as shot), camera matrix, sRGB primaries;
-// - 8-bit output with the sRGB tone curve (power 2.4, toe slope 12.92) instead of LibRaw's
-//   default BT.709 curve (2.222, 4.5): WIC clients treat 32bppBGRA as sRGB;
+// - 16-bit output (CLAUDE.md §8, no forced 8-bit reduction) with the sRGB tone curve (power 2.4,
+//   toe slope 12.92) instead of LibRaw's default BT.709 curve (2.222, 4.5): WIC treats UINT
+//   formats (64bppRGBA as well as 32bppBGRA) as sRGB;
 // - LibRaw's automatic brightness (default, 1 % of the pixels may clip), as a viewer shows it;
 // - AHD demosaicing (LibRaw's default quality, set explicitly);
 // - Fuji SuperCCD rotation and non-square pixel stretching applied (sizes predicted by
@@ -26,7 +27,7 @@ inline void applyDevelopParams(LibRaw& lr) noexcept
     p.use_camera_wb = 1;
     p.use_camera_matrix = 1;
     p.output_color = 1; // sRGB
-    p.output_bps = 8;
+    p.output_bps = 16;
     p.gamm[0] = 1.0 / 2.4;
     p.gamm[1] = 12.92;
     p.user_qual = 3; // AHD

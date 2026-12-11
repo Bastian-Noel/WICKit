@@ -6,6 +6,7 @@
 // Output: 8-bit -> BGRA8, 9 to 16-bit -> RGBA16, float -> RGBA float (linear sRGB, i.e. scRGB,
 // when the codestream is XYB and the decoder is free to choose the output space).
 // libjxl applies the orientation and composites animation frames (coalescing, the default).
+// Metadata: "Exif" / "xml " boxes (metadata()), orientation reported as 1 (CLAUDE.md §8).
 
 #include <windows.h>
 #include <wincodec.h>
@@ -19,10 +20,12 @@
 #include <array>
 #include <cstring>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include <wil/result_macros.h>
 
+#include "omni/core/exif.h"
 #include "web/backends.h"
 
 namespace omni::web
@@ -193,6 +196,27 @@ class JxlBackend final : public Backend
     }
 
     HRESULT decodeFrame(StreamReader& stream, uint32_t index, ImageBuffer& out) noexcept override
+    {
+        return decode(stream, index, false, out);
+    }
+
+    // Thumbnails (CLAUDE.md §7.2, "DC 1/8"): when the size asked for is at most 1/8 of the image,
+    // the DC image of a VarDCT codestream (one value per 8x8 block, upsampled by libjxl) is exact
+    // enough and skips the AC coefficients, the bulk of the decoding. Modular and animated files
+    // have no DC pass: E_NOTIMPL, the core decodes the frame. The result has the full size.
+    HRESULT decodeReduced(StreamReader& stream, uint32_t index, uint32_t minWidth, uint32_t minHeight,
+                          ImageBuffer& out) noexcept override
+    {
+        if (index != 0 || m_info.animated || static_cast<uint64_t>(minWidth) * 8 > m_info.width ||
+            static_cast<uint64_t>(minHeight) * 8 > m_info.height)
+        {
+            return E_NOTIMPL;
+        }
+        return decode(stream, 0, true, out);
+    }
+
+  private:
+    HRESULT decode(StreamReader& stream, uint32_t index, bool dcOnly, ImageBuffer& out) noexcept
     try
     {
         RETURN_HR_IF(E_UNEXPECTED, !m_haveBasic);
@@ -207,7 +231,13 @@ class JxlBackend final : public Backend
         RETURN_HR_IF(E_FAIL, JxlDecoderSetParallelRunner(dec.get(), JxlThreadParallelRunner, runner.get()) !=
                                  JXL_DEC_SUCCESS);
         RETURN_HR_IF(E_FAIL, JxlDecoderSubscribeEvents(dec.get(), JXL_DEC_BASIC_INFO | JXL_DEC_COLOR_ENCODING |
-                                                                       JXL_DEC_FULL_IMAGE) != JXL_DEC_SUCCESS);
+                                                                       JXL_DEC_FULL_IMAGE |
+                                                                       (dcOnly ? JXL_DEC_FRAME_PROGRESSION : 0)) !=
+                                 JXL_DEC_SUCCESS);
+        if (dcOnly)
+        {
+            RETURN_HR_IF(E_FAIL, JxlDecoderSetProgressiveDetail(dec.get(), kDC) != JXL_DEC_SUCCESS);
+        }
         RETURN_HR_IF(E_FAIL, JxlDecoderSetUnpremultiplyAlpha(dec.get(), JXL_TRUE) != JXL_DEC_SUCCESS);
         if (index > 0)
         {
@@ -244,6 +274,12 @@ class JxlBackend final : public Backend
                 RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, JxlDecoderSetImageOutBuffer(dec.get(), &format, out.pixels.data(),
                                                                                 out.pixels.size()) != JXL_DEC_SUCCESS);
             }
+            else if (status == JXL_DEC_FRAME_PROGRESSION)
+            {
+                // DC reached (dcOnly): render what is known and stop reading the file.
+                RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, JxlDecoderFlushImage(dec.get()) != JXL_DEC_SUCCESS);
+                break;
+            }
             else if (status == JXL_DEC_FULL_IMAGE)
             {
                 break; // the requested frame (earlier ones were skipped)
@@ -269,11 +305,116 @@ class JxlBackend final : public Backend
     }
     CATCH_RETURN()
 
+  public:
     HRESULT colorProfile(std::vector<std::byte>& icc) noexcept override
     try
     {
         icc = m_icc;
         return icc.empty() ? S_FALSE : S_OK;
+    }
+    CATCH_RETURN()
+
+    // "Exif" (4-byte TIFF header offset first, like HEIF) and "xml " boxes of the container,
+    // Brotli-compressed "brob" boxes included. libjxl applies the orientation: reported as 1.
+    HRESULT metadata(StreamReader& stream, Metadata& out) noexcept override
+    try
+    {
+        out = {};
+        out.orientationApplied = true;
+        std::vector<std::byte> header;
+        RETURN_IF_FAILED(stream.readHeader(16, header));
+        if (JxlSignatureCheck(reinterpret_cast<const uint8_t*>(header.data()), header.size()) != JXL_SIG_CONTAINER)
+        {
+            return S_FALSE; // a bare codestream has no metadata boxes
+        }
+        RETURN_IF_FAILED(stream.seek(0));
+        auto dec = JxlDecoderMake(nullptr);
+        RETURN_IF_NULL_ALLOC(dec.get());
+        RETURN_HR_IF(E_FAIL, JxlDecoderSubscribeEvents(dec.get(), JXL_DEC_BOX | JXL_DEC_BOX_COMPLETE) != JXL_DEC_SUCCESS);
+        RETURN_HR_IF(E_FAIL, JxlDecoderSetDecompressBoxes(dec.get(), JXL_TRUE) != JXL_DEC_SUCCESS);
+
+        Feeder feeder(stream);
+        std::vector<std::byte> exifBox;
+        std::vector<std::byte> buffer;
+        std::vector<std::byte>* target = nullptr;
+        for (;;)
+        {
+            const JxlDecoderStatus status = feeder.process(dec.get());
+            if (status == JXL_DEC_BOX)
+            {
+                target = nullptr;
+                JxlBoxType type{};
+                if (JxlDecoderGetBoxType(dec.get(), type, JXL_TRUE) != JXL_DEC_SUCCESS)
+                {
+                    break;
+                }
+                const std::string_view name(type, 4);
+                if (name == "Exif" && exifBox.empty())
+                {
+                    target = &exifBox;
+                }
+                else if (name == "xml " && out.xmp.empty())
+                {
+                    target = &out.xmp;
+                }
+                if (target != nullptr)
+                {
+                    buffer.assign(64 * 1024, std::byte{0});
+                    if (JxlDecoderSetBoxBuffer(dec.get(), reinterpret_cast<uint8_t*>(buffer.data()), buffer.size()) !=
+                        JXL_DEC_SUCCESS)
+                    {
+                        break;
+                    }
+                }
+            }
+            else if (status == JXL_DEC_BOX_NEED_MORE_OUTPUT && target != nullptr)
+            {
+                const size_t used = buffer.size() - JxlDecoderReleaseBoxBuffer(dec.get());
+                if (buffer.size() >= exif::kMaxMetadataBytes)
+                {
+                    break; // larger than any sensible metadata block
+                }
+                buffer.resize(buffer.size() * 2);
+                if (JxlDecoderSetBoxBuffer(dec.get(), reinterpret_cast<uint8_t*>(buffer.data()) + used,
+                                           buffer.size() - used) != JXL_DEC_SUCCESS)
+                {
+                    break;
+                }
+            }
+            else if (status == JXL_DEC_BOX_COMPLETE)
+            {
+                if (target != nullptr)
+                {
+                    const size_t used = buffer.size() - JxlDecoderReleaseBoxBuffer(dec.get());
+                    target->assign(buffer.begin(), buffer.begin() + static_cast<ptrdiff_t>(used));
+                    target = nullptr;
+                }
+                if (!exifBox.empty() && !out.xmp.empty())
+                {
+                    break;
+                }
+            }
+            else
+            {
+                break; // JXL_DEC_SUCCESS (end of file) or an error: keep what was read
+            }
+        }
+        // ISO/IEC 18181-2: the Exif box starts with the offset of the TIFF header (big-endian).
+        if (exifBox.size() >= 4)
+        {
+            const uint32_t offset = (std::to_integer<uint32_t>(exifBox[0]) << 24) |
+                                    (std::to_integer<uint32_t>(exifBox[1]) << 16) |
+                                    (std::to_integer<uint32_t>(exifBox[2]) << 8) | std::to_integer<uint32_t>(exifBox[3]);
+            if (offset <= exifBox.size() - 4)
+            {
+                const auto payload = std::span<const std::byte>(exifBox).subspan(4 + offset);
+                if (const auto at = exif::tiffHeaderOffset(payload))
+                {
+                    out.exif.assign(payload.begin() + static_cast<ptrdiff_t>(*at), payload.end());
+                }
+            }
+        }
+        return out.exif.empty() && out.xmp.empty() ? S_FALSE : S_OK;
     }
     CATCH_RETURN()
 

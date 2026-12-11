@@ -115,6 +115,11 @@ void addDecoderKeys(const formats::Format& f, std::wstring_view dllPath, std::sp
     }
     plan.ownedKeys.push_back(std::move(decoder));
 
+    // Metadata of the frames is laid out like TIFF (one IFD block): let the photo property handler use
+    // the TIFF query paths for this container (Explorer details pane, search).
+    plan.ownedValues.push_back(ValueWrite{Hive::Software, std::wstring(kContainerAssociationsKey),
+                                          guidText(f.container), Value::sz(kTiffContainer)});
+
     OwnedKey instance{Hive::Classes, L"CLSID\\" + std::wstring(kDecoderCategory) + L"\\Instance\\" + clsid, {}};
     instance.values.push_back(ValueWrite{Hive::Classes, instance.key, L"CLSID", Value::sz(clsid)});
     instance.values.push_back(ValueWrite{Hive::Classes, instance.key, L"FriendlyName", Value::sz(friendly)});

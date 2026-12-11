@@ -5,8 +5,10 @@
 //   orientation), then the LibRaw instance is released: WicDecoder moves the StreamReader
 //   after open(), so nothing may keep a reference to it.
 // - decodeFrame(): a fresh LibRaw instance opens, unpacks and develops the file
-//   (dcraw_process), then dcraw_make_mem_image() returns 8-bit RGB with the orientation
-//   applied; it is converted to BGRA. Data errors (truncated or corrupt sensor data) fail the
+//   (dcraw_process), then dcraw_make_mem_image() returns 16-bit RGB (sRGB curve) with the
+//   orientation applied; it is converted to RGBA16 (CLAUDE.md §8: no forced 8-bit reduction).
+// - decodeReduced(): LibRaw half_size for thumbnails (IWICBitmapSourceTransform).
+// - metadata(): the IFD0/Exif/GPS of TIFF-based files, orientation reported as 1. Data errors (truncated or corrupt sensor data) fail the
 //   decode instead of showing a partial image.
 // - embeddedImage(): the camera's own previews (JPEG decoded with the Windows JPEG decoder
 //   in-process, or 8-bit bitmaps), turned like the developed image.
@@ -28,6 +30,8 @@
 #include <wil/result_macros.h>
 
 #include "develop_params.h"
+#include "omni/core/embedded.h"
+#include "omni/core/exif.h"
 #include "libraw_stream.h"
 #include "raw/backends.h"
 
@@ -172,36 +176,6 @@ HRESULT applyFlip(const ImageBuffer& src, int flip, ImageBuffer& out) noexcept
     return S_OK;
 }
 
-// Decodes a JPEG held in memory with the Windows JPEG decoder (Microsoft vendor), to BGRA.
-HRESULT decodeJpeg(const void* data, size_t size, ImageBuffer& out) noexcept
-try
-{
-    RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, data == nullptr || size == 0 || size > UINT32_MAX);
-    wil::com_ptr_nothrow<IWICImagingFactory> factory;
-    RETURN_IF_FAILED(
-        CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory)));
-    wil::com_ptr_nothrow<IWICStream> stream;
-    RETURN_IF_FAILED(factory->CreateStream(&stream));
-    RETURN_IF_FAILED(stream->InitializeFromMemory(static_cast<BYTE*>(const_cast<void*>(data)), static_cast<DWORD>(size)));
-    wil::com_ptr_nothrow<IWICBitmapDecoder> decoder;
-    RETURN_IF_FAILED(factory->CreateDecoder(GUID_ContainerFormatJpeg, &GUID_VendorMicrosoft, &decoder));
-    RETURN_IF_FAILED(decoder->Initialize(stream.get(), WICDecodeMetadataCacheOnDemand));
-    wil::com_ptr_nothrow<IWICBitmapFrameDecode> frame;
-    RETURN_IF_FAILED(decoder->GetFrame(0, &frame));
-    UINT w = 0;
-    UINT h = 0;
-    RETURN_IF_FAILED(frame->GetSize(&w, &h));
-    RETURN_IF_FAILED(out.allocate(w, h, PixelFormat::Bgra8));
-    wil::com_ptr_nothrow<IWICFormatConverter> converter;
-    RETURN_IF_FAILED(factory->CreateFormatConverter(&converter));
-    RETURN_IF_FAILED(converter->Initialize(frame.get(), GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr,
-                                           0.0, WICBitmapPaletteTypeCustom));
-    RETURN_HR_IF(E_UNEXPECTED, out.pixels.size() > UINT32_MAX);
-    return converter->CopyPixels(nullptr, out.stride, static_cast<UINT>(out.pixels.size()),
-                                 reinterpret_cast<BYTE*>(out.pixels.data()));
-}
-CATCH_RETURN()
-
 class RawBackend final : public Backend
 {
   public:
@@ -233,12 +207,12 @@ class RawBackend final : public Backend
         RETURN_HR_IF(WINCODEC_ERR_BADHEADER, lr->adjust_sizes_info_only() != LIBRAW_SUCCESS);
         m_info.width = d.sizes.iwidth;
         m_info.height = d.sizes.iheight;
-        m_info.nativeFormat = PixelFormat::Bgra8;
+        m_info.nativeFormat = PixelFormat::Rgba16;
         m_info.hasAlpha = false;
         m_info.frameCount = 1;
         uint32_t stride = 0;
         size_t bytes = 0;
-        RETURN_IF_FAILED(checkedImageSize(m_info.width, m_info.height, PixelFormat::Bgra8, kDefaultMaxPixels, stride,
+        RETURN_IF_FAILED(checkedImageSize(m_info.width, m_info.height, PixelFormat::Rgba16, kDefaultMaxPixels, stride,
                                           bytes));
         return S_OK;
     }
@@ -257,51 +231,58 @@ class RawBackend final : public Backend
     }
 
     HRESULT decodeFrame(StreamReader& stream, uint32_t index, ImageBuffer& out) noexcept override
-    try
     {
         RETURN_HR_IF(WINCODEC_ERR_FRAMEMISSING, index != 0);
-        auto lr = makeLibRaw();
-        StreamDatastream source(stream);
-        int rc = lr->open_datastream(&source);
-        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, rc != LIBRAW_SUCCESS);
-        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, !dataInsideFile(*lr, stream.size()));
-        source.resetMissing();
-        rc = lr->unpack();
-        if (rc != LIBRAW_SUCCESS)
+        return develop(stream, false, out);
+    }
+
+    // LibRaw's half-size mode (one output pixel per Bayer quad, no demosaicing): about 4x faster,
+    // used for thumbnails through IWICBitmapSourceTransform when half the size is enough.
+    HRESULT decodeReduced(StreamReader& stream, uint32_t index, uint32_t minWidth, uint32_t minHeight,
+                          ImageBuffer& out) noexcept override
+    {
+        RETURN_HR_IF(WINCODEC_ERR_FRAMEMISSING, index != 0);
+        if (static_cast<uint64_t>(minWidth) * 2 + 2 > m_info.width ||
+            static_cast<uint64_t>(minHeight) * 2 + 2 > m_info.height)
         {
-            return decodeError(rc);
+            return E_NOTIMPL;
         }
-        // Short or corrupt sensor data: LibRaw would develop garbage (WIC cannot report a partial image).
-        // Some LibRaw decoders do not notice a truncated file (they leave zeros): reads past the end
-        // are counted by the datastream.
-        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, lr->error_count() != 0 || source.missingBytes() > kMaxMissingBytes);
-        rc = lr->dcraw_process();
-        if (rc != LIBRAW_SUCCESS)
+        RETURN_IF_FAILED(develop(stream, true, out));
+        if (out.width < minWidth || out.height < minHeight)
         {
-            return decodeError(rc);
+            return E_NOTIMPL; // layouts where half size is smaller than predicted: the core decodes it all
         }
-        int err = LIBRAW_SUCCESS;
-        MemImage image(lr->dcraw_make_mem_image(&err));
-        RETURN_HR_IF(decodeError(err), !image || err != LIBRAW_SUCCESS);
-        lr.reset(); // release the working buffers before allocating the output
-        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, image->type != LIBRAW_IMAGE_BITMAP || image->bits != 8 ||
-                                                (image->colors != 3 && image->colors != 1));
-        // The file must develop to the size announced by open().
-        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, image->width != m_info.width || image->height != m_info.height);
-        const size_t srcStride = static_cast<size_t>(image->width) * image->colors;
-        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, image->data_size < srcStride * image->height);
-        RETURN_IF_FAILED(out.allocate(m_info.width, m_info.height, PixelFormat::Bgra8));
-        toBgra(image->data, srcStride, image->colors, out);
         return S_OK;
     }
-    catch (const std::bad_alloc&)
+
+    // EXIF of TIFF-based RAW files (CR2, NEF, ARW, DNG, ORF, PEF, RW2...): the file itself is the
+    // TIFF structure. CR3, RAF and others: not read yet (docs/notes/hdr.md).
+    HRESULT metadata(StreamReader& stream, Metadata& out) noexcept override
+    try
     {
-        return E_OUTOFMEMORY;
+        out = {};
+        std::vector<std::byte> header;
+        RETURN_IF_FAILED(stream.readHeader(8, header));
+        if (!exif::tiffHeaderOffset(header).has_value() &&
+            !(header.size() >= 4 && header[0] == std::byte{'I'} && header[1] == std::byte{'I'} &&
+              (header[2] == std::byte{'R'} || header[2] == std::byte{'S'} || header[2] == std::byte{0x55})))
+        {
+            return S_FALSE;
+        }
+        out.exif.clear();
+        out.orientationApplied = true; // LibRaw turns the developed image
+        std::vector<std::byte> rebuilt;
+        const exif::ReadFn read = [&stream](uint64_t offset, std::span<std::byte> dst) {
+            return stream.readAt(offset, dst);
+        };
+        if (FAILED(exif::rebuild(read, stream.size(), {}, rebuilt)))
+        {
+            return S_FALSE;
+        }
+        out.exif = std::move(rebuilt); // compact copy; the core rebuilds it again with the orientation reset
+        return S_OK;
     }
-    catch (...)
-    {
-        return WINCODEC_ERR_BADIMAGE;
-    }
+    CATCH_RETURN()
 
     HRESULT embeddedImage(StreamReader& stream, EmbeddedImage kind, ImageBuffer& out) noexcept override
     try
@@ -355,6 +336,82 @@ class RawBackend final : public Backend
                 d[3] = 0xFF;
             }
         }
+    }
+
+    // Opens, unpacks and develops the file; 16-bit RGB with the orientation applied -> RGBA16.
+    HRESULT develop(StreamReader& stream, bool half, ImageBuffer& out) noexcept
+    try
+    {
+        auto lr = makeLibRaw();
+        lr->imgdata.params.half_size = half ? 1 : 0;
+        StreamDatastream source(stream);
+        int rc = lr->open_datastream(&source);
+        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, rc != LIBRAW_SUCCESS);
+        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, !dataInsideFile(*lr, stream.size()));
+        source.resetMissing();
+        rc = lr->unpack();
+        if (rc != LIBRAW_SUCCESS)
+        {
+            return decodeError(rc);
+        }
+        // Short or corrupt sensor data: LibRaw would develop garbage (WIC cannot report a partial image).
+        // Some LibRaw decoders do not notice a truncated file (they leave zeros): reads past the end
+        // are counted by the datastream.
+        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, lr->error_count() != 0 || source.missingBytes() > kMaxMissingBytes);
+        rc = lr->dcraw_process();
+        if (rc != LIBRAW_SUCCESS)
+        {
+            return decodeError(rc);
+        }
+        int err = LIBRAW_SUCCESS;
+        MemImage image(lr->dcraw_make_mem_image(&err));
+        RETURN_HR_IF(decodeError(err), !image || err != LIBRAW_SUCCESS);
+        lr.reset(); // release the working buffers before allocating the output
+        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, image->type != LIBRAW_IMAGE_BITMAP || image->bits != 16 ||
+                                                (image->colors != 3 && image->colors != 1));
+        if (half)
+        {
+            // Half size: at most the announced size (exact size depends on the sensor layout).
+            RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, image->width == 0 || image->height == 0 ||
+                                                    image->width > m_info.width || image->height > m_info.height);
+        }
+        else
+        {
+            // The file must develop to the size announced by open().
+            RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, image->width != m_info.width || image->height != m_info.height);
+        }
+        const size_t srcStride = static_cast<size_t>(image->width) * image->colors * 2;
+        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, image->data_size < srcStride * image->height);
+        RETURN_IF_FAILED(out.allocate(image->width, image->height, PixelFormat::Rgba16));
+        for (uint32_t y = 0; y < out.height; ++y)
+        {
+            const auto* s = reinterpret_cast<const uint16_t*>(image->data + y * srcStride);
+            auto* d = reinterpret_cast<uint16_t*>(out.pixels.data() + static_cast<size_t>(y) * out.stride);
+            for (uint32_t x = 0; x < out.width; ++x, d += 4)
+            {
+                if (image->colors == 3)
+                {
+                    d[0] = s[0];
+                    d[1] = s[1];
+                    d[2] = s[2];
+                    s += 3;
+                }
+                else
+                {
+                    d[0] = d[1] = d[2] = *s++;
+                }
+                d[3] = 0xFFFF;
+            }
+        }
+        return S_OK;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return E_OUTOFMEMORY;
+    }
+    catch (...)
+    {
+        return WINCODEC_ERR_BADIMAGE;
     }
 
     // Thumbnail list indices worth trying, best first.
@@ -430,7 +487,11 @@ class RawBackend final : public Backend
             const auto* bytes = reinterpret_cast<const unsigned char*>(t.thumb);
             RETURN_HR_IF(WINCODEC_ERR_CODECNOTHUMBNAIL,
                          t.tlength < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8 || bytes[2] != 0xFF);
-            return decodeJpeg(t.thumb, t.tlength, out);
+            // The caller's size hint is in oriented space: swap it for the quarter turns applied afterwards.
+            const bool transposed = (m_flip & 4) != 0;
+            return decodeJpegWithWindows(std::span(reinterpret_cast<const std::byte*>(t.thumb), t.tlength),
+                                         kMaxEmbeddedSide, out, transposed ? embeddedMinHeight() : embeddedMinWidth(),
+                                         transposed ? embeddedMinWidth() : embeddedMinHeight());
         }
         RETURN_HR_IF(WINCODEC_ERR_CODECNOTHUMBNAIL, t.tformat != LIBRAW_THUMBNAIL_BITMAP ||
                                                         (t.tcolors != 3 && t.tcolors != 1) || t.twidth == 0 ||

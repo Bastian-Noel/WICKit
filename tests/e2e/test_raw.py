@@ -194,13 +194,13 @@ def main() -> int:
             expect("capability    : 0x2 all-images" in res.stdout, f"{path.name}: QueryCapability accepts the file")
             expect("frames        : 1" in res.stdout, f"{path.name}: 1 frame")
             expect(f"frame         : #0 {w}x{h}" in res.stdout, f"{path.name}: frame size {w}x{h}")
-            expect("pixel format  : 32bpp BGRA" in res.stdout, f"{path.name}: 32bpp BGRA")
+            expect("pixel format  : 64bpp RGBA" in res.stdout, f"{path.name}: 64bpp RGBA (16-bit development)")
             # Non-JPEG previews must not reach the Windows JPEG decoder (it logs to stderr).
             expect("Corrupt JPEG" not in res.stderr and "JPEG datastream" not in res.stderr,
                    f"{path.name}: no JPEG decoder warning")
             expect(f"container     : {fmt['container']}" in res.stdout, f"{path.name}: container {fmt['container']}")
             cmp = info.get("compare", {})
-            expect(cmp.get("max_diff", -1) in (0, 1) and cmp.get("differing", -1) == 0,
+            expect(cmp.get("max_diff", -1) == 0 and cmp.get("differing", -1) == 0,
                    f"{path.name}: same pixels as LibRaw ({cmp})")
             if orientation is None:
                 base_size = (w, h)

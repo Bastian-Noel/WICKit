@@ -56,6 +56,31 @@ Dernière mise à jour : 2026-12-10.
 | web | JPEG XL | ⏳ décodage + enregistrement OK | e2e 8 fichiers (sans perte exacts, avec perte comparé à la source), 18 corrompus/tronqués, fuzz 20 s, Bac à sable | 8 bits → BGRA, 9–16 bits → RGBA16, flottant → RGBA float (scRGB), gris, alpha, orientation, animation, ICC (P3…). Lecture par morceaux. Manque : Explorateur, DC 1/8 (§7.2), métadonnées, budget mémoire libjxl, fuzz 1 h |
 | web | FLIF | ⏳ décodage + enregistrement OK | e2e 6 fichiers (sans perte exacts, avec perte comparé à la source), 14 corrompus/tronqués, fuzz 20 s, Bac à sable | 8 bits → BGRA, 16 bits → RGBA16, gris, palette, alpha, entrelacé ou non, animation. Fichier tronqué refusé (libflif l'interpolerait). Manque : Explorateur, ICC/EXIF/XMP (lus seulement après décodage complet), décodage réduit, fuzz 1 h |
 
+### Métadonnées, réduction rapide et miniatures intégrées (branche `feat/hdr`)
+
+Mise à jour 2026-12-11. Tests : `core.wic`, `pro.backends`, `layers.e2e` ; fuzz 20 s (`metadata()` et `embeddedImage()` sont appelés par `fuzz_backend`).
+Dimensions et profondeur viennent du cadre WIC (affichées par le gestionnaire de propriétés photo) : **à confirmer dans l'Explorateur** (`docs/MANUAL_TESTS.md`).
+
+| Format | Méta (EXIF/XMP/IPTC) | Réduc. (`IWICBitmapSourceTransform`) | Miniature intégrée |
+|---|---|---|---|
+| WebP | ✅ EXIF/XMP | ✅ décodeur natif à l'échelle | ➖ aucune dans le format |
+| JPEG XL | ✅ boîtes Exif/xml | ✅ image DC seule (≥ 8× plus petit) | ➖ aucune |
+| HEIF/AVIF | ✅ EXIF/XMP | ➖ la miniature `thmb` sert (le décodage reste intégral) | ✅ élément `thmb` |
+| BPG | ✅ extensions EXIF/XMP | ➖ pas de décodage partiel dans libbpg | ✅ extension 4 |
+| FLIF | ➖ les métadonnées ne sont lisibles qu'après le décodage complet | ❌ non fait (`flif_decoder_set_scale` : entrelacé seulement, à expérimenter) | ➖ aucune |
+| RAW | ✅ (RAW basés TIFF ; CR3/RAF : non lus) | ✅ demi-taille LibRaw | ✅ aperçu JPEG, repli sur l'IFD1 EXIF |
+| PSD | ✅ ressources 1058/1060/1028 | ➖ le coût est la lecture des calques/plans | ✅ ressource 1036 |
+| XCF | ✅ parasites exif/xmp/commentaire | ➖ idem | ➖ aucune |
+| KRA / ORA | ➖ `maindoc.xml`/`stack.xml` : pas de champs standard | ➖ | ✅ `preview.png` / `Thumbnails/thumbnail.png` |
+| EXR | ✅ attributs standard → EXIF | ➖ décodage intégral (zip par blocs) | ✅ attribut `preview` |
+| JPEG 2000 | ✅ boîtes uuid EXIF/XMP, `xml ` | ✅ niveaux de résolution | ➖ aucune |
+| DPX | ✅ chaînes de l'en-tête | ➖ I/O dominante | ➖ aucune |
+| TGA | ✅ zone d'extension 2.0 | ➖ | ➖ aucune |
+| HDR (Radiance), PCX, PNM, XPM | ➖ pas de métadonnées standard | ➖ | ➖ aucune |
+| SVG | ➖ | ✅ rendu à la taille demandée | ➖ |
+
+Repli commun (cœur) : vignette JPEG de l'IFD1 EXIF, pivotée comme l'image principale. Toute image intégrée est validée sur les pixels décodés : même rapport largeur/hauteur (à 1 px près), jamais plus grande que l'image principale, assez grande pour la taille demandée, sinon décodage complet.
+
 ### Fonctions renvoyant `E_NOTIMPL` ou non prises en charge
 
 - `omnicodec clear-cache` : non écrit (vidage du cache des miniatures, jalon 3 avec l'installeur).

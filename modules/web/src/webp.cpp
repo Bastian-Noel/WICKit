@@ -7,6 +7,8 @@
 // for an earlier frame restarts the animation.
 // ICC: VP8X files with the ICC flag carry an ICCP chunk right after the VP8X chunk
 // (WebP container specification), read without loading the whole file.
+// Reduced decoding (IWICBitmapSourceTransform): libwebp's scaler, still images only.
+// Metadata: EXIF / XMP chunks through WebPDemux (orientation reported as stored).
 
 #include <windows.h>
 #include <wincodec.h>
@@ -22,6 +24,7 @@
 
 #include <wil/result_macros.h>
 
+#include "omni/core/exif.h"
 #include "web/backends.h"
 
 namespace omni::web
@@ -118,26 +121,67 @@ class WebpBackend final : public Backend
             return decodeAnimationFrame(index, out);
         }
 
+        return decodeStill(stream, out);
+    }
+    CATCH_RETURN()
+
+    // libwebp's scaler (WebPDecoderConfig.options.use_scaling) decodes a still image straight to the
+    // requested size, cheaper than a full decode followed by the core filter. Animations: E_NOTIMPL.
+    HRESULT decodeReduced(StreamReader& stream, uint32_t index, uint32_t minWidth, uint32_t minHeight,
+                          ImageBuffer& out) noexcept override
+    try
+    {
+        if (m_anim || index != 0 || minWidth == 0 || minHeight == 0 || minWidth > m_info.width ||
+            minHeight > m_info.height)
+        {
+            return E_NOTIMPL;
+        }
+        RETURN_IF_FAILED(out.allocate(minWidth, minHeight, PixelFormat::Bgra8));
+        return decodeStill(stream, out);
+    }
+    CATCH_RETURN()
+
+    // EXIF and XMP chunks of an extended (VP8X) file, found with WebPDemux (the whole file is read).
+    // libwebp does not apply the EXIF orientation: it is reported as stored.
+    HRESULT metadata(StreamReader& stream, Metadata& out) noexcept override
+    try
+    {
+        out = {};
+        std::vector<std::byte> header;
+        RETURN_IF_FAILED(stream.readHeader(21, header));
+        constexpr uint8_t kExifFlag = 0x08;
+        constexpr uint8_t kXmpFlag = 0x04;
+        if (header.size() < 21 || std::memcmp(header.data() + 12, "VP8X", 4) != 0 ||
+            (static_cast<uint8_t>(header[20]) & (kExifFlag | kXmpFlag)) == 0)
+        {
+            return S_FALSE;
+        }
         std::vector<std::byte> data;
         RETURN_IF_FAILED(stream.readAll(kMaxFileBytes, data));
-        WebPDecoderConfig config;
-        RETURN_HR_IF(E_FAIL, !WebPInitDecoderConfig(&config));
-        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE,
-                     WebPGetFeatures(reinterpret_cast<const uint8_t*>(data.data()), data.size(), &config.input) !=
-                         VP8_STATUS_OK);
-        // The file must not have changed since open().
-        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, static_cast<uint32_t>(config.input.width) != m_info.width ||
-                                                static_cast<uint32_t>(config.input.height) != m_info.height);
-        config.output.colorspace = MODE_BGRA; // straight alpha, as GUID_WICPixelFormat32bppBGRA
-        config.output.is_external_memory = 1;
-        config.output.u.RGBA.rgba = reinterpret_cast<uint8_t*>(out.pixels.data());
-        config.output.u.RGBA.stride = static_cast<int>(out.stride);
-        config.output.u.RGBA.size = out.pixels.size();
-        const VP8StatusCode status = WebPDecode(reinterpret_cast<const uint8_t*>(data.data()), data.size(), &config);
-        WebPFreeDecBuffer(&config.output); // no-op for external memory, kept for symmetry
-        RETURN_HR_IF(E_OUTOFMEMORY, status == VP8_STATUS_OUT_OF_MEMORY);
-        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, status != VP8_STATUS_OK);
-        return S_OK;
+        const WebPData webp{reinterpret_cast<const uint8_t*>(data.data()), data.size()};
+        std::unique_ptr<WebPDemuxer, decltype(&WebPDemuxDelete)> demux(WebPDemux(&webp), &WebPDemuxDelete);
+        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, !demux);
+        WebPChunkIterator chunk{};
+        if (WebPDemuxGetChunk(demux.get(), "EXIF", 1, &chunk))
+        {
+            const std::span payload(reinterpret_cast<const std::byte*>(chunk.chunk.bytes), chunk.chunk.size);
+            // The specification stores the TIFF structure; some writers keep the JPEG "Exif\0\0" prefix.
+            if (const auto at = exif::tiffHeaderOffset(payload); at.has_value() && payload.size() <= exif::kMaxMetadataBytes)
+            {
+                out.exif.assign(payload.begin() + static_cast<ptrdiff_t>(*at), payload.end());
+            }
+            WebPDemuxReleaseChunkIterator(&chunk);
+        }
+        if (WebPDemuxGetChunk(demux.get(), "XMP ", 1, &chunk))
+        {
+            if (chunk.chunk.size <= exif::kMaxMetadataBytes)
+            {
+                const auto* bytes = reinterpret_cast<const std::byte*>(chunk.chunk.bytes);
+                out.xmp.assign(bytes, bytes + chunk.chunk.size);
+            }
+            WebPDemuxReleaseChunkIterator(&chunk);
+        }
+        return out.exif.empty() && out.xmp.empty() ? S_FALSE : S_OK;
     }
     CATCH_RETURN()
 
@@ -150,6 +194,37 @@ class WebpBackend final : public Backend
     CATCH_RETURN()
 
   private:
+    // Decodes the still image into `out`, already allocated at the full size or a smaller one (scaling).
+    HRESULT decodeStill(StreamReader& stream, ImageBuffer& out)
+    {
+        std::vector<std::byte> data;
+        RETURN_IF_FAILED(stream.readAll(kMaxFileBytes, data));
+        WebPDecoderConfig config;
+        RETURN_HR_IF(E_FAIL, !WebPInitDecoderConfig(&config));
+        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE,
+                     WebPGetFeatures(reinterpret_cast<const uint8_t*>(data.data()), data.size(), &config.input) !=
+                         VP8_STATUS_OK);
+        // The file must not have changed since open().
+        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, static_cast<uint32_t>(config.input.width) != m_info.width ||
+                                                static_cast<uint32_t>(config.input.height) != m_info.height);
+        if (out.width != m_info.width || out.height != m_info.height)
+        {
+            config.options.use_scaling = 1;
+            config.options.scaled_width = static_cast<int>(out.width);
+            config.options.scaled_height = static_cast<int>(out.height);
+        }
+        config.output.colorspace = MODE_BGRA; // straight alpha, as GUID_WICPixelFormat32bppBGRA
+        config.output.is_external_memory = 1;
+        config.output.u.RGBA.rgba = reinterpret_cast<uint8_t*>(out.pixels.data());
+        config.output.u.RGBA.stride = static_cast<int>(out.stride);
+        config.output.u.RGBA.size = out.pixels.size();
+        const VP8StatusCode status = WebPDecode(reinterpret_cast<const uint8_t*>(data.data()), data.size(), &config);
+        WebPFreeDecBuffer(&config.output); // no-op for external memory, kept for symmetry
+        RETURN_HR_IF(E_OUTOFMEMORY, status == VP8_STATUS_OUT_OF_MEMORY);
+        RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, status != VP8_STATUS_OK);
+        return S_OK;
+    }
+
     // Reads the ICCP chunk that follows the VP8X chunk when the VP8X ICC flag is set.
     HRESULT readIcc(StreamReader& stream, const std::vector<std::byte>& header)
     {

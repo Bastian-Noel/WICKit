@@ -541,3 +541,8 @@ au fuzz) ; PSD, EXR, DPX, XCF (pas de version réduite stockée : tout le fichie
 intégrée de PSD/EXR suffit) ; BPG (libbpg ne décode pas partiellement, sa miniature intégrée suffit).
 Conséquences : ces formats restent marqués ➖ dans `docs/PROGRESS.md` ; à reprendre seulement si une mesure
 montre un vrai problème de lenteur dans l'Explorateur.
+## 2026-12-11 — Images intégrées, réduction et métadonnées des formats d'image
+Contexte : miniatures lentes (décodage intégral) et volet Détails vide pour plusieurs formats.
+Décision : (1) le cœur valide toute image intégrée sur ses pixels décodés (rapport d'aspect, taille, jamais plus grande que l'image principale) et ne se fie jamais aux tailles annoncées ; elle passe avant le décodage réduit quand elle est assez grande ; un indice de taille permet au décodeur JPEG de Windows de décoder à 1/2, 1/4 ou 1/8. (2) Repli : vignette JPEG de l'IFD1 EXIF. (3) Les formats sans EXIF (EXR, DPX, TGA, commentaire XCF) fabriquent un bloc EXIF via `exif::Builder` (texte assaini, plafond 64 Kio). (4) L'IPTC est transporté dans l'étiquette TIFF 33723. (5) JPEG XL : réduction par l'image DC seule quand la taille demandée est au plus 1/8.
+Alternatives écartées : se fier aux dimensions de la vignette ; écrire un décodeur DCT maison ; réduction FLIF et métadonnées FLIF (à expérimenter, non faits).
+Conséquences : `docs/PROGRESS.md` (tableau par format), `docs/notes/hdr.md`. Mapping IPTC vers les requêtes WIC à vérifier dans l'Explorateur.
