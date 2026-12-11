@@ -502,3 +502,42 @@ les branches en cours pour le même résultat) ; lire la durée des fuzz dans un
 d'enrobage (un processus de plus par fuzz, sortie moins lisible).
 Conséquences : un nouveau test doit garder son propre dossier de travail et sa propre clé de registre, sinon
 `RUN_SERIAL` ; le niveau `full` est exigé avant une fusion dans `main`, `long` en fin de jalon (§14.4).
+
+## 2026-12-12 — Exe unique : paquet embarqué extrait dans %TEMP% et vérifié
+Contexte : `OmniCodec.exe` doit contenir la CLI et les modules (§10.1), et la CLI doit tourner en administrateur pour
+copier le runtime dans Program Files.
+Décision : `package.zip` + `package.json` (SHA-256 par fichier) en ressources de l'app ; extraction dans un dossier
+`%TEMP%` au nom aléatoire, vérification des empreintes à l'extraction puis juste avant chaque commande élevée ;
+suppression à la fermeture et des restes au lancement suivant (fichier verrou pour ne pas toucher une autre instance).
+L'état est toujours lu par la CLI installée quand il y en a une (§10.4) : le paquet embarqué sert à installer et
+mettre à jour.
+Alternatives écartées : extraire dans un dossier protégé par ACL (le propriétaire peut toujours renommer le dossier
+depuis `%TEMP%`, gain faible) ; publier l'app avec les modules à côté (plus d'un fichier à télécharger).
+Conséquences : il reste une fenêtre très courte entre la vérification et le démarrage élevé ; elle ne concerne qu'un
+processus du même utilisateur, ce que Windows ne traite pas comme une frontière de sécurité (UAC). L'exe pèse
+≈ 125 Mo (app WinUI autonome ≈ 90 Mo + paquet compressé).
+
+## 2026-12-12 — Modes Portable / Installer, mode silencieux et retour arrière
+Contexte : §10.1 prévoit deux modes et un mode silencieux ; une installation interrompue ne devait rien laisser.
+Décision : le mode est une option de `runtime install` (`--app`) et vit dans `install.json` (`runtime.mode`,
+`runtime.shortcut`, champs optionnels pour les anciens fichiers) ; l'app copiée fait partie de `runtime.files`,
+donc `uninstall --all` la retire sans code en plus. Le raccourci va dans le menu Démarrer de tous les utilisateurs
+(le runtime est dans Program Files, l'installation est déjà élevée). L'installation passe par la CLI du paquet
+embarqué. Retour arrière limité aux fichiers ajoutés : un fichier remplacé n'est pas restauré (il faudrait une
+copie de sauvegarde de tout le runtime) ; le message demande de relancer l'installation.
+Alternatives écartées : raccourci dans le menu Démarrer de l'utilisateur (l'élévation peut se faire avec un autre
+compte) ; sauvegarde complète avant mise à jour (lourd, et la mise à jour est idempotente).
+Conséquences : le mode silencieux enchaîne `runtime install` et `install` dans un seul lot élevé ; à vérifier dans
+le Bac à sable (raccourci, Applications, installation silencieuse).
+
+## 2026-12-12 — Réduction rapide et métadonnées : ce qui reste à faire
+Contexte : après `feat/hdr` (métadonnées, `IWICBitmapSourceTransform`, miniatures intégrées), plusieurs formats
+n'ont ni réduction rapide ni métadonnées.
+Décision : on ne fait plus que deux choses : la réduction rapide HEIF/AVIF (décodage réduit de libheif pour les
+images en tuiles) et les métadonnées CR3/RAF (EXIF lu par LibRaw). Ce sont des formats courants et le travail est
+court.
+Alternatives écartées : FLIF (format abandonné, option d'échelle limitée aux fichiers entrelacés, libflif instable
+au fuzz) ; PSD, EXR, DPX, XCF (pas de version réduite stockée : tout le fichier est lu de toute façon, la miniature
+intégrée de PSD/EXR suffit) ; BPG (libbpg ne décode pas partiellement, sa miniature intégrée suffit).
+Conséquences : ces formats restent marqués ➖ dans `docs/PROGRESS.md` ; à reprendre seulement si une mesure
+montre un vrai problème de lenteur dans l'Explorateur.

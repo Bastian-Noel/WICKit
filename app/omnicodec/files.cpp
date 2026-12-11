@@ -2,11 +2,13 @@
 
 #include <knownfolders.h>
 #include <shlobj.h>
+#include <shobjidl.h>
 
 #include <array>
 #include <cstring>
 #include <fstream>
 
+#include <wil/com.h>
 #include <wil/resource.h>
 #include <wil/result.h>
 
@@ -242,5 +244,29 @@ fs::path localAppDataDir()
     THROW_IF_FAILED(knownFolder(FOLDERID_LocalAppData, p));
     return p;
 }
+
+fs::path commonProgramsDir()
+{
+    fs::path p;
+    THROW_IF_FAILED(knownFolder(FOLDERID_CommonPrograms, p));
+    return p;
+}
+
+HRESULT createShortcut(const fs::path& lnk, const fs::path& target, const std::wstring& description) noexcept
+try
+{
+    auto co = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+    auto link = wil::CoCreateInstance<IShellLinkW>(CLSID_ShellLink, CLSCTX_INPROC_SERVER);
+    RETURN_IF_FAILED(link->SetPath(target.c_str()));
+    RETURN_IF_FAILED(link->SetWorkingDirectory(target.parent_path().c_str()));
+    RETURN_IF_FAILED(link->SetDescription(description.c_str()));
+    RETURN_IF_FAILED(link->SetIconLocation(target.c_str(), 0));
+    std::error_code ec;
+    fs::create_directories(lnk.parent_path(), ec);
+    auto file = link.query<IPersistFile>();
+    RETURN_IF_FAILED(file->Save(lnk.c_str(), TRUE));
+    return S_OK;
+}
+CATCH_RETURN()
 
 } // namespace omni::cli

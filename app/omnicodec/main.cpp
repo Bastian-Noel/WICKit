@@ -5,7 +5,9 @@
 //   omnicodec doctor    [--json]
 //   omnicodec install   [--modules a,b] [--ext +.x,-.y] [--dry-run] [--json]
 //   omnicodec uninstall [--modules a,b | --all] [--restart-explorer] [--json]
-//   omnicodec runtime install --from PACKAGE [--runtime-dir DIR] [--json]
+//   omnicodec runtime install --from PACKAGE [--runtime-dir DIR] [--app EXE [--shortcut-dir DIR]] [--json]
+//                       --app: Installer mode (docs/INSTALLER.md §10.1), the app is copied as <runtime>\OmniCodec.exe
+//                       with a Start menu shortcut (--shortcut-dir for tests; default: all users' Start menu)
 //   omnicodec clear-cache [--restart-explorer] [--cache-dir DIR] [--json]
 //   omnicodec fetch --list [--json]
 //   omnicodec fetch <sdk> [--file F | --downloads DIR] [--timeout S] [--no-open] [--json] [--progress]
@@ -264,6 +266,8 @@ struct Options
     std::optional<fs::path> modulesDir;
     std::optional<fs::path> from;
     std::optional<fs::path> runtimeDir;
+    std::optional<fs::path> app;         // runtime install --app: Installer mode
+    std::optional<fs::path> shortcutDir; // runtime install --shortcut-dir (tests)
     std::optional<fs::path> samplesDir;
     std::optional<fs::path> cacheDir;
     std::optional<std::wstring> testRoot;
@@ -366,7 +370,7 @@ std::wstring parse(int argc, wchar_t** argv, Options& o)
 
         else if (a == L"--modules" || a == L"--ext" || a == L"--install-dir" || a == L"--modules-dir" ||
                  a == L"--test-root" || a == L"--from" || a == L"--runtime-dir" || a == L"--samples" ||
-                 a == L"--cache-dir")
+                 a == L"--cache-dir" || a == L"--app" || a == L"--shortcut-dir")
         {
             const wchar_t* v = next();
             if (v == nullptr || *v == L'\0')
@@ -408,6 +412,14 @@ std::wstring parse(int argc, wchar_t** argv, Options& o)
             else if (a == L"--from")
             {
                 o.from = fs::absolute(v);
+            }
+            else if (a == L"--app")
+            {
+                o.app = fs::absolute(v);
+            }
+            else if (a == L"--shortcut-dir")
+            {
+                o.shortcutDir = fs::absolute(v);
             }
             else if (a == L"--runtime-dir")
             {
@@ -1144,6 +1156,10 @@ int cmdUninstall(const Options& o, const Context& c, int argc, wchar_t** argv)
                 files.left.push_back((dir / f).wstring());
             }
         }
+        if (!rt.shortcut.empty())
+        {
+            cli::removeFile(rt.shortcut, allowReboot, files);
+        }
         cli::removeLeftovers(dir, files);
         if (o.restartExplorer && !files.pendingReboot.empty())
         {
@@ -1241,7 +1257,10 @@ std::vector<fs::path> packageFiles(const fs::path& package)
     return files;
 }
 
-std::vector<registration::ValueWrite> appsEntryValues(const fs::path& dir, uint64_t totalBytes)
+inline constexpr wchar_t kAppFile[] = L"OmniCodec.exe";
+inline constexpr wchar_t kShortcutFile[] = L"OmniCodec.lnk";
+
+std::vector<registration::ValueWrite> appsEntryValues(const fs::path& dir, uint64_t totalBytes, bool withApp)
 {
     using reg::Hive;
     using reg::Value;
@@ -1259,6 +1278,7 @@ std::vector<registration::ValueWrite> appsEntryValues(const fs::path& dir, uint6
         registration::ValueWrite{Hive::Software, key, L"EstimatedSize",
                                  Value::dword(static_cast<uint32_t>(std::min<uint64_t>((totalBytes + 1023) / 1024, UINT32_MAX)))},
         registration::ValueWrite{Hive::Software, key, L"NoModify", Value::dword(1)},
+        sz(L"DisplayIcon", ((withApp ? dir / kAppFile : fs::path(exe)).wstring() + L",0")),
     };
 }
 
@@ -1275,6 +1295,10 @@ int cmdRuntimeInstall(const Options& o, const Context& ctx)
         return finish(failed("package_invalid", L"Paquet invalide (tools\\omnicodec.exe et modules\\ attendus) : " +
                                                     package.wstring()));
     }
+    if (o.app && !fs::is_regular_file(*o.app, ec))
+    {
+        return badArguments(L"runtime install --app : fichier introuvable : " + o.app->wstring());
+    }
     if (needsElevation(ctx))
     {
         return finish(elevationRequired());
@@ -1285,6 +1309,7 @@ int cmdRuntimeInstall(const Options& o, const Context& ctx)
     c.installDir = dest;
     c.stateFile = dest / L"install.json";
     c.moduleDirs = {dest / L"modules"};
+    const bool destCreated = !fs::exists(dest, ec);
     fs::create_directories(dest, ec);
     if (ec)
     {
@@ -1301,21 +1326,82 @@ int cmdRuntimeInstall(const Options& o, const Context& ctx)
     cli::FileReport files;
     cli::removeLeftovers(dest, files);
 
-    // 1. Files.
-    const std::vector<fs::path> list = packageFiles(package);
+    // 1. Files: the package, and the app in Installer mode (--app, or kept from an earlier Installer install).
+    const std::optional<installer::RuntimeState> previous = inst.state().runtime;
+    const bool keepApp = !o.app && previous && previous->mode == L"installer" && fs::is_regular_file(dest / kAppFile, ec);
+    const bool installerMode = o.app.has_value() || keepApp;
+    std::vector<std::pair<fs::path, fs::path>> copies; // source, path relative to dest
+    for (const auto& f : packageFiles(package))
+    {
+        copies.emplace_back(package / f, f);
+    }
+    if (o.app)
+    {
+        copies.emplace_back(*o.app, fs::path(kAppFile));
+    }
     uint64_t total = 0;
     std::vector<std::wstring> relative;
-    for (size_t i = 0; i < list.size(); ++i)
+    std::vector<fs::path> created; // files this run added: removed again if a copy fails
+    for (size_t i = 0; i < copies.size(); ++i)
     {
-        progress(0.7 * static_cast<double>(i) / static_cast<double>(list.size()), L"Copie de " + list[i].wstring());
-        if (const HRESULT hr = cli::installFile(package / list[i], dest / list[i], allowReboot, files); FAILED(hr))
+        const auto& [src, rel] = copies[i];
+        progress(0.7 * static_cast<double>(i) / static_cast<double>(copies.size()), L"Copie de " + rel.wstring());
+        const bool existed = fs::exists(dest / rel, ec);
+        if (const HRESULT hr = cli::installFile(src, dest / rel, allowReboot, files); FAILED(hr))
         {
-            Result fr = fromHresult(hr, L"copie de " + list[i].wstring());
+            // Rollback (docs/INSTALLER.md §10.3): what this run added goes away; a first install leaves nothing.
+            cli::FileReport undo;
+            for (const auto& f : created)
+            {
+                cli::removeFile(f, false, undo);
+            }
+            if (destCreated && !previous)
+            {
+                fs::remove_all(dest, ec);
+            }
+            Result fr = fromHresult(hr, L"copie de " + rel.wstring());
+            fr.message += destCreated && !previous
+                              ? L" Rien n'a été installé."
+                              : std::format(L" Les {} fichier(s) ajoutés ont été retirés ; les fichiers remplacés restent "
+                                            L"ceux de la nouvelle version : relancez l'installation.",
+                                            created.size());
             fr.extra["files"] = fileReportJson(files);
+            fr.extra["rolled_back"] = true;
             return finish(fr);
         }
-        total += fs::file_size(dest / list[i], ec);
-        relative.push_back(list[i].wstring());
+        if (!existed)
+        {
+            created.push_back(dest / rel);
+        }
+        total += fs::file_size(dest / rel, ec);
+        relative.push_back(rel.wstring());
+    }
+    if (keepApp)
+    {
+        relative.push_back(kAppFile);
+        total += fs::file_size(dest / kAppFile, ec);
+    }
+
+    // Start menu shortcut (Installer mode). In a test root: --shortcut-dir, else the runtime folder.
+    std::wstring shortcut;
+    if (installerMode)
+    {
+        // An update keeps the shortcut where the first install put it.
+        const fs::path lnk = o.shortcutDir                                  ? *o.shortcutDir / kShortcutFile
+                             : previous && !previous->shortcut.empty()      ? fs::path(previous->shortcut)
+                             : c.root.isSystem()                            ? cli::commonProgramsDir() / kShortcutFile
+                                                                            : dest / kShortcutFile;
+        progress(0.72, L"Raccourci du menu Démarrer");
+        if (const HRESULT hr = cli::createShortcut(lnk, dest / kAppFile, L"Formats d'image et de vidéo pour Windows");
+            FAILED(hr))
+        {
+            return finish(fromHresult(hr, L"raccourci " + lnk.wstring()));
+        }
+        shortcut = lnk.wstring();
+    }
+    if (previous && !previous->shortcut.empty() && previous->shortcut != shortcut)
+    {
+        cli::removeFile(previous->shortcut, allowReboot, files);
     }
     // Files of the previous version that the package no longer has.
     if (inst.state().runtime)
@@ -1336,7 +1422,9 @@ int cmdRuntimeInstall(const Options& o, const Context& ctx)
     rt.version = toUtf16(OMNI_VERSION);
     rt.files = relative;
     rt.appsEntry = installer::OwnedKeyRef{reg::Hive::Software, std::wstring(kAppsEntryKey)};
-    if (const HRESULT hr = inst.applyRuntime(rt, appsEntryValues(dest, total)); FAILED(hr))
+    rt.mode = installerMode ? L"installer" : L"portable";
+    rt.shortcut = shortcut;
+    if (const HRESULT hr = inst.applyRuntime(rt, appsEntryValues(dest, total, installerMode)); FAILED(hr))
     {
         return finish(fromHresult(hr, L"entrée Paramètres › Applications"));
     }
@@ -1429,7 +1517,9 @@ int cmdRuntimeInstall(const Options& o, const Context& ctx)
     out(L"runtime       : " + dest.wstring());
     out(std::format(L"files         : {} copied, {} unchanged, {} in use replaced, {} pending reboot",
                     files.copied.size(), files.unchanged.size(), files.replacedInUse.size(), files.pendingReboot.size()));
-    r.extra["runtime"] = json{{"installed", true}, {"path", jstr(dest.wstring())}, {"version", OMNI_VERSION}};
+    r.extra["runtime"] = json{{"installed", true}, {"path", jstr(dest.wstring())}, {"version", OMNI_VERSION},
+                              {"mode", installerMode ? "installer" : "portable"},
+                              {"shortcut", shortcut.empty() ? json(nullptr) : json(jstr(shortcut))}};
     r.extra["files"] = fileReportJson(files);
     r.extra["reboot_required"] = !files.pendingReboot.empty();
     r.message = std::format(L"Runtime installé dans {} ({} fichier(s) copié(s)).", dest.wstring(), files.copied.size());
@@ -1730,11 +1820,12 @@ int cmdStatus(const Options& o, const Context& c)
     json j{{"schema", kSchema}, {"version", OMNI_VERSION}};
     if (state.runtime)
     {
-        j["runtime"] = json{{"installed", true}, {"path", jstr(state.runtime->path)}, {"version", jstr(state.runtime->version)}};
+        j["runtime"] = json{{"installed", true}, {"path", jstr(state.runtime->path)}, {"version", jstr(state.runtime->version)},
+                            {"mode", jstr(state.runtime->mode)}};
     }
     else
     {
-        j["runtime"] = json{{"installed", false}, {"path", nullptr}, {"version", nullptr}};
+        j["runtime"] = json{{"installed", false}, {"path", nullptr}, {"version", nullptr}, {"mode", nullptr}};
     }
     // Runtime older than this CLI's package, and this CLI is not the runtime's own copy: the app offers
     // "Mettre à jour" (runtime install --from <package>).

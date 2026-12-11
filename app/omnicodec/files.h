@@ -47,5 +47,11 @@ bool isElevated() noexcept;
 std::filesystem::path programFilesDir();
 // FOLDERID_LocalAppData of the current user.
 std::filesystem::path localAppDataDir();
+// FOLDERID_CommonPrograms: Start menu programs of every user (writing there needs elevation).
+std::filesystem::path commonProgramsDir();
+
+// Writes the shortcut `lnk` to `target` (working folder: the target's folder), replacing an existing one.
+HRESULT createShortcut(const std::filesystem::path& lnk, const std::filesystem::path& target,
+                       const std::wstring& description) noexcept;
 
 } // namespace omni::cli

@@ -94,16 +94,50 @@ donne la version, le mode, les modules et les extensions.
 Quelle CLI est utilisée : pour lire et modifier l'état, toujours la CLI **installée** ; la copie contenue dans
 l'exe sert **seulement** à installer ou mettre à jour.
 
-### 10.5 État (2026-12-10)
+### 10.5 État (2026-12-10, mis à jour le 2026-12-12)
 
 | Élément | État |
 |---|---|
 | CLI : `runtime install`, entrée Applications, `uninstall --all`, `clear-cache` | Fait (branche `feat/cli`) |
 | CLI : `status.other_installs`, `update_available`, `uninstall --orphans`, `fetch` | Fait (branche `feat/ui`, testé en racine de test) |
 | App : pages Formats, État (bannières), Paramètres, Composants externes, Aperçu | Écrit (branche `feat/ui`), pas encore vérifié à l'écran |
-| Exe unique (publication en un seul fichier, CLI et modules contenus dedans) | À faire ; la publication WinUI en un seul fichier reste à tester |
-| Choix Portable / Installer, copie de l'app, raccourci menu Démarrer, mode dans `install.json` | À faire |
-| Exe plus ancien que l'installation : avertissement | À faire |
-| Mode silencieux (`--install --silent`) | À faire |
-| Retour arrière des fichiers en cas d'échec | À faire |
+| Exe unique (publication en un seul fichier, CLI et modules contenus dedans) | Fait (2026-12-12) : `ui/tools/publish-app.ps1`, paquet extrait dans `%TEMP%` et vérifié (voir ci-dessous) |
+| Choix Portable / Installer, copie de l'app, raccourci menu Démarrer, mode dans `install.json` | Fait (2026-12-12) : CLI `runtime install --app`, dialogue au premier lancement, bannière « Installer l'application » (§10.4) ; vérifié dans le Bac à sable (`tools/sandbox/test-app-install.ps1`, 26/26, paquet `release` legacy) |
+| Exe plus ancien que l'installation : avertissement | Fait (2026-12-12) : bannière, sans bouton |
+| Mode silencieux (`--install --silent`) | Fait (2026-12-12) : codes 0/1/2, journal `%TEMP%\OmniCodec-install.log` ; vérifié dans le Bac à sable (Installer et Portable, désinstallation, `%TEMP%` propre) |
+| Retour arrière des fichiers en cas d'échec | Fait (2026-12-12) : première installation qui échoue = rien ne reste ; mise à jour = fichiers ajoutés retirés, `rolled_back` dans le JSON |
 | Signature de code | À décider (humain) |
+
+### 10.6 Exe unique : construction et fonctionnement (2026-12-12)
+
+**Modes (ajout du 2026-12-12).** Au premier lancement, quand aucun runtime n'est installé, l'app propose
+« Installer » (bouton par défaut), « Portable » ou « Plus tard ». Installer = `runtime install --from <paquet> --app
+<cet exe>` : l'app est copiée en `<runtime>\OmniCodec.exe` (listée dans `runtime.files`), raccourci
+`OmniCodec.lnk` dans le menu Démarrer de tous les utilisateurs (`FOLDERID_CommonPrograms`), `DisplayIcon` de
+l'entrée Applications sur l'app. Une mise à jour lancée depuis un exe portable garde le mode Installer, l'app et
+l'emplacement du raccourci. `uninstall --all` retire le raccourci. L'installation et la mise à jour passent toujours
+par la CLI **du paquet embarqué** (jamais une CLI installée plus ancienne).
+
+Mode silencieux : `OmniCodec.exe --install [--portable] --silent [--modules a,b] [--ext +.x,-.y]` ; sans fenêtre,
+une seule demande d'élévation (runtime puis formats) ; sans `--modules`/`--ext`, sélection par défaut de la CLI.
+Codes de sortie : 0 réussi, 1 échec, 2 arguments invalides ; résumé ajouté à `%TEMP%\OmniCodec-install.log`.
+
+Test : `tools\sandbox\test-app-install.ps1 -Exe <exe publié>` (paquet `release` obligatoire : un paquet `dev`
+dépend des DLL Debug de Visual C++, absentes d'un Windows neuf). Le script passe par un fichier `.wsb` avec
+`LogonCommand`, car l'app WinUI a besoin d'une session ouverte.
+
+- **Construction** : `ui\tools\publish-app.ps1 -Package <BuildRoot>\release\package` met `tools\omnicodec.exe` et
+  `modules\*` dans `package.zip`, écrit `package.json` (version de l'app, SHA-256 de chaque fichier), puis
+  `dotnet publish` en un seul fichier autonome avec ces deux ressources. Le script refuse un paquet compilé avec ASan
+  (preset `dev`) sauf `-AllowAsan` (test local), puis lance l'exe et attend sa fenêtre.
+- **Au lancement** (`OmniCodec.Core.EmbeddedPackage`) : si aucune CLI n'est trouvée (ni à côté de l'app, ni dans
+  le runtime installé), le paquet est extrait dans `%TEMP%\OmniCodec-package-<aléatoire>\`. L'extraction refuse
+  un nom hors de `tools/` et `modules/` ou contenant `..`, un fichier absent du manifeste, et une empreinte différente.
+- **Avant chaque commande administrateur** lancée depuis ce dossier, toutes les empreintes sont revérifiées
+  (`%TEMP%` est modifiable sans droits d'administrateur).
+- **Nettoyage** : le dossier est supprimé à la fermeture. Un dossier laissé par un lancement précédent (CLI encore
+  en cours, plantage) est supprimé au lancement suivant, sauf s'il appartient à une app encore ouverte (fichier
+  verrou `.omnicodec-in-use`).
+- **Versions** : l'app compare la version de son paquet à celle du runtime installé : bannière « Mettre à jour » si
+  elle est plus récente, avertissement « une version plus récente est installée » si elle est plus ancienne
+  (rien n'est remplacé).

@@ -31,4 +31,10 @@
     <!-- Licences shown in Paramètres › À propos. -->
     <Content Include="..\..\..\THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- Single OmniCodec.exe (docs/INSTALLER.md §10.1): the runtime package (omnicodec.exe + module DLLs) and its
+       manifest, written by ui/tools/publish-app.ps1. Read by OmniCodec.Core.EmbeddedPackage. -->
+  <ItemGroup Condition="'$(OmniPackageZip)' != ''">
+    <EmbeddedResource Include="$(OmniPackageZip)" LogicalName="OmniCodec.package.zip" />
+    <EmbeddedResource Include="$(OmniPackageManifest)" LogicalName="OmniCodec.package.json" />
+  </ItemGroup>
 </Project>

@@ -16,6 +16,11 @@ and in <work>: nothing on the machine changes.
      in use (mapped as an image) is replaced by rename;
   5. uninstall --all from <work>\\rt\\tools\\omnicodec.exe: registry tree identical to the snapshot taken
      before, runtime folder gone once the CLI has exited;
+  5b. Installer mode (--app, --shortcut-dir): app copied as OmniCodec.exe, Start menu shortcut, mode in
+     install.json and status, Apps DisplayIcon; a later runtime install without --app keeps it; uninstall
+     --all removes app and shortcut;
+  5c. rollback: a first runtime install whose copy fails (package file locked) leaves no folder and no
+     Apps entry;
   6. clear-cache --cache-dir on a fake cache with a locked file;
   7. without elevation, a write to the real machine fails with "elevation_required" (skipped when
      elevated: it would write HKLM).
@@ -236,8 +241,8 @@ def main() -> int:
         _, doc = run(pkg_exe, "status", "--install-dir", str(work / "none"))
         if doc:
             expect(doc.get("schema") == 1 and "version" in doc, "status: schema, version")
-            expect(doc["runtime"] == {"installed": False, "path": None, "version": None, "update_available": False,
-                                      "running_from_runtime": False}, "status: no runtime")
+            expect(doc["runtime"] == {"installed": False, "path": None, "version": None, "mode": None,
+                                      "update_available": False, "running_from_runtime": False}, "status: no runtime")
             expect(doc.get("icons") == {"enabled": False}, "status: icons")
             legacy = next(m for m in doc["modules"] if m["id"] == "legacy")
             for f in ("id", "name", "dll", "present", "installed", "formats"):
@@ -272,6 +277,10 @@ def main() -> int:
         state = json.loads((rt / "install.json").read_text(encoding="utf-8"))
         expect(state.get("runtime", {}).get("path") == str(rt), "install.json: runtime.path")
         expect("tools\\omnicodec.exe" in state["runtime"]["files"], "install.json: runtime.files")
+        expect(state["runtime"].get("mode") == "portable" and "shortcut" not in state["runtime"],
+               "install.json: portable mode, no shortcut")
+        expect(get_value(APPS, "DisplayIcon") == (f'{rt / "tools" / "omnicodec.exe"},0', winreg.REG_SZ),
+               "Apps: DisplayIcon (portable: the CLI)")
 
         # install without --install-dir: the runtime is found through the Apps entry of the root.
         _, doc = run(pkg_exe, "install", "--modules", "legacy")
@@ -337,6 +346,58 @@ def main() -> int:
         while rt.exists() and time.time() < deadline:
             time.sleep(0.25)
         expect(not rt.exists(), "runtime folder deleted once the CLI has exited")
+
+        # 5b. Installer mode.
+        fake_app = work / "downloads-app" / "OmniCodec.exe"
+        fake_app.parent.mkdir()
+        fake_app.write_bytes(b"MZ fake app")
+        start_menu = work / "startmenu"
+        _, doc = run(pkg_exe, "runtime", "install", "--from", str(package), "--runtime-dir", str(rt),
+                     "--app", str(fake_app), "--shortcut-dir", str(start_menu))
+        check_write_result(doc, "runtime install --app")
+        lnk = start_menu / "OmniCodec.lnk"
+        expect((rt / "OmniCodec.exe").is_file() and (rt / "OmniCodec.exe").read_bytes() == fake_app.read_bytes(),
+               "installer: app copied")
+        expect(lnk.is_file(), "installer: Start menu shortcut")
+        if doc:
+            expect(doc["runtime"]["mode"] == "installer" and doc["runtime"]["shortcut"] == str(lnk), "installer: JSON mode, shortcut")
+        state = json.loads((rt / "install.json").read_text(encoding="utf-8"))["runtime"]
+        expect(state.get("mode") == "installer" and state.get("shortcut") == str(lnk) and "OmniCodec.exe" in state["files"],
+               "install.json: installer mode, shortcut, app in files")
+        expect(get_value(APPS, "DisplayIcon") == (f'{rt / "OmniCodec.exe"},0', winreg.REG_SZ), "Apps: DisplayIcon (the app)")
+        _, doc = run(pkg_exe, "status")
+        expect(doc is not None and doc["runtime"]["mode"] == "installer", "status: mode installer")
+        _, doc = run(pkg_exe, "runtime", "install", "--from", str(package), "--runtime-dir", str(rt))
+        check_write_result(doc, "runtime install without --app over an Installer install")
+        expect(doc is not None and doc["runtime"]["mode"] == "installer", "update from a portable exe keeps Installer mode")
+        expect((rt / "OmniCodec.exe").is_file() and lnk.is_file(), "update keeps the app and the shortcut")
+        _, doc = run(rt / "tools" / "omnicodec.exe", "uninstall", "--all")
+        check_write_result(doc, "uninstall --all (installer)")
+        expect(not lnk.exists(), "uninstall --all: shortcut removed")
+        deadline = time.time() + 20
+        while rt.exists() and time.time() < deadline:
+            time.sleep(0.25)
+        expect(not rt.exists(), "uninstall --all: runtime folder with the app deleted")
+        expect(snapshot(ROOT) == before, "registry identical after the Installer round trip")
+
+        # 5c. Rollback of a first install whose copy fails (a package file opened without sharing).
+        rt2 = work / "rt2"
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateFileW.restype = ctypes.c_void_p
+        k32.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p,
+                                    ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p]
+        k32.CloseHandle.argtypes = [ctypes.c_void_p]
+        GENERIC_READ, OPEN_EXISTING = 0x80000000, 3
+        locked = k32.CreateFileW(str(package / "modules" / "img_legacy.dll"), GENERIC_READ, 0, None, OPEN_EXISTING, 0, None)
+        expect(locked not in (None, ctypes.c_void_p(-1).value), "package DLL opened without sharing")
+        try:
+            _, doc = run(pkg_exe, "runtime", "install", "--from", str(package), "--runtime-dir", str(rt2), code=1)
+        finally:
+            k32.CloseHandle(locked)
+        expect(doc is not None and doc.get("ok") is False and doc.get("rolled_back") is True, "failed copy: rolled_back")
+        expect(not rt2.exists(), "failed first install: no runtime folder left")
+        expect(get_value(APPS, "DisplayName") is None, "failed first install: no Apps entry")
+        expect(snapshot(ROOT) == before, "failed first install: registry unchanged")
 
         # 6. clear-cache on a fake cache folder (the real one is never touched by this test).
         cache = work / "cache"

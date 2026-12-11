@@ -171,6 +171,14 @@ try
             rt.files.push_back(u2w(f));
         }
         rt.appsEntry = OwnedKeyRef{hiveFromJson(r.at("appsEntry").at("hive")), u2w(r.at("appsEntry").at("key"))};
+        if (r.contains("mode"))
+        {
+            rt.mode = u2w(r.at("mode"));
+        }
+        if (r.contains("shortcut"))
+        {
+            rt.shortcut = u2w(r.at("shortcut"));
+        }
         s.runtime = std::move(rt);
     }
     out = std::move(s);
@@ -231,7 +239,12 @@ try
         json r{{"path", w2u(runtime->path)},
                {"version", w2u(runtime->version)},
                {"files", json::array()},
-               {"appsEntry", json{{"hive", reg::hiveName(runtime->appsEntry.hive)}, {"key", w2u(runtime->appsEntry.key)}}}};
+               {"appsEntry", json{{"hive", reg::hiveName(runtime->appsEntry.hive)}, {"key", w2u(runtime->appsEntry.key)}}},
+               {"mode", w2u(runtime->mode)}};
+        if (!runtime->shortcut.empty())
+        {
+            r["shortcut"] = w2u(runtime->shortcut);
+        }
         for (const auto& f : runtime->files)
         {
             r["files"].push_back(w2u(f));

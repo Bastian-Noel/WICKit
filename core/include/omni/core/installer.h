@@ -62,6 +62,11 @@ struct RuntimeState
     std::wstring version;            // product version of the copied package
     std::vector<std::wstring> files; // copied files, relative to `path` (L"tools\\omnicodec.exe")
     OwnedKeyRef appsEntry;           // Microsoft\Windows\CurrentVersion\Uninstall\OmniCodec
+    // docs/INSTALLER.md §10.1: "portable" (the app stays where it is) or "installer" (the app is copied as
+    // <path>\OmniCodec.exe, listed in `files`, with a Start menu shortcut). Absent in older install.json:
+    // "portable".
+    std::wstring mode = L"portable";
+    std::wstring shortcut; // full path of the Start menu shortcut, empty in portable mode
 };
 
 // Owner recorded for the keys created for the runtime's Apps entry.

@@ -22,7 +22,7 @@ permis ; en retirer ou en renommer un ne l'est pas.
 {
   "schema": 1,
   "version": "0.x.y",
-  "runtime": { "installed": true, "path": "C:\\Program Files\\OmniCodec", "version": "0.x.y" },
+  "runtime": { "installed": true, "path": "C:\\Program Files\\OmniCodec", "version": "0.x.y", "mode": "installer" },
   "modules": [
     {
       "id": "web", "name": "WebP, JPEG XL, FLIF", "dll": "img_web.dll",
@@ -47,8 +47,9 @@ permis ; en retirer ou en renommer un ne l'est pas.
 
 Précisions sur l'implémentation :
 
-- Runtime non installé : `"runtime": { "installed": false, "path": null, "version": null, "update_available": false,
-  "running_from_runtime": false }`.
+- Runtime non installé : `"runtime": { "installed": false, "path": null, "version": null, "mode": null,
+  "update_available": false, "running_from_runtime": false }`. `runtime.mode` : `"portable"` ou `"installer"`
+  (`install.json` écrit avant le 2026-12-12 : `"portable"`).
 - `runtime.update_available` : le runtime installé a une version plus ancienne que celle de cette CLI, et cette CLI
   n'est pas la copie du runtime (elle vient d'un paquet plus récent) : l'app propose « Mettre à jour »
   (`runtime install --from <paquet>`). `runtime.running_from_runtime` : cette CLI est celle du runtime.
@@ -108,11 +109,15 @@ Chacune écrit :
   `reboot_required`. Option `--restart-explorer` : redémarre l'Explorateur (Restart Manager) s'il garde des DLL
   ouvertes.
 - `omnicodec runtime install --from <dossier du paquet> --json` (copie du runtime dans Program Files + entrée
-  Applications). Option `--runtime-dir DIR` (tests ; défaut `C:\Program Files\OmniCodec`). Champs en plus :
-  `runtime` (même forme que dans `status`), `files` = `{ "copied": [...], "unchanged": n, "removed": [...],
+  Applications). Option `--runtime-dir DIR` (tests ; défaut `C:\Program Files\OmniCodec`). Option `--app EXE` :
+  mode Installer (l'app copiée en `<runtime>\OmniCodec.exe` + raccourci `OmniCodec.lnk`, `--shortcut-dir DIR`
+  pour les tests) ; sans `--app`, une installation déjà en mode Installer le reste. Champs en plus :
+  `runtime` (`installed`, `path`, `version`, `mode`, `shortcut` ou `null`), `files` = `{ "copied": [...], "unchanged": n, "removed": [...],
   "replaced_in_use": [...], "pending_reboot": [...], "left": [...] }`, `reboot_required`. Les modules déjà
   enregistrés sont réenregistrés depuis les nouveaux fichiers ; ceux enregistrés depuis le dossier du paquet
-  sont déplacés vers le runtime (leurs extensions apparaissent alors dans `changed`).
+  sont déplacés vers le runtime (leurs extensions apparaissent alors dans `changed`). Si une copie échoue :
+  `"ok": false`, `"rolled_back": true` ; les fichiers ajoutés par cette exécution sont retirés, et une première
+  installation ne laisse ni dossier ni entrée Applications.
 - `omnicodec clear-cache --json` (cache des miniatures ; peut signaler qu'un redémarrage de l'Explorateur est
   nécessaire). **N'exige pas l'élévation** : le cache appartient à l'utilisateur (une élévation avec un autre
   compte viderait le cache de ce compte). Champs en plus : `cache_dir`, `handler` (`run`, `clsid`, `result`,

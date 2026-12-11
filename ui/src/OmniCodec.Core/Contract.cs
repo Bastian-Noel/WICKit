@@ -82,6 +82,8 @@ public sealed class RuntimeInfo
     public bool Installed { get; set; }
     public string? Path { get; set; }
     public string? Version { get; set; }
+    /// <summary>"portable" or "installer" (docs/INSTALLER.md §10.1); null when not installed or with an older CLI.</summary>
+    public string? Mode { get; set; }
     /// <summary>The installed runtime is older than this CLI and this CLI is not the runtime's copy.</summary>
     public bool UpdateAvailable { get; set; }
     /// <summary>This CLI is the runtime's own copy.</summary>
