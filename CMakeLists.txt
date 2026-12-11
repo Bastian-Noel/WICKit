@@ -13,6 +13,7 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 if(OMNI_TESTS)
     # Before any add_subdirectory: modules declare their own tests.
     enable_testing()
+    include(cmake/OmniTesting.cmake)
 endif()
 
 include(cmake/OmniCompilerFlags.cmake)
@@ -31,6 +32,8 @@ endforeach()
 
 if(OMNI_TESTS)
     add_subdirectory(tests)
+    # Labels (unit, e2e, registration, fuzz, module), timeouts and fuzz seed fixtures.
+    omni_finalize_tests()
 endif()
 
 message(STATUS "OmniCodec ${PROJECT_VERSION} (${OMNI_ARCH})")
@@ -40,3 +43,6 @@ if(OMNI_PENDING_MODULES)
 endif()
 message(STATUS "  vcpkg features      : ${VCPKG_MANIFEST_FEATURES}")
 message(STATUS "  ASan                : ${OMNI_ASAN}")
+if(OMNI_TESTS)
+    message(STATUS "  fuzz test duration  : ${OMNI_FUZZ_SECONDS} s")
+endif()

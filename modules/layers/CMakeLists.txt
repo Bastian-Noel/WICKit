@@ -76,7 +76,7 @@ if(OMNI_FUZZERS)
         target_compile_options(fuzz_layers_${name} PRIVATE /fsanitize=fuzzer)
         if(OMNI_TESTS)
             add_test(NAME layers.${name}.fuzz
-                COMMAND fuzz_layers_${name} -max_total_time=20 -max_len=16384 -rss_limit_mb=2048 ${corpus})
+                COMMAND fuzz_layers_${name} -max_total_time=${OMNI_FUZZ_SECONDS} -max_len=16384 -rss_limit_mb=2048 ${corpus})
             set_tests_properties(layers.${name}.fuzz PROPERTIES DEPENDS layers.e2e)
         endif()
     endfunction()

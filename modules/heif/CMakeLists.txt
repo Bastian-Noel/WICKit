@@ -95,14 +95,14 @@ if(OMNI_FUZZERS)
     omni_heif_runtime(fuzz_bpg)
     if(OMNI_TESTS)
         add_test(NAME heif.avif.fuzz
-            COMMAND fuzz_heif -max_total_time=20 -max_len=65536 -rss_limit_mb=2048 ${CMAKE_CURRENT_BINARY_DIR}/e2e_work/fuzz_avif)
+            COMMAND fuzz_heif -max_total_time=${OMNI_FUZZ_SECONDS} -max_len=65536 -rss_limit_mb=2048 ${CMAKE_CURRENT_BINARY_DIR}/e2e_work/fuzz_avif)
         set_tests_properties(heif.avif.fuzz PROPERTIES DEPENDS heif.e2e)
         if(OMNI_HEVC_SOFTWARE)
             add_test(NAME heif.bpg.fuzz
-                COMMAND fuzz_bpg -max_total_time=20 -max_len=65536 -rss_limit_mb=2048 ${CMAKE_CURRENT_BINARY_DIR}/e2e_work_bpg/fuzz_bpg)
+                COMMAND fuzz_bpg -max_total_time=${OMNI_FUZZ_SECONDS} -max_len=65536 -rss_limit_mb=2048 ${CMAKE_CURRENT_BINARY_DIR}/e2e_work_bpg/fuzz_bpg)
             set_tests_properties(heif.bpg.fuzz PROPERTIES DEPENDS heif.bpg.e2e)
             add_test(NAME heif.heic.fuzz
-                COMMAND fuzz_heif -max_total_time=20 -max_len=65536 -rss_limit_mb=2048 ${CMAKE_CURRENT_BINARY_DIR}/e2e_work/fuzz_heic)
+                COMMAND fuzz_heif -max_total_time=${OMNI_FUZZ_SECONDS} -max_len=65536 -rss_limit_mb=2048 ${CMAKE_CURRENT_BINARY_DIR}/e2e_work/fuzz_heic)
             set_tests_properties(heif.heic.fuzz PROPERTIES DEPENDS heif.e2e)
         endif()
     endif()

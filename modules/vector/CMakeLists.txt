@@ -101,7 +101,7 @@ if(OMNI_FUZZERS)
     target_compile_options(fuzz_vector_svg PRIVATE /fsanitize=fuzzer)
     if(OMNI_TESTS)
         add_test(NAME vector.svg.fuzz
-            COMMAND fuzz_vector_svg -max_total_time=20 -max_len=16384 -rss_limit_mb=2048 -timeout=10
+            COMMAND fuzz_vector_svg -max_total_time=${OMNI_FUZZ_SECONDS} -max_len=16384 -rss_limit_mb=2048 -timeout=10
                     ${CMAKE_CURRENT_BINARY_DIR}/e2e_work/fuzz_svg)
         set_tests_properties(vector.svg.fuzz PROPERTIES DEPENDS vector.e2e)
     endif()
@@ -124,7 +124,7 @@ if(OMNI_FUZZERS)
         target_compile_options(fuzz_vector_${fmt} PRIVATE /fsanitize=fuzzer)
         if(OMNI_TESTS)
             add_test(NAME vector.${fmt}.fuzz
-                COMMAND fuzz_vector_${fmt} -max_total_time=20 -max_len=65536 -rss_limit_mb=2048 -timeout=10
+                COMMAND fuzz_vector_${fmt} -max_total_time=${OMNI_FUZZ_SECONDS} -max_len=65536 -rss_limit_mb=2048 -timeout=10
                         ${CMAKE_CURRENT_BINARY_DIR}/e2e_ps_work/fuzz_${fmt})
             set_tests_properties(vector.${fmt}.fuzz PROPERTIES DEPENDS vector.ps.e2e
                                  ENVIRONMENT "OMNICODEC_GHOSTSCRIPT=none")
@@ -139,7 +139,7 @@ if(OMNI_FUZZERS)
     target_compile_options(fuzz_vector_ps_parsers PRIVATE /fsanitize=fuzzer)
     if(OMNI_TESTS)
         add_test(NAME vector.ps_parsers.fuzz
-            COMMAND fuzz_vector_ps_parsers -max_total_time=20 -max_len=65536 -rss_limit_mb=2048 -timeout=10
+            COMMAND fuzz_vector_ps_parsers -max_total_time=${OMNI_FUZZ_SECONDS} -max_len=65536 -rss_limit_mb=2048 -timeout=10
                     ${CMAKE_CURRENT_BINARY_DIR}/e2e_ps_work/fuzz_parsers)
         set_tests_properties(vector.ps_parsers.fuzz PROPERTIES DEPENDS vector.ps.e2e)
     endif()

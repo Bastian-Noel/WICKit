@@ -36,3 +36,55 @@ fichier corrompu, sur un partage réseau et dans un dossier OneDrive, désinstal
 - [ ] Fuzzing d'au moins une heure sans plantage, ASan propre.
 - [ ] Désinstallation propre, clés restaurées.
 - [ ] `PROGRESS.md` mis à jour.
+
+### 14.5 Niveaux de tests : quoi, quand, comment
+
+> Ajouté le 2026-12-11 (voir `docs/DECISIONS.md`). Mis en œuvre par `cmake/OmniTesting.cmake` et
+> `tools/build.ps1 -Tests`.
+
+**Types de tests.** Chaque test reçoit automatiquement, d'après son nom, une étiquette CTest de type et une étiquette
+de module (`legacy`, `raw`, `cli`, `core`…) :
+
+| Étiquette | Tests | Ce qu'ils vérifient |
+|---|---|---|
+| `unit` | `*.unit`, `core.registration`, `formats.table`, `cli.runtime`, `pro.backends` | Logique interne, table des formats, copie du runtime |
+| `e2e` | `<module>.e2e`, `<module>.<format>.e2e`, `omniprobe.e2e`, `cli.e2e` | Échantillons générés décodés par `omniprobe` via WIC, PNG comparés aux références, contrat JSON de la CLI |
+| `registration` | `<module>.registration.e2e` | Installation, modification, désinstallation dans une clé de test `HKCU\Software\OmniCodecTest-<nom>-<pid>`, registre restauré |
+| `fuzz` | `<module>.<format>.fuzz` | libFuzzer pendant `OMNI_FUZZ_SECONDS` secondes, avec ASan |
+
+**Niveaux** (`tools\build.ps1 -Tests <niveau>`) :
+
+| Niveau | Contenu | Quand | Durée (16 cœurs, 7 modules image) |
+|---|---|---|---|
+| `quick` (par défaut) | `unit` + `e2e` + `registration`, sans fuzz | Après chaque build de développement | ≈ 2 min 15 (27 tests) |
+| `full` | `quick` + tous les fuzz de 20 s | Avant chaque fusion dans `main` | ≈ 2 min 30 (51 tests) ; avant : ≈ 15 min, un test à la fois |
+| `long` | Seulement les fuzz, 3600 s chacun (`-FuzzSeconds` pour changer) | Fin de jalon, ou la nuit (§14.4 : « fuzzing d'au moins une heure ») | ≈ 1 h × (nombre de fuzz / tests en parallèle) |
+| `none` | Rien (build et paquet) | Build `release` de diffusion, ARM64 | — |
+
+Le Bac à sable (`tools/sandbox/test-registration.ps1`) et les tests manuels (`docs/MANUAL_TESTS.md`) restent en fin de
+jalon.
+
+Mesures du 2026-12-12 (preset `dev`, ASan, `-j 10`, une autre compilation en cours sur la machine). Le plus long
+est `raw.e2e` (≈ 100 s : 12 fichiers RAW réels, vérifiés 6 à la fois, `OMNI_TEST_WORKERS`) : il fixe la durée de `quick`.
+
+**Parallélisme.** Les tests tournent en parallèle (`ctest -j`) : par défaut un test par processeur logique, au plus un
+par 1,5 Go de RAM (un fuzzer ASan peut monter à 2 Go) ; `-Jobs N` pour forcer. C'est sûr parce que chaque test a son
+propre dossier de travail et chaque test d'enregistrement sa propre clé de registre. Un nouveau test doit respecter ces
+deux règles ; sinon, lui donner la propriété `RUN_SERIAL`.
+
+**Corpus de départ des fuzz.** Un fuzz qui dépend (`DEPENDS`) du test e2e qui écrit son corpus de départ reçoit ce test
+comme *fixture* : `ctest -L fuzz` (niveau `long`) relance d'abord le test e2e, et un test e2e en échec fait sauter les
+fuzz qui en dépendent au lieu de les lancer sur un corpus vide.
+
+**Délais.** 900 s par test hors fuzz (un décodeur bloqué n'arrête pas la suite), `OMNI_FUZZ_SECONDS + 300` s par fuzz.
+
+**Lancer une partie à la main** (dans le dossier de build, après un build) :
+
+```powershell
+ctest --test-dir <build> -j 16 -L raw            # tout le module raw
+ctest --test-dir <build> -j 16 -L registration   # tous les tests d'enregistrement
+ctest --test-dir <build> -R '^heif\.' -LE fuzz   # heif sans fuzz
+```
+
+**Ajouter un test.** Nommer `<module>.<quoi>.<type>` (`.unit`, `.e2e`, `.registration.e2e`, `.fuzz`) : l'étiquette suit.
+Un fuzz utilise `-max_total_time=${OMNI_FUZZ_SECONDS}`, jamais une durée en dur.

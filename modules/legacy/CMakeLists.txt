@@ -41,7 +41,7 @@ if(OMNI_FUZZERS)
         if(OMNI_TESTS)
             # Short run at every test pass (CLAUDE.md §14.1); long runs are done separately.
             add_test(NAME legacy.${name}.fuzz
-                COMMAND fuzz_legacy_${name} -max_total_time=20 -max_len=4096 -rss_limit_mb=2048 ${corpus})
+                COMMAND fuzz_legacy_${name} -max_total_time=${OMNI_FUZZ_SECONDS} -max_len=4096 -rss_limit_mb=2048 ${corpus})
             set_tests_properties(legacy.${name}.fuzz PROPERTIES DEPENDS ${seed_test})
         endif()
     endfunction()

@@ -31,7 +31,9 @@
 ## Façon de travailler (économie de temps et de crédits)
 
 - Pendant le développement : preset **`dev` seulement**, en ne compilant que les modules touchés
-  (`-Modules`), fuzz 20 s. `release`, Bac à sable et fuzz longs : en fin de jalon.
+  (`-Modules`). Tests (`docs/TESTING.md` §14.5, en parallèle) : `-Tests quick` (défaut, sans fuzz) après chaque
+  build, `-Tests full` (fuzz 20 s) avant une fusion dans `main`, `-Tests long` (fuzz 1 h), `release` et Bac à sable
+  en fin de jalon.
 - Journaux : jamais en entier ; `ctest --output-on-failure` et filtre `FAILED|tests passed|error C|error LNK`.
 - Sous-agents : 2 au plus en parallèle, périmètre étroit ; modèle selon la tâche (conception et débogage
   difficile : le plus capable ; écrire selon une spec, tests, notes, rebase : intermédiaire ; lire des journaux,

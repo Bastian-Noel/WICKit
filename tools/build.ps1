@@ -21,8 +21,20 @@
     Do not look for a prebuilt dependency bundle; build the dependencies with vcpkg.
 .PARAMETER Arch
     x64 (default) or arm64 (cross-compiled; tests are skipped).
+.PARAMETER Tests
+    Test level (docs/TESTING.md §14.5), tests run in parallel:
+      quick  (default) unit, e2e and registration tests, no fuzzing: after every development build;
+      full   quick + every fuzzer for -FuzzSeconds (20 s): before merging into main;
+      long   only the fuzzers (and the e2e tests that seed them) for -FuzzSeconds (3600 s): end of a
+             milestone or overnight;
+      none   build and package only.
+.PARAMETER FuzzSeconds
+    Duration of each fuzzer. Default: 20, or 3600 with -Tests long.
+.PARAMETER Jobs
+    Tests run at the same time. Default: the number of logical processors, at most one per 1.5 GB of RAM
+    (an ASan fuzzer can use up to 2 GB).
 .PARAMETER SkipTests
-    Do not run ctest.
+    Same as -Tests none (kept for older command lines).
 .PARAMETER BuildRoot
     Folder for build trees and packages (default: <repo>\out). Use a short path when the
     repository sits in a deep folder: MSVC refuses object paths longer than ~250 characters.
@@ -35,6 +47,8 @@
 
 .EXAMPLE
     .\tools\build.ps1 -Preset dev
+.EXAMPLE
+    .\tools\build.ps1 -Preset dev -Modules raw -Tests full
 .EXAMPLE
     .\tools\build.ps1 -Preset release -Modules legacy,web -Arch arm64
 #>
@@ -49,6 +63,12 @@ param(
     [switch]$NoBundle,
     [ValidateSet('x64', 'arm64')]
     [string]$Arch = 'x64',
+    [ValidateSet('none', 'quick', 'full', 'long')]
+    [string]$Tests = 'quick',
+    [ValidateRange(1, 86400)]
+    [int]$FuzzSeconds = 0,
+    [ValidateRange(1, 256)]
+    [int]$Jobs = 0,
     [switch]$SkipTests,
     [string]$BuildRoot,
     [string]$VcpkgBuildtrees,
@@ -195,6 +215,11 @@ if (-not $env:VCPKG_BINARY_SOURCES) {
 }
 Write-Step "vcpkg binary cache: $env:VCPKG_BINARY_SOURCES"
 if ($WithHevc) { $configure += '-DOMNI_HEVC_SOFTWARE=ON' }
+if ($SkipTests) { $Tests = 'none' }
+if ($FuzzSeconds -eq 0) { $FuzzSeconds = if ($Tests -eq 'long') { 3600 } else { 20 } }
+# Always passed, so that a long run does not leave 3600 s in the cache for the next quick run. Ignored
+# (without a warning) by presets that build no test.
+$configure += "-DOMNI_FUZZ_SECONDS=$FuzzSeconds", '--no-warn-unused-cli'
 if ($WithEncoders) { $configure += '-DOMNI_ENCODERS=ON' }
 
 Write-Step "Configuring ($Preset, $Arch)"
@@ -203,11 +228,21 @@ Invoke-Checked 'cmake' $configure
 Write-Step 'Building'
 Invoke-Checked 'cmake' @('--build', $buildDir)
 
-if ($SkipTests -or $Arch -eq 'arm64') {
+if ($Tests -eq 'none' -or $Arch -eq 'arm64') {
     Write-Host '    Tests skipped.' -ForegroundColor Yellow
 } else {
-    Write-Step 'Testing'
-    Invoke-Checked 'ctest' @('--test-dir', $buildDir, '--output-on-failure')
+    if ($Jobs -eq 0) {
+        $ramGb = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB
+        $Jobs = [Math]::Max(1, [Math]::Min([Environment]::ProcessorCount, [int][Math]::Floor($ramGb / 1.5)))
+    }
+    # Labels set by cmake/OmniTesting.cmake: unit, e2e, registration, fuzz, and the module name.
+    $selection = @(switch ($Tests) {
+        'quick' { @('-LE', 'fuzz') }
+        'full' { @() }
+        'long' { @('-L', 'fuzz') } # the seeding e2e tests are added as fixtures
+    })
+    Write-Step "Testing: level $Tests, $Jobs in parallel$(if ($Tests -ne 'quick') { ", fuzz $FuzzSeconds s" })"
+    Invoke-Checked 'ctest' (@('--test-dir', $buildDir, '--output-on-failure', '-j', $Jobs) + $selection)
 }
 
 Write-Step "Installing into $packageDir"

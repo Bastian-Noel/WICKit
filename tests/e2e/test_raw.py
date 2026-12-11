@@ -16,6 +16,8 @@ TIFF-based samples are also rewritten with Orientation = 6 and 8 (IFD0 tag 0x011
 must turn the image like LibRaw, and the thumbnail with it.
 Corrupt, truncated and non-RAW files (a plain TIFF, junk) must fail cleanly (omniprobe exit 2).
 Every case seeds the fuzz corpus (<work>/fuzz_raw, first 64 KB of each file).
+The samples are checked in parallel (OMNI_TEST_WORKERS, default 6); each sample's log is printed in one
+piece, in corpus order.
 
 Usage: python -I test_raw.py <omniprobe.exe> <img_raw.dll> <formats.toml> <raw_reference.exe>
        <corpus dir> <work dir>
@@ -24,11 +26,14 @@ Usage: python -I test_raw.py <omniprobe.exe> <img_raw.dll> <formats.toml> <raw_r
 from __future__ import annotations
 
 import json
+import os
 import re
 import struct
 import subprocess
 import sys
+import threading
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 SKIP = 77
@@ -38,12 +43,24 @@ FUZZ_SEED_BYTES = 64 * 1024
 UNSUPPORTED = {"samsung_smg973u.dng"}
 
 failures: list[str] = []
+_failures_lock = threading.Lock()
+# Per-thread log of the sample being checked (None on the main thread: print directly).
+_log = threading.local()
+
+
+def say(text: str) -> None:
+    lines = getattr(_log, "lines", None)
+    if lines is None:
+        print(text)
+    else:
+        lines.append(text)
 
 
 def expect(cond: bool, message: str) -> None:
     if not cond:
-        failures.append(message)
-        print(f"FAILED: {message}")
+        with _failures_lock:
+            failures.append(message)
+        say(f"FAILED: {message}")
 
 
 def plain_tiff() -> bytes:
@@ -103,14 +120,14 @@ def main() -> int:
             out.unlink(missing_ok=True)
             args += ["--out", str(out)]
         res = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
-        print(f"$ omniprobe {path.name} ({fmt['id']}) -> exit {res.returncode}")
-        print(res.stdout + res.stderr)
+        say(f"$ omniprobe {path.name} ({fmt['id']}) -> exit {res.returncode}")
+        say(res.stdout + res.stderr)
         return res
 
     def ref(path: Path, png: Path | None = None) -> dict | None:
         args = [str(reference), str(path)] + ([str(png)] if png else [])
         res = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
-        print(f"$ raw_reference {path.name} -> exit {res.returncode}: {res.stdout.strip()} {res.stderr.strip()}")
+        say(f"$ raw_reference {path.name} -> exit {res.returncode}: {res.stdout.strip()} {res.stderr.strip()}")
         return json.loads(res.stdout) if res.returncode == 0 else None
 
     # Synthetic bad cases: always run (they also seed the fuzzer when the corpus is absent).
@@ -139,8 +156,8 @@ def main() -> int:
               f"{len(failures)} failure(s)")
         return 1 if failures else SKIP
 
-    rotated_checked = 0
-    for src in samples:
+    def _check(src: Path) -> int:
+        rotated = 0
         name = src.name
         fmt = by_ext[src.suffix.lower()]
         data = src.read_bytes()
@@ -149,7 +166,7 @@ def main() -> int:
         if name in UNSUPPORTED:
             res = probe(src, fmt, work / (name + ".png"))
             expect(res.returncode == 2, f"{name}: unsupported by LibRaw, fails cleanly with exit 2")
-            continue
+            return 0
 
         variants = [(src, None)]
         for orientation in (6, 8):
@@ -168,7 +185,7 @@ def main() -> int:
             if info is None:
                 continue
             if orientation is not None and info["flip"] == 0:
-                print(f"note: {path.name}: LibRaw ignores the IFD0 orientation of this camera, variant skipped")
+                say(f"note: {path.name}: LibRaw ignores the IFD0 orientation of this camera, variant skipped")
                 continue
             expect(res.returncode == 0, f"{path.name}: exit 0")
             if res.returncode != 0:
@@ -188,7 +205,7 @@ def main() -> int:
             if orientation is None:
                 base_size = (w, h)
             else:
-                rotated_checked += 1
+                rotated += 1
                 expect(base_size is not None and (w, h) == (base_size[1], base_size[0]),
                        f"{path.name}: orientation {orientation} applied ({w}x{h}, unrotated {base_size})")
 
@@ -196,7 +213,7 @@ def main() -> int:
             for label in ("thumbnail     ", "frame thumb   "):
                 m = re.search(rf"^{label}: (\d+)x(\d+)", res.stdout, re.M)
                 if not jpeg_thumbs:
-                    print(f"note: {path.name}: no JPEG thumbnail in the file")
+                    say(f"note: {path.name}: no JPEG thumbnail in the file")
                     continue
                 expect(m is not None, f"{path.name}: {label.strip()} from the embedded JPEG")
                 if m:
@@ -218,6 +235,23 @@ def main() -> int:
             (fuzz / bad_path.name).write_bytes(data[: min(cut, FUZZ_SEED_BYTES)])
             res = probe(bad_path, fmt, work / (bad_path.name + ".png"))
             expect(res.returncode == 2, f"{bad_path.name}: fails cleanly with exit 2")
+        return rotated
+
+    def check_sample(src: Path) -> tuple[list[str], int]:
+        lines: list[str] = []
+        _log.lines = lines
+        try:
+            lines_rotated = _check(src)
+        finally:
+            _log.lines = None
+        return lines, lines_rotated
+
+    workers = max(1, min(len(samples), int(os.environ.get("OMNI_TEST_WORKERS", "6"))))
+    rotated_checked = 0
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for lines, rotated in pool.map(check_sample, samples):
+            print("\n".join(lines))
+            rotated_checked += rotated
 
     expect(rotated_checked > 0, "at least one rotated sample checked")
     print(f"{len(samples)} sample(s), {rotated_checked} rotated variant(s), {len(failures)} failure(s)")

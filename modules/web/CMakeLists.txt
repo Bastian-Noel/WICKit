@@ -63,7 +63,7 @@ if(OMNI_FUZZERS)
         target_compile_options(fuzz_web_${name} PRIVATE /fsanitize=fuzzer)
         if(OMNI_TESTS)
             add_test(NAME web.${name}.fuzz
-                COMMAND fuzz_web_${name} -max_total_time=20 -max_len=16384 -rss_limit_mb=2048 ${corpus})
+                COMMAND fuzz_web_${name} -max_total_time=${OMNI_FUZZ_SECONDS} -max_len=16384 -rss_limit_mb=2048 ${corpus})
             set_tests_properties(web.${name}.fuzz PROPERTIES DEPENDS web.e2e)
         endif()
     endfunction()

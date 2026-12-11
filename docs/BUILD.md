@@ -16,6 +16,8 @@
 Options : `OMNI_MODULE_HEIF`, `OMNI_MODULE_WEB`, `OMNI_MODULE_RAW`, `OMNI_MODULE_PRO`,
 `OMNI_MODULE_LAYERS`, `OMNI_MODULE_LEGACY`, `OMNI_MODULE_VECTOR`, `OMNI_MODULE_VIDEO`,
 `OMNI_MODULE_VIDEO_PRO`, `OMNI_HEVC_SOFTWARE`, `OMNI_ENCODERS`, `OMNI_FUZZERS`.
+`OMNI_FUZZ_SECONDS` (20 par défaut) : durée de chaque test de fuzz ; `tools/build.ps1 -Tests quick|full|long|none`
+choisit le niveau de tests (`docs/TESTING.md` §14.5).
 Chaque option active la *feature* vcpkg correspondante dans `vcpkg.json`.
 
 ### 11.2 Accélérer la compilation

@@ -55,7 +55,7 @@ if(OMNI_FUZZERS)
     if(OMNI_TESTS)
         # Seeded by raw.e2e (headers of the corpus files, corrupt and truncated cases).
         add_test(NAME raw.fuzz
-            COMMAND fuzz_raw -max_total_time=20 -max_len=65536 -rss_limit_mb=2048 -timeout=30
+            COMMAND fuzz_raw -max_total_time=${OMNI_FUZZ_SECONDS} -max_len=65536 -rss_limit_mb=2048 -timeout=30
                     ${CMAKE_CURRENT_BINARY_DIR}/e2e_work/fuzz_raw)
         set_tests_properties(raw.fuzz PROPERTIES DEPENDS raw.e2e)
     endif()

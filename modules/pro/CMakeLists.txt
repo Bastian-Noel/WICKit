@@ -55,7 +55,7 @@ if(OMNI_FUZZERS)
         target_compile_options(fuzz_pro_${name} PRIVATE /fsanitize=fuzzer)
         if(OMNI_TESTS)
             add_test(NAME pro.${name}.fuzz
-                COMMAND fuzz_pro_${name} -max_total_time=20 -max_len=16384 -rss_limit_mb=2048
+                COMMAND fuzz_pro_${name} -max_total_time=${OMNI_FUZZ_SECONDS} -max_len=16384 -rss_limit_mb=2048
                         ${CMAKE_CURRENT_BINARY_DIR}/e2e_work/fuzz_${name})
             set_tests_properties(pro.${name}.fuzz PROPERTIES DEPENDS pro.e2e)
         endif()

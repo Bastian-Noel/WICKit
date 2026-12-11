@@ -489,3 +489,16 @@ Même principe pour l'AI compatible PDF : `FPDF_GetPageSizeByIndexF` au lieu de 
 contenu de la page).
 Alternatives écartées : garder l'image décodée dans l'objet (deux décodages par ouverture WIC quand même).
 Conséquences : un aperçu EPSI annoncé mais abîmé échoue au décodage au lieu de passer à la miniature XMP.
+
+## 2026-12-11 — Niveaux de tests et exécution en parallèle
+Contexte : 46 tests (bientôt plus) lancés un par un à chaque build, dont 19 fuzz de 20 s fixes : environ 15 min par
+build `dev` complet, pour un retour utile surtout sur les tests e2e.
+Décision : étiquettes CTest posées automatiquement d'après le nom (`unit`, `e2e`, `registration`, `fuzz` + module,
+`cmake/OmniTesting.cmake`) ; `tools/build.ps1 -Tests quick|full|long|none` (défaut `quick`, sans fuzz) ;
+`ctest -j` (un test par processeur, au plus un par 1,5 Go de RAM) ; durée des fuzz réglable (`OMNI_FUZZ_SECONDS`) ;
+les `DEPENDS` des fuzz deviennent des fixtures pour que `ctest -L fuzz` reconstruise le corpus de départ.
+Alternatives écartées : réécrire chaque `add_test` des modules avec une fonction commune (beaucoup de conflits avec
+les branches en cours pour le même résultat) ; lire la durée des fuzz dans une variable d'environnement via un script
+d'enrobage (un processus de plus par fuzz, sortie moins lisible).
+Conséquences : un nouveau test doit garder son propre dossier de travail et sa propre clé de registre, sinon
+`RUN_SERIAL` ; le niveau `full` est exigé avant une fusion dans `main`, `long` en fin de jalon (§14.4).
