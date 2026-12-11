@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Real registration test of the legacy, web, heif, raw, pro, layers and vector modules in Windows Sandbox (CLAUDE.md §2 rule 6).
+    Real registration test (runtime in Program Files, Settings > Apps entry, uninstall --all, clear-cache) of the legacy, web, heif, raw, pro, layers and vector modules in Windows Sandbox (CLAUDE.md §2 rule 6).
 
 .DESCRIPTION
     Starts a disposable sandbox (networking off, package read-only), runs
@@ -43,6 +43,7 @@ if (-not (Test-Path (Join-Path $package 'tools\omnicodec.exe'))) {
 }
 if (-not (Get-Command wsb -ErrorAction SilentlyContinue)) { throw 'wsb (Windows Sandbox CLI) not found' }
 
+$userResults = @{}
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $results = Join-Path $BuildRoot "sandbox-results\$stamp"
 $inputDir = Join-Path $BuildRoot "sandbox-input\$stamp"
@@ -137,6 +138,28 @@ try {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while (-not (Test-Path $done) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 3 }
     if (-not (Test-Path $done)) { throw "guest script did not finish within $TimeoutSeconds s (see $results)" }
+
+    # In the user's session (the guest script runs as System, whose profile and thumbnail cache are not
+    # the user's): clear-cache, then clear-cache --restart-explorer, then, informative only, whether a
+    # non-elevated `install` reports elevation_required.
+    $cli = 'C:\OmniCodec\package\tools\omnicodec.exe'
+    $userRuns = @(
+        @{ name = 'clear-cache'; args = 'clear-cache' },
+        @{ name = 'clear-cache-restart'; args = 'clear-cache --restart-explorer' }
+    )
+    if (-not $KeepInstalled) { $userRuns += @{ name = 'install-user'; args = 'install --modules legacy' } }
+    foreach ($u in $userRuns) {
+        $outFile = "C:\OmniCodec\results\$($u.name).json"
+        wsb exec --id $id -c "cmd.exe /c $cli $($u.args) --json > $outFile 2> C:\OmniCodec\results\$($u.name).err" -r ExistingLogin *> $null
+        $hostFile = Join-Path $results "$($u.name).json"
+        $deadline = (Get-Date).AddSeconds(90)
+        $doc = $null
+        while (-not $doc -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 2
+            try { $doc = Get-Content $hostFile -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop } catch { $doc = $null }
+        }
+        $userResults[$u.name] = $doc
+    }
 }
 finally {
     if (-not $KeepOpen) { wsb stop --id $id *> $null }
@@ -147,5 +170,25 @@ foreach ($c in $result.checks) {
     $color = if ($c.ok) { 'Green' } else { 'Red' }
     Write-Host ("{0} {1} {2}" -f ($(if ($c.ok) { 'OK  ' } else { 'FAIL' }), $c.name, $c.detail)) -ForegroundColor $color
 }
+# User-session checks (clear-cache must work; the elevation probe is informative).
+$userFailed = 0
+function Write-UserCheck([string]$Name, [bool]$Ok, [string]$Detail) {
+    Write-Host ("{0} {1} {2}" -f ($(if ($Ok) { 'OK  ' } else { 'FAIL' }), $Name, $Detail)) -ForegroundColor $(if ($Ok) { 'Green' } else { 'Red' })
+    if (-not $Ok) { $script:userFailed++ }
+}
+$cc = $userResults['clear-cache']
+Write-UserCheck 'clear-cache --json parses (user session)' ($null -ne $cc) ''
+if ($cc) {
+    Write-UserCheck 'clear-cache ok' ($cc.ok -eq $true) $cc.message
+    Write-UserCheck 'clear-cache ran the Disk Cleanup handler' ($cc.handler.run -eq $true) "clsid $($cc.handler.clsid) result $($cc.handler.result) space $($cc.handler.space_bytes)"
+    Write-Host "      deleted: $(@($cc.deleted) -join ', ') / locked: $(@($cc.locked) -join ', ')"
+}
+$ccr = $userResults['clear-cache-restart']
+Write-UserCheck 'clear-cache --restart-explorer --json parses' ($null -ne $ccr) ''
+if ($ccr) {
+    Write-UserCheck 'clear-cache --restart-explorer leaves no locked file' ($ccr.ok -eq $true -and @($ccr.locked).Count -eq 0) "$($ccr.message) restarted=$($ccr.explorer_restarted)"
+}
+$iu = $userResults['install-user']
+if ($iu) { Write-Host "INFO non-elevated install in the user session: ok=$($iu.ok) error=$($iu.error) ($($iu.message))" }
 Write-Host "results: $results"
-if ($result.failed -gt 0) { exit 1 }
+if ($result.failed -gt 0 -or $userFailed -gt 0) { exit 1 }

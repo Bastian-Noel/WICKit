@@ -35,5 +35,10 @@ HRESULT wicDecodersByExtension(std::map<std::wstring, std::vector<WicDecoderEntr
 // `dllPath`: full path of the module DLL (formats whose plugin is missing are left out).
 std::vector<std::wstring> defaultExtensionsForMachine(std::string_view module, std::wstring_view dllPath,
                                                       std::vector<std::pair<std::wstring, std::wstring>>* skipped = nullptr);
+// Same, from an inventory already taken with wicDecodersByExtension (status lists every module
+// with a single WIC enumeration).
+std::vector<std::wstring> defaultExtensionsForMachine(std::string_view module, std::wstring_view dllPath,
+                                                      const std::map<std::wstring, std::vector<WicDecoderEntry>>& byExt,
+                                                      std::vector<std::pair<std::wstring, std::wstring>>* skipped = nullptr);
 
 } // namespace omni::registration

@@ -8,6 +8,7 @@
 // install.json is saved before each registry write, so an interrupted install can be undone.
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -53,12 +54,26 @@ struct ModuleState
     std::vector<OwnedKeyRef> ownedKeys;
 };
 
+// Runtime copied to its own folder (CLAUDE.md §10.3: C:\Program Files\OmniCodec) and its entry in
+// Settings > Apps (an owned key under the Software hive).
+struct RuntimeState
+{
+    std::wstring path;               // runtime folder (holds install.json)
+    std::wstring version;            // product version of the copied package
+    std::vector<std::wstring> files; // copied files, relative to `path` (L"tools\\omnicodec.exe")
+    OwnedKeyRef appsEntry;           // Microsoft\Windows\CurrentVersion\Uninstall\OmniCodec
+};
+
+// Owner recorded for the keys created for the runtime's Apps entry.
+inline constexpr std::string_view kRuntimeOwner = "@runtime";
+
 struct InstallState
 {
     std::wstring root; // reg::Root::id() the state applies to
     std::vector<ModuleState> modules;
     std::vector<BackupEntry> backups;
     std::vector<CreatedKey> createdKeys;
+    std::optional<RuntimeState> runtime; // absent: modules registered from a package folder
 
     [[nodiscard]] const ModuleState* module(std::string_view id) const noexcept;
 
@@ -69,9 +84,20 @@ struct InstallState
 };
 
 // Something that does not match what was installed (doctor, uninstall).
+enum class Severity : uint8_t
+{
+    Error,
+    Warning,
+    Info,
+};
+
 struct Issue
 {
-    std::wstring text;
+    std::wstring text;      // English (human output)
+    std::string code;       // stable identifier for `--json` ("key_missing"...)
+    Severity severity = Severity::Error;
+    std::wstring extension; // ".webp" when the issue is about one extension
+    std::wstring messageFr; // French text for `--json` (shown by the app)
 };
 
 class Installer
@@ -93,6 +119,19 @@ class Installer
     HRESULT apply(const registration::ModulePlan& plan) noexcept;
     // Undoes everything a module wrote. Values changed by others since are left and reported.
     HRESULT remove(std::string_view module) noexcept;
+
+    // Records the runtime and (re)writes its Settings > Apps entry: an owned key, deleted and
+    // rewritten as a whole; parents created for it are recorded under kRuntimeOwner.
+    // install.json is saved before the registry is written.
+    HRESULT applyRuntime(const RuntimeState& runtime, const std::vector<registration::ValueWrite>& entryValues) noexcept;
+    // Deletes the Apps entry (and the parents created for it) and forgets the runtime. Files are
+    // the caller's job. S_FALSE when no runtime is recorded.
+    HRESULT removeRuntime() noexcept;
+    // Nothing left to undo: install.json can be deleted.
+    [[nodiscard]] bool empty() const noexcept
+    {
+        return m_state.modules.empty() && m_state.createdKeys.empty() && !m_state.runtime;
+    }
 
     // Compares the registry with the state: missing owned keys, extension values changed by others.
     HRESULT check(std::vector<Issue>& issues) const noexcept;

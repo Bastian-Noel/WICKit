@@ -14,3 +14,17 @@ add_test(NAME formats.table
 add_test(NAME omniprobe.e2e
     COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_SOURCE_DIR}/e2e/test_omniprobe.py
             $<TARGET_FILE:omniprobe> ${CMAKE_CURRENT_BINARY_DIR}/e2e_work)
+
+# omnicodec CLI: --json contract, runtime install, Settings > Apps entry, uninstall --all, clear-cache
+# (test root and work folder only).
+if(TARGET img_legacy)
+    add_test(NAME cli.e2e
+        COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_SOURCE_DIR}/e2e/test_cli.py
+                $<TARGET_FILE:omnicodec> $<TARGET_FILE:img_legacy> ${PROJECT_SOURCE_DIR}/formats.toml
+                ${CMAKE_CURRENT_BINARY_DIR}/cli_work)
+endif()
+
+add_executable(test_runtime unit/test_runtime.cpp)
+target_link_libraries(test_runtime PRIVATE omnicodec_cli omni::core)
+omni_target_defaults(test_runtime)
+add_test(NAME cli.runtime COMMAND test_runtime)

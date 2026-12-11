@@ -1,22 +1,38 @@
-// omnicodec: install, uninstall, doctor, list (CLAUDE.md §10.3).
+// omnicodec: the CLI behind the OmniCodec app (CLAUDE.md §10.3). JSON contract: docs/CLI_JSON.md.
 //
-//   omnicodec list
-//   omnicodec install   [--modules a,b] [--ext +.x,-.y] [--dry-run] [common options]
-//   omnicodec uninstall [--modules a,b] [common options]
-//   omnicodec doctor    [common options]
+//   omnicodec list      [--json]
+//   omnicodec status    [--json] [--samples DIR]
+//   omnicodec doctor    [--json]
+//   omnicodec install   [--modules a,b] [--ext +.x,-.y] [--dry-run] [--json]
+//   omnicodec uninstall [--modules a,b | --all] [--restart-explorer] [--json]
+//   omnicodec runtime install --from PACKAGE [--runtime-dir DIR] [--json]
+//   omnicodec clear-cache [--restart-explorer] [--cache-dir DIR] [--json]
+//   omnicodec fetch --list [--json]
+//   omnicodec fetch <sdk> [--file F | --downloads DIR] [--timeout S] [--no-open] [--json] [--progress]
 //
 // Common options:
-//   --install-dir DIR   folder of install.json (default: the folder above tools\, or the exe folder)
-//   --modules-dir DIR   folder of the module DLLs (default: <install dir>\modules, else the exe folder)
+//   --install-dir DIR   folder of install.json. Default: the installed runtime (Settings > Apps
+//                       entry), else the folder above tools\ (or the exe folder)
+//   --modules-dir DIR   folder of the module DLLs (default: <install dir>\modules, then the modules folder
+//                       of this exe's package, then the exe folder)
 //   --test-root KEY     write under HKCU\KEY instead of HKLM (tests; nothing on the machine changes)
+//   --json              one JSON document on stdout, human text on stderr
+//   --progress          with --json: {"progress": x, "step": "..."} lines on stderr
 //
-// Exit codes: 0 success, 1 usage error, 2 operation failed, 4 doctor found problems.
+// Exit codes: 0 success, 1 failure (JSON "ok": false), 2 bad arguments.
+// Commands that write HKLM or Program Files fail with "elevation_required" when not elevated; the
+// CLI never shows a UAC prompt itself, except `uninstall --all --elevate`, the command line of the
+// Settings > Apps entry (Settings starts it without elevation).
 
 #include <windows.h>
 
+#include <restartmanager.h>
+#include <shellapi.h>
+#include <shlwapi.h>
 #include <wincodec.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <format>
@@ -26,49 +42,103 @@
 #include <string>
 #include <vector>
 
+#include <nlohmann/json.hpp>
 #include <wil/com.h>
+#include <wil/resource.h>
 #include <wil/result.h>
 
+#include "fetch.h"
+#include "files.h"
 #include "omni/core/installer.h"
 #include "omni/core/registration.h"
 #include "omni/core/self_registration.h"
 #include "omni/core/text.h"
 #include "omni/core/wic_inventory.h"
 #include "omni/formats_generated.h"
+#include "thumbcache.h"
 
 namespace fs = std::filesystem;
+using json = nlohmann::ordered_json;
 using namespace omni;
+
+#ifndef OMNI_VERSION
+#define OMNI_VERSION "0.0.0"
+#endif
 
 namespace
 {
 
 constexpr int kExitOk = 0;
-constexpr int kExitUsage = 1;
-constexpr int kExitFailed = 2;
-constexpr int kExitProblems = 4;
+constexpr int kExitFailed = 1;
+constexpr int kExitUsage = 2;
+constexpr int kSchema = 1;
 
-void out(std::wstring_view text)
+// Settings > Apps entry (docs/WINDOWS_REFERENCE.md, "Entrée Paramètres › Applications").
+constexpr std::wstring_view kAppsEntryKey = L"Microsoft\\Windows\\CurrentVersion\\Uninstall\\OmniCodec";
+constexpr std::wstring_view kPublisher = L"OmniCodec";
+
+bool g_json = false;
+bool g_progress = false;
+
+void writeLine(FILE* f, std::wstring_view text)
 {
     const std::string utf8 = toUtf8(text);
-    std::fwrite(utf8.data(), 1, utf8.size(), stdout);
-    std::fputc('\n', stdout);
+    std::fwrite(utf8.data(), 1, utf8.size(), f);
+    std::fputc('\n', f);
+}
+
+// Human output: stdout, or stderr when stdout carries the JSON document.
+void out(std::wstring_view text)
+{
+    writeLine(g_json ? stderr : stdout, text);
 }
 
 void err(std::wstring_view text)
 {
     std::fflush(stdout);
-    const std::string utf8 = toUtf8(text);
-    std::fwrite(utf8.data(), 1, utf8.size(), stderr);
-    std::fputc('\n', stderr);
+    writeLine(stderr, text);
+}
+
+void progress(double value, std::wstring_view stepFr)
+{
+    if (g_json && g_progress)
+    {
+        const json j{{"progress", std::clamp(value, 0.0, 1.0)}, {"step", toUtf8(stepFr)}};
+        std::fputs(j.dump().c_str(), stderr);
+        std::fputc('\n', stderr);
+        std::fflush(stderr);
+    }
+}
+
+void printJson(const json& j)
+{
+    const std::string text = j.dump(2, ' ', false, json::error_handler_t::replace);
+    std::fwrite(text.data(), 1, text.size(), stdout);
+    std::fputc('\n', stdout);
+    std::fflush(stdout);
+}
+
+json jstr(std::wstring_view s)
+{
+    return toUtf8(s);
+}
+
+json jstrOrNull(std::wstring_view s)
+{
+    return s.empty() ? json(nullptr) : json(toUtf8(s));
 }
 
 void usage()
 {
-    err(L"usage: omnicodec list\n"
-        L"       omnicodec install   [--modules a,b] [--ext +.x,-.y] [--dry-run] [options]\n"
-        L"       omnicodec uninstall [--modules a,b] [options]\n"
-        L"       omnicodec doctor    [options]\n"
-        L"options: --install-dir DIR  --modules-dir DIR  --test-root KEY (relative to HKCU)");
+    err(L"usage: omnicodec list      [--json]\n"
+        L"       omnicodec status    [--json] [--samples DIR]\n"
+        L"       omnicodec doctor    [--json]\n"
+        L"       omnicodec install   [--modules a,b] [--ext +.x,-.y] [--dry-run] [--json]\n"
+        L"       omnicodec uninstall [--modules a,b | --all] [--restart-explorer] [--json]\n"
+        L"       omnicodec runtime install --from PACKAGE [--runtime-dir DIR] [--json]\n"
+        L"       omnicodec clear-cache [--restart-explorer] [--cache-dir DIR] [--json]\n"
+        L"       omnicodec fetch --list | <sdk> [--file F] [--downloads DIR] [--timeout S] [--no-open]\n"
+        L"options: --install-dir DIR  --modules-dir DIR  --test-root KEY (relative to HKCU)  --progress");
 }
 
 std::wstring lower(std::wstring s)
@@ -94,26 +164,139 @@ std::vector<std::wstring> splitList(std::wstring_view text)
     return items;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Result of a command: printed as JSON (--json) or as text.
+
+struct Result
+{
+    bool ok = true;
+    std::string error;    // contract code, empty when ok
+    std::wstring message; // French (shown by the app)
+    std::set<std::wstring> changed;
+    json extra = json::object();
+};
+
+int finish(const Result& r)
+{
+    if (g_json)
+    {
+        json j{{"schema", kSchema},
+               {"ok", r.ok},
+               {"error", r.ok ? json(nullptr) : json(r.error)},
+               {"message", toUtf8(r.message)},
+               {"changed", json::array()}};
+        for (const auto& e : r.changed)
+        {
+            j["changed"].push_back(toUtf8(e));
+        }
+        for (const auto& [k, v] : r.extra.items())
+        {
+            j[k] = v;
+        }
+        printJson(j);
+    }
+    else if (!r.ok)
+    {
+        err(L"error (" + toUtf16(r.error) + L"): " + r.message);
+    }
+    else if (!r.message.empty())
+    {
+        out(r.message);
+    }
+    return r.ok ? kExitOk : kExitFailed;
+}
+
+Result failed(std::string code, std::wstring messageFr)
+{
+    Result r;
+    r.ok = false;
+    r.error = std::move(code);
+    r.message = std::move(messageFr);
+    return r;
+}
+
+// Contract code and French text for a failed HRESULT.
+Result fromHresult(HRESULT hr, std::wstring_view what)
+{
+    const std::wstring detail = toUtf16(hresultToString(hr));
+    if (hr == E_ACCESSDENIED)
+    {
+        return failed("access_denied", std::wstring(what) + L" : accès refusé (" + detail + L")");
+    }
+    if (hr == HRESULT_FROM_WIN32(ERROR_INVALID_DATA))
+    {
+        return failed("install_json_invalid", std::wstring(what) + L" : install.json illisible (" + detail + L")");
+    }
+    if (hr == HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND))
+    {
+        return failed("plugin_missing", std::wstring(what) + L" : greffon de décodage absent (" + detail + L")");
+    }
+    return failed("failed", std::wstring(what) + L" : échec (" + detail + L")");
+}
+
+int badArguments(std::wstring messageFr, std::string code = "bad_arguments")
+{
+    if (g_json)
+    {
+        Result r = failed(std::move(code), std::move(messageFr));
+        finish(r);
+    }
+    else
+    {
+        err(messageFr);
+        usage();
+    }
+    return kExitUsage;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Arguments
+
 struct Options
 {
-    std::wstring command;
+    std::wstring command; // "runtime install" for the two-word command
+    std::vector<std::wstring> positional;
     std::vector<std::string> modules;
     std::vector<std::wstring> extAdd;
     std::vector<std::wstring> extRemove;
     std::optional<fs::path> installDir;
     std::optional<fs::path> modulesDir;
+    std::optional<fs::path> from;
+    std::optional<fs::path> runtimeDir;
+    std::optional<fs::path> samplesDir;
+    std::optional<fs::path> cacheDir;
     std::optional<std::wstring> testRoot;
+    std::optional<fs::path> fetchFile;    // fetch --file
+    std::optional<fs::path> downloadsDir; // fetch --downloads (tests; default FOLDERID_Downloads)
+    unsigned timeoutSeconds = 1800;       // fetch --timeout
     bool dryRun = false;
+    bool all = false;
+    bool restartExplorer = false;
+    bool elevate = false;
+    bool noOpen = false;  // fetch --no-open: do not open the download page
+    bool list = false;    // fetch --list
+    bool orphans = false; // uninstall --orphans
 };
 
-bool parse(int argc, wchar_t** argv, Options& o)
+// Empty string on success, else the French reason.
+std::wstring parse(int argc, wchar_t** argv, Options& o)
 {
     if (argc < 2)
     {
-        return false;
+        return L"commande attendue";
     }
     o.command = argv[1];
-    for (int i = 2; i < argc; ++i)
+    int i = 2;
+    if (o.command == L"runtime")
+    {
+        if (argc < 3 || std::wstring(argv[2]) != L"install")
+        {
+            return L"`runtime` attend la sous-commande `install`";
+        }
+        o.command = L"runtime install";
+        i = 3;
+    }
+    for (; i < argc; ++i)
     {
         const std::wstring a = argv[i];
         const auto next = [&]() -> const wchar_t* { return i + 1 < argc ? argv[++i] : nullptr; };
@@ -121,14 +304,73 @@ bool parse(int argc, wchar_t** argv, Options& o)
         {
             o.dryRun = true;
         }
-        else if (a == L"--modules" || a == L"--ext" || a == L"--install-dir" || a == L"--modules-dir" ||
-                 a == L"--test-root")
+        else if (a == L"--json")
+        {
+            g_json = true;
+        }
+        else if (a == L"--progress")
+        {
+            g_progress = true;
+        }
+        else if (a == L"--all")
+        {
+            o.all = true;
+        }
+        else if (a == L"--restart-explorer")
+        {
+            o.restartExplorer = true;
+        }
+        else if (a == L"--elevate")
+        {
+            o.elevate = true;
+        }
+        else if (a == L"--no-open")
+        {
+            o.noOpen = true;
+        }
+        else if (a == L"--list")
+        {
+            o.list = true;
+        }
+        else if (a == L"--orphans")
+        {
+            o.orphans = true;
+        }
+        else if (a == L"--file" || a == L"--downloads" || a == L"--timeout")
         {
             const wchar_t* v = next();
-            if (v == nullptr)
+            if (v == nullptr || *v == L'\0')
             {
-                err(a + L": value expected");
-                return false;
+                return a + L" : valeur attendue";
+            }
+            if (a == L"--file")
+            {
+                o.fetchFile = fs::absolute(v);
+            }
+            else if (a == L"--downloads")
+            {
+                o.downloadsDir = fs::absolute(v);
+            }
+            else
+            {
+                wchar_t* end = nullptr;
+                const unsigned long seconds = std::wcstoul(v, &end, 10);
+                if (end == v || *end != L'\0' || seconds == 0 || seconds > 24 * 3600)
+                {
+                    return L"--timeout : nombre de secondes attendu (1 à 86400)";
+                }
+                o.timeoutSeconds = static_cast<unsigned>(seconds);
+            }
+        }
+
+        else if (a == L"--modules" || a == L"--ext" || a == L"--install-dir" || a == L"--modules-dir" ||
+                 a == L"--test-root" || a == L"--from" || a == L"--runtime-dir" || a == L"--samples" ||
+                 a == L"--cache-dir")
+        {
+            const wchar_t* v = next();
+            if (v == nullptr || *v == L'\0')
+            {
+                return a + L" : valeur attendue";
             }
             if (a == L"--modules")
             {
@@ -162,39 +404,103 @@ bool parse(int argc, wchar_t** argv, Options& o)
             {
                 o.modulesDir = fs::absolute(v);
             }
+            else if (a == L"--from")
+            {
+                o.from = fs::absolute(v);
+            }
+            else if (a == L"--runtime-dir")
+            {
+                o.runtimeDir = fs::absolute(v);
+            }
+            else if (a == L"--samples")
+            {
+                o.samplesDir = fs::absolute(v);
+            }
+            else if (a == L"--cache-dir")
+            {
+                o.cacheDir = fs::absolute(v);
+            }
             else
             {
                 o.testRoot = v;
             }
         }
+        else if (!a.starts_with(L"--"))
+        {
+            o.positional.push_back(a);
+        }
         else
         {
-            err(L"unknown argument: " + a);
-            return false;
+            return L"argument inconnu : " + a;
         }
     }
-    return true;
+    if (!o.positional.empty() && o.command != L"fetch" && o.command != L"cleanup-after")
+    {
+        return L"argument inattendu : " + o.positional.front();
+    }
+    return {};
 }
+
+// ---------------------------------------------------------------------------------------------
+// Context: registry root, install.json, module folders.
 
 struct Context
 {
     reg::Root root = reg::Root::system();
+    fs::path exeDir;
     fs::path installDir;
     fs::path stateFile;
     std::vector<fs::path> moduleDirs; // searched in order
 };
 
+std::optional<std::wstring> readString(const reg::Root& root, reg::Hive hive, std::wstring_view key, std::wstring_view name)
+{
+    std::optional<reg::Value> v;
+    if (FAILED(reg::readValue(root, hive, key, name, v)) || !v || (v->type != REG_SZ && v->type != REG_EXPAND_SZ))
+    {
+        return std::nullopt;
+    }
+    std::wstring s(reinterpret_cast<const wchar_t*>(v->data.data()), v->data.size() / sizeof(wchar_t));
+    s.resize(wcsnlen(s.c_str(), s.size()));
+    return s;
+}
+
+// Folder of the runtime recorded in the Settings > Apps entry of `root`, if it still exists.
+std::optional<fs::path> registeredRuntime(const reg::Root& root)
+{
+    const auto location = readString(root, reg::Hive::Software, kAppsEntryKey, L"InstallLocation");
+    std::error_code ec;
+    if (location && !location->empty() && fs::is_directory(*location, ec))
+    {
+        return fs::path(*location);
+    }
+    return std::nullopt;
+}
+
+fs::path exeBasedInstallDir(const fs::path& exeDir)
+{
+    return _wcsicmp(exeDir.filename().c_str(), L"tools") == 0 ? exeDir.parent_path() : exeDir;
+}
+
 Context makeContext(const Options& o)
 {
     Context c;
-    const fs::path exeDir = registration::modulePath(nullptr).parent_path();
+    if (o.testRoot)
+    {
+        c.root = reg::Root::test(*o.testRoot);
+    }
+    c.exeDir = registration::modulePath(nullptr).parent_path();
     if (o.installDir)
     {
         c.installDir = *o.installDir;
     }
+    else if (const auto rt = registeredRuntime(c.root))
+    {
+        c.installDir = *rt;
+    }
     else
     {
-        c.installDir = _wcsicmp(exeDir.filename().c_str(), L"tools") == 0 ? exeDir.parent_path() : exeDir;
+        c.installDir = exeBasedInstallDir(c.exeDir);
     }
     c.stateFile = c.installDir / L"install.json";
     if (o.modulesDir)
@@ -204,18 +510,19 @@ Context makeContext(const Options& o)
     else
     {
         c.moduleDirs.push_back(c.installDir / L"modules");
-        c.moduleDirs.push_back(exeDir);
-    }
-    if (o.testRoot)
-    {
-        c.root = reg::Root::test(*o.testRoot);
+        // The package this exe belongs to (tools\..\modules), then the exe folder (build tree).
+        if (const fs::path own = exeBasedInstallDir(c.exeDir) / L"modules"; own != c.moduleDirs.front())
+        {
+            c.moduleDirs.push_back(own);
+        }
+        c.moduleDirs.push_back(c.exeDir);
     }
     return c;
 }
 
-std::optional<fs::path> findDll(const Context& c, const formats::Module& m)
+std::optional<fs::path> findDll(const std::vector<fs::path>& dirs, const formats::Module& m)
 {
-    for (const auto& dir : c.moduleDirs)
+    for (const auto& dir : dirs)
     {
         std::error_code ec;
         const fs::path p = dir / m.dll;
@@ -227,29 +534,92 @@ std::optional<fs::path> findDll(const Context& c, const formats::Module& m)
     return std::nullopt;
 }
 
-std::wstring failure(HRESULT hr)
+Result openState(installer::Installer& inst, const Context& c)
 {
-    std::wstring text = toUtf16(hresultToString(hr));
-    if (hr == E_ACCESSDENIED)
+    const HRESULT hr = inst.open();
+    if (hr == E_INVALIDARG)
     {
-        text += L" — run as administrator";
+        return failed("install_json_other_root", L"install.json (" + c.stateFile.wstring() +
+                                                     L") a été écrit pour une autre racine du registre : " +
+                                                     inst.state().root);
     }
-    return text;
+    if (FAILED(hr))
+    {
+        return fromHresult(hr, L"install.json (" + c.stateFile.wstring() + L")");
+    }
+    return {};
 }
 
-void printWarnings(const installer::Installer& inst)
+// Writes HKLM or Program Files: requires an elevated token on the real machine.
+bool needsElevation(const Context& c)
+{
+    return c.root.isSystem() && !cli::isElevated();
+}
+
+Result elevationRequired()
+{
+    return failed("elevation_required", L"Droits d'administrateur requis : relancez omnicodec en tant qu'administrateur.");
+}
+
+std::set<std::wstring> installedExtensions(const installer::InstallState& s)
+{
+    std::set<std::wstring> out;
+    for (const auto& m : s.modules)
+    {
+        out.insert(m.extensions.begin(), m.extensions.end());
+    }
+    return out;
+}
+
+// Extensions added or removed between two states.
+std::set<std::wstring> diff(const std::set<std::wstring>& a, const std::set<std::wstring>& b)
+{
+    std::set<std::wstring> out;
+    std::ranges::set_symmetric_difference(a, b, std::inserter(out, out.end()));
+    return out;
+}
+
+void printWarnings(const installer::Installer& inst, Result& r)
 {
     for (const auto& w : inst.warnings())
     {
         out(L"warning: " + w.text);
+        if (!r.extra.contains("warnings"))
+        {
+            r.extra["warnings"] = json::array();
+        }
+        r.extra["warnings"].push_back(json{{"code", w.code}, {"message", toUtf8(w.messageFr)}, {"ext", jstrOrNull(w.extension)}});
     }
 }
 
+json fileReportJson(const cli::FileReport& f)
+{
+    const auto arr = [](const std::vector<std::wstring>& v) {
+        json a = json::array();
+        for (const auto& s : v)
+        {
+            a.push_back(toUtf8(s));
+        }
+        return a;
+    };
+    return json{{"copied", arr(f.copied)},
+                {"unchanged", f.unchanged.size()},
+                {"removed", arr(f.removed)},
+                {"replaced_in_use", arr(f.replacedInUse)},
+                {"pending_reboot", arr(f.pendingReboot)},
+                {"left", arr(f.left)}};
+}
+
+// ---------------------------------------------------------------------------------------------
+// list
+
 int cmdList()
 {
+    json modules = json::array();
     for (const auto& m : formats::kModules)
     {
         out(std::format(L"{} ({}, {})", toUtf16(m.id), m.dll, m.isWic ? L"WIC" : L"Shell"));
+        json jm{{"id", std::string(m.id)}, {"dll", jstr(m.dll)}, {"wic", m.isWic}, {"formats", json::array()}};
         for (const auto& f : formats::kAll)
         {
             if (f.module != m.id)
@@ -257,95 +627,44 @@ int cmdList()
                 continue;
             }
             std::wstring exts;
+            json je = json::array();
             for (const auto e : f.extensions)
             {
                 exts += (exts.empty() ? L"" : L" ") + std::wstring(e);
+                je.push_back(toUtf8(e));
             }
             out(std::format(L"  {:<10} {:<34} {} {}", toUtf16(f.id), f.name, f.enabledByDefault ? L"[x]" : L"[ ]", exts));
+            jm["formats"].push_back(json{{"id", std::string(f.id)},
+                                         {"name", jstr(f.name)},
+                                         {"implemented", f.implemented},
+                                         {"default", f.enabledByDefault},
+                                         {"extensions", je}});
         }
+        modules.push_back(std::move(jm));
+    }
+    if (g_json)
+    {
+        printJson(json{{"schema", kSchema}, {"version", OMNI_VERSION}, {"modules", modules}});
     }
     return kExitOk;
 }
 
-int cmdInstall(const Options& o, const Context& c)
+// ---------------------------------------------------------------------------------------------
+// install
+
+// Brings `inst` to the selection; `targets` already validated. Fills r.changed.
+Result installModules(const Options& o, const Context& c, installer::Installer& inst, const std::vector<std::string>& targets)
 {
-    installer::Installer inst(c.root, c.stateFile);
-    if (const HRESULT hr = inst.open(); FAILED(hr))
-    {
-        err(L"cannot use " + c.stateFile.wstring() + L": " + failure(hr) +
-            (hr == E_INVALIDARG ? L" (written for another root: " + inst.state().root + L")" : L""));
-        return kExitFailed;
-    }
-
-    // Target modules: explicit list, else installed modules, else every WIC module found.
-    std::vector<std::string> targets = o.modules;
-    for (const auto& e : o.extAdd)
-    {
-        const formats::Format* f = registration::findExtension(e);
-        if (f == nullptr)
-        {
-            err(L"unknown extension: " + e);
-            return kExitUsage;
-        }
-        if (!f->implemented)
-        {
-            err(std::format(L"{}: the {} decoder is not written yet (docs/PROGRESS.md)", e, f->name));
-            return kExitUsage;
-        }
-        if (std::ranges::find(targets, f->module) == targets.end() && o.modules.empty())
-        {
-            targets.emplace_back(f->module);
-        }
-    }
-    for (const auto& e : o.extRemove)
-    {
-        if (registration::findExtension(e) == nullptr)
-        {
-            err(L"unknown extension: " + e);
-            return kExitUsage;
-        }
-    }
-    if (o.modules.empty())
-    {
-        for (const auto& m : inst.state().modules)
-        {
-            if (std::ranges::find(targets, m.id) == targets.end())
-            {
-                targets.push_back(m.id);
-            }
-        }
-        if (inst.state().modules.empty() && o.extAdd.empty() && o.extRemove.empty())
-        {
-            for (const auto& m : formats::kModules)
-            {
-                if (m.isWic && findDll(c, m))
-                {
-                    targets.emplace_back(m.id);
-                }
-            }
-        }
-    }
-    if (targets.empty())
-    {
-        err(L"nothing to install: no module DLL found in the modules folder");
-        return kExitFailed;
-    }
-
-    out(L"root          : " + c.root.id());
-    out(L"install.json  : " + c.stateFile.wstring());
+    Result r;
+    const std::set<std::wstring> before = installedExtensions(inst.state());
+    std::vector<std::wstring> skippedNotes;
     for (const auto& id : targets)
     {
         const formats::Module* m = registration::findModule(id);
-        if (m == nullptr || !m->isWic)
-        {
-            err(L"unknown or non-WIC module: " + toUtf16(id));
-            return kExitUsage;
-        }
-        const auto dll = findDll(c, *m);
+        const auto dll = findDll(c.moduleDirs, *m);
         if (!dll)
         {
-            err(std::format(L"{}: {} not found", toUtf16(id), m->dll));
-            return kExitFailed;
+            return failed("module_not_found", std::format(L"module {} : {} introuvable", toUtf16(id), m->dll));
         }
 
         const installer::ModuleState* current = inst.state().module(id);
@@ -362,6 +681,7 @@ int cmdInstall(const Options& o, const Context& c)
             for (const auto& [e, by] : skipped)
             {
                 out(std::format(L"default: {} not selected, already decoded by \"{}\" (--ext +{} to force)", e, by, e));
+                skippedNotes.push_back(std::format(L"{} déjà décodé par « {} »", e, by));
             }
         }
         for (const auto& e : o.extAdd)
@@ -381,8 +701,8 @@ int cmdInstall(const Options& o, const Context& c)
             {
                 if (const HRESULT hr = inst.remove(id); FAILED(hr))
                 {
-                    err(L"remove failed: " + failure(hr));
-                    return kExitFailed;
+                    printWarnings(inst, r);
+                    return fromHresult(hr, L"retrait du module " + toUtf16(id));
                 }
             }
             continue;
@@ -391,6 +711,7 @@ int cmdInstall(const Options& o, const Context& c)
         registration::ModulePlan plan;
         if (const HRESULT hr = registration::planModule(id, dll->wstring(), exts, plan); FAILED(hr))
         {
+            std::wstring detail;
             if (hr == HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND))
             {
                 for (const auto& e : exts)
@@ -399,11 +720,13 @@ int cmdInstall(const Options& o, const Context& c)
                     if (f && !registration::formatAvailable(*f, dll->wstring()))
                     {
                         err(std::format(L"{}: no {} decoder plugin next to {} (CLAUDE.md §3.3)", e, f->name, m->dll));
+                        detail += std::format(L" {} : aucun greffon de décodage {} à côté de {}.", e, f->name, m->dll);
                     }
                 }
             }
-            err(L"plan failed: " + failure(hr));
-            return kExitFailed;
+            Result fr = fromHresult(hr, L"plan du module " + toUtf16(id));
+            fr.message += detail;
+            return fr;
         }
         std::wstring list;
         for (const auto& e : plan.extensions)
@@ -430,37 +753,328 @@ int cmdInstall(const Options& o, const Context& c)
                         L"] = " + v.value.describe());
                 }
             }
+            for (const auto& e : plan.extensions)
+            {
+                if (!before.contains(e.extension))
+                {
+                    r.changed.insert(e.extension);
+                }
+            }
             continue;
         }
         if (const HRESULT hr = inst.apply(plan); FAILED(hr))
         {
-            printWarnings(inst);
-            err(L"install failed: " + failure(hr) + L" (state kept in install.json: `omnicodec uninstall` undoes it)");
-            return kExitFailed;
+            printWarnings(inst, r);
+            Result fr = fromHresult(hr, L"installation du module " + toUtf16(id));
+            fr.message += L" (état gardé dans install.json : `omnicodec uninstall` l'annule)";
+            return fr;
         }
     }
-    printWarnings(inst);
+    printWarnings(inst, r);
+    if (!o.dryRun)
+    {
+        r.changed = diff(before, installedExtensions(inst.state()));
+    }
+    if (!skippedNotes.empty())
+    {
+        json a = json::array();
+        for (const auto& s : skippedNotes)
+        {
+            a.push_back(toUtf8(s));
+        }
+        r.extra["not_selected"] = a;
+    }
+    return r;
+}
+
+int cmdInstall(const Options& o, const Context& c)
+{
+    // Arguments first (exit 2), then elevation, then the state.
+    for (const auto& e : o.extAdd)
+    {
+        const formats::Format* f = registration::findExtension(e);
+        if (f == nullptr)
+        {
+            err(L"unknown extension: " + e);
+            return badArguments(L"extension inconnue : " + e, "unknown_extension");
+        }
+        if (!f->implemented)
+        {
+            out(std::format(L"{}: the {} decoder is not written yet (docs/PROGRESS.md)", e, f->name));
+            return badArguments(std::format(L"{} : le décodeur {} n'est pas encore écrit", e, f->name), "not_implemented");
+        }
+    }
+    for (const auto& e : o.extRemove)
+    {
+        if (registration::findExtension(e) == nullptr)
+        {
+            err(L"unknown extension: " + e);
+            return badArguments(L"extension inconnue : " + e, "unknown_extension");
+        }
+    }
+    for (const auto& id : o.modules)
+    {
+        const formats::Module* m = registration::findModule(id);
+        if (m == nullptr || !m->isWic)
+        {
+            return badArguments(L"module inconnu ou non WIC : " + toUtf16(id), "unknown_module");
+        }
+    }
+    if (!o.dryRun && needsElevation(c))
+    {
+        return finish(elevationRequired());
+    }
+
+    installer::Installer inst(c.root, c.stateFile);
+    if (Result r = openState(inst, c); !r.ok)
+    {
+        return finish(r);
+    }
+
+    // Target modules: explicit list, else installed modules (+ those of --ext), else every WIC module found.
+    std::vector<std::string> targets = o.modules;
+    if (o.modules.empty())
+    {
+        for (const auto& e : o.extAdd)
+        {
+            const formats::Format* f = registration::findExtension(e);
+            if (std::ranges::find(targets, f->module) == targets.end())
+            {
+                targets.emplace_back(f->module);
+            }
+        }
+        for (const auto& m : inst.state().modules)
+        {
+            if (std::ranges::find(targets, m.id) == targets.end())
+            {
+                targets.push_back(m.id);
+            }
+        }
+        if (inst.state().modules.empty() && o.extAdd.empty() && o.extRemove.empty())
+        {
+            for (const auto& m : formats::kModules)
+            {
+                if (m.isWic && findDll(c.moduleDirs, m))
+                {
+                    targets.emplace_back(m.id);
+                }
+            }
+        }
+    }
+    if (targets.empty())
+    {
+        return finish(failed("nothing_to_install", L"Rien à installer : aucune DLL de module trouvée."));
+    }
+
+    out(L"root          : " + c.root.id());
+    out(L"install.json  : " + c.stateFile.wstring());
+    Result r = installModules(o, c, inst, targets);
+    if (!r.ok)
+    {
+        return finish(r);
+    }
     if (o.dryRun)
     {
         out(L"dry run: nothing written");
-        return kExitOk;
+        r.message = L"Simulation : rien n'a été écrit.";
+        r.extra["dry_run"] = true;
+        return finish(r);
     }
     if (c.root.isSystem())
     {
         registration::notifyShell();
     }
     out(L"installed");
+    r.message = r.changed.empty() ? L"Installation à jour, rien à changer."
+                                  : std::format(L"Installé : {} extension(s) modifiée(s).", r.changed.size());
+    return finish(r);
+}
+
+// ---------------------------------------------------------------------------------------------
+// uninstall
+
+// Restarts Explorer through the Restart Manager (same mechanism as clear-cache): Explorer then
+// releases our DLLs. Returns the French note.
+std::wstring restartExplorerForFiles(const std::vector<std::wstring>& files)
+{
+    // The Restart Manager needs the files still in use: those scheduled at reboot.
+    DWORD session = 0;
+    WCHAR key[CCH_RM_SESSION_KEY + 1]{};
+    if (files.empty() || RmStartSession(&session, 0, key) != ERROR_SUCCESS)
+    {
+        return {};
+    }
+    auto end = wil::scope_exit([&] { RmEndSession(session); });
+    std::vector<LPCWSTR> raw;
+    for (const auto& f : files)
+    {
+        raw.push_back(f.c_str());
+    }
+    if (RmRegisterResources(session, static_cast<UINT>(raw.size()), raw.data(), 0, nullptr, 0, nullptr) != ERROR_SUCCESS ||
+        RmShutdown(session, 0, nullptr) != ERROR_SUCCESS)
+    {
+        return L" Le redémarrage de l'Explorateur a échoué.";
+    }
+    for (const auto& f : files)
+    {
+        DeleteFileW(f.c_str());
+    }
+    RmRestart(session, 0, nullptr);
+    return L" L'Explorateur a été redémarré.";
+}
+
+// Relaunches this command elevated (runas) and waits: only for `uninstall --all --elevate`, the
+// command line of the Settings > Apps entry.
+int relaunchElevated(int argc, wchar_t** argv)
+{
+    std::wstring params;
+    for (int i = 1; i < argc; ++i)
+    {
+        const std::wstring a = argv[i];
+        if (a == L"--elevate")
+        {
+            continue;
+        }
+        params += (params.empty() ? L"" : L" ") + (a.find(L' ') != std::wstring::npos ? L"\"" + a + L"\"" : a);
+    }
+    const std::wstring exe = registration::modulePath(nullptr).wstring();
+    SHELLEXECUTEINFOW sei{sizeof(sei)};
+    sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+    sei.lpVerb = L"runas";
+    sei.lpFile = exe.c_str();
+    sei.lpParameters = params.c_str();
+    sei.nShow = SW_HIDE;
+    if (!ShellExecuteExW(&sei) || sei.hProcess == nullptr)
+    {
+        return finish(elevationRequired());
+    }
+    wil::unique_handle process(sei.hProcess);
+    WaitForSingleObject(process.get(), INFINITE);
+    DWORD code = kExitFailed;
+    GetExitCodeProcess(process.get(), &code);
+    return static_cast<int>(code);
+}
+
+bool isInside(const fs::path& path, const fs::path& dir)
+{
+    std::error_code ec;
+    const fs::path p = fs::weakly_canonical(path, ec);
+    const fs::path d = fs::weakly_canonical(dir, ec);
+    const auto [end, _] = std::ranges::mismatch(d, p);
+    return end == d.end();
+}
+
+// Files of the runtime still in use when `uninstall --all` ends are this very exe (the Settings >
+// Apps entry runs tools\omnicodec.exe) and the DLLs next to it. A copy of the exe in %TEMP%
+// (`omnicodec cleanup-after <pid> <path>...`, internal) waits for this process to exit, then
+// deletes exactly those paths (folders only when empty), in order. Returns false if it could not start.
+bool startCleanupAfterExit(const Context& c, const std::vector<std::wstring>& paths)
+{
+    try
+    {
+        wchar_t tempBuf[MAX_PATH + 1]{};
+        THROW_LAST_ERROR_IF(GetTempPathW(MAX_PATH + 1, tempBuf) == 0);
+        const fs::path temp = fs::path(tempBuf) / std::format(L"OmniCodec-cleanup-{}", GetCurrentProcessId());
+        fs::create_directories(temp);
+        const fs::path self = registration::modulePath(nullptr);
+        fs::copy_file(self, temp / self.filename(), fs::copy_options::overwrite_existing);
+        for (const auto& e : fs::directory_iterator(c.exeDir))
+        {
+            if (e.is_regular_file() && lower(e.path().extension().wstring()) == L".dll")
+            {
+                fs::copy_file(e.path(), temp / e.path().filename(), fs::copy_options::overwrite_existing);
+            }
+        }
+        const auto quote = [](const std::wstring& a) { return L"\"" + a + L"\""; };
+        std::wstring cmd = quote((temp / self.filename()).wstring()) + std::format(L" cleanup-after {}", GetCurrentProcessId());
+        for (const auto& p : paths)
+        {
+            cmd += L" " + quote(p);
+        }
+        STARTUPINFOW si{sizeof(si)};
+        PROCESS_INFORMATION pi{};
+        THROW_IF_WIN32_BOOL_FALSE(CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE,
+                                                 CREATE_NO_WINDOW | DETACHED_PROCESS, nullptr, temp.c_str(), &si, &pi));
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        return true;
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
+// Internal command run by startCleanupAfterExit.
+int cmdCleanupAfter(const Options& o)
+{
+    if (o.positional.empty())
+    {
+        return kExitUsage;
+    }
+    const DWORD pid = static_cast<DWORD>(std::wcstoul(o.positional.front().c_str(), nullptr, 10));
+    if (wil::unique_handle parent(OpenProcess(SYNCHRONIZE, FALSE, pid)); parent)
+    {
+        WaitForSingleObject(parent.get(), 60'000);
+    }
+    const bool allowReboot = cli::isElevated();
+    cli::FileReport report;
+    for (size_t i = 1; i < o.positional.size(); ++i)
+    {
+        const fs::path p = o.positional[i];
+        std::error_code ec;
+        for (int attempt = 0; attempt < 20 && fs::exists(p, ec); ++attempt)
+        {
+            if (fs::is_directory(p, ec) ? RemoveDirectoryW(p.c_str()) : DeleteFileW(p.c_str()))
+            {
+                break;
+            }
+            Sleep(250);
+        }
+        if (fs::exists(p, ec))
+        {
+            fs::is_directory(p, ec) ? cli::removeDirectory(p, allowReboot, report) : cli::removeFile(p, allowReboot, report);
+        }
+    }
+    // This temporary copy: at the next reboot (administrators), else left in %TEMP%.
+    const fs::path dir = registration::modulePath(nullptr).parent_path();
+    std::error_code ec;
+    for (const auto& e : fs::directory_iterator(dir, ec))
+    {
+        cli::removeFile(e.path(), allowReboot, report);
+    }
+    cli::removeDirectory(dir, allowReboot, report);
     return kExitOk;
 }
 
-int cmdUninstall(const Options& o, const Context& c)
+int cmdUninstall(const Options& o, const Context& c, int argc, wchar_t** argv)
 {
-    installer::Installer inst(c.root, c.stateFile);
-    if (const HRESULT hr = inst.open(); FAILED(hr))
+    if (o.all && !o.modules.empty())
     {
-        err(L"cannot use " + c.stateFile.wstring() + L": " + failure(hr));
-        return kExitFailed;
+        return badArguments(L"--all et --modules s'excluent");
     }
+    for (const auto& id : o.modules)
+    {
+        if (registration::findModule(id) == nullptr)
+        {
+            return badArguments(L"module inconnu : " + toUtf16(id), "unknown_module");
+        }
+    }
+    if (needsElevation(c))
+    {
+        if (o.elevate && o.all)
+        {
+            return relaunchElevated(argc, argv);
+        }
+        return finish(elevationRequired());
+    }
+    installer::Installer inst(c.root, c.stateFile);
+    if (Result r = openState(inst, c); !r.ok)
+    {
+        return finish(r);
+    }
+    Result r;
+    const std::set<std::wstring> before = installedExtensions(inst.state());
     std::vector<std::string> targets = o.modules;
     if (targets.empty())
     {
@@ -469,18 +1083,100 @@ int cmdUninstall(const Options& o, const Context& c)
             targets.push_back(m.id);
         }
     }
+    const size_t steps = targets.size() + 2;
+    size_t step = 0;
     for (const auto& id : targets)
     {
+        progress(static_cast<double>(step++) / steps, L"Désinstallation du module " + toUtf16(id));
         out(L"removing " + toUtf16(id));
         if (const HRESULT hr = inst.remove(id); FAILED(hr))
         {
-            printWarnings(inst);
-            err(L"uninstall failed: " + failure(hr));
-            return kExitFailed;
+            printWarnings(inst, r);
+            return finish(fromHresult(hr, L"désinstallation du module " + toUtf16(id)));
         }
     }
-    printWarnings(inst);
-    if (inst.state().modules.empty() && inst.state().createdKeys.empty())
+    printWarnings(inst, r);
+    r.changed = diff(before, installedExtensions(inst.state()));
+
+    cli::FileReport files;
+    std::wstring note;
+    if (o.all && inst.state().runtime)
+    {
+        progress(static_cast<double>(step++) / steps, L"Suppression du runtime");
+        const installer::RuntimeState rt = *inst.state().runtime;
+        if (const HRESULT hr = inst.removeRuntime(); FAILED(hr))
+        {
+            return finish(fromHresult(hr, L"suppression de l'entrée Applications"));
+        }
+        out(L"Settings > Apps entry removed");
+        const bool allowReboot = c.root.isSystem() && cli::isElevated();
+        const fs::path dir(rt.path);
+        for (const auto& f : rt.files)
+        {
+            if (const HRESULT hr = cli::removeFile(dir / f, allowReboot, files); FAILED(hr))
+            {
+                out(L"warning: cannot delete " + (dir / f).wstring() + L": " + toUtf16(hresultToString(hr)));
+                files.left.push_back((dir / f).wstring());
+            }
+        }
+        cli::removeLeftovers(dir, files);
+        if (o.restartExplorer && !files.pendingReboot.empty())
+        {
+            note += restartExplorerForFiles(files.pendingReboot);
+        }
+        if (inst.empty())
+        {
+            std::error_code ec;
+            fs::remove(c.stateFile, ec);
+        }
+        // Folders: deepest first, after their files (at reboot too).
+        std::set<fs::path, std::greater<>> dirs;
+        for (const auto& f : rt.files)
+        {
+            for (fs::path p = (dir / f).parent_path(); p.wstring().size() > dir.wstring().size(); p = p.parent_path())
+            {
+                dirs.insert(p);
+            }
+        }
+        for (const auto& d : dirs)
+        {
+            cli::removeDirectory(d, allowReboot, files);
+        }
+        cli::removeDirectory(dir, allowReboot, files);
+        // Still there: this exe and its DLLs (in use by this process) and their folders. Deleted by a
+        // helper once this process has exited (instead of at reboot).
+        std::vector<std::wstring> afterExit;
+        if (!files.left.empty() || !files.pendingReboot.empty())
+        {
+            std::vector<std::wstring> rest = files.left;
+            rest.insert(rest.end(), files.pendingReboot.begin(), files.pendingReboot.end());
+            std::ranges::stable_sort(rest, [](const std::wstring& a, const std::wstring& b) {
+                return fs::is_regular_file(a) && !fs::is_regular_file(b); // files first, folders kept in order
+            });
+            if (isInside(c.exeDir, dir) && startCleanupAfterExit(c, rest))
+            {
+                afterExit = rest;
+                std::erase_if(files.left, [&](const std::wstring& p) { return std::ranges::find(rest, p) != rest.end(); });
+            }
+        }
+        r.extra["deleted_after_exit"] = json::array();
+        for (const auto& p : afterExit)
+        {
+            r.extra["deleted_after_exit"].push_back(toUtf8(p));
+        }
+        r.extra["runtime_removed"] = true;
+        r.extra["files"] = fileReportJson(files);
+        r.extra["reboot_required"] = !files.pendingReboot.empty();
+        if (!files.pendingReboot.empty())
+        {
+            note += std::format(L" {} élément(s) seront supprimés au prochain redémarrage.", files.pendingReboot.size());
+        }
+        if (!files.left.empty())
+        {
+            note += std::format(L" {} élément(s) n'ont pas pu être supprimés.", files.left.size());
+        }
+    }
+    else if (inst.empty())
     {
         std::error_code ec;
         fs::remove(c.stateFile, ec);
@@ -489,22 +1185,679 @@ int cmdUninstall(const Options& o, const Context& c)
     {
         registration::notifyShell();
     }
+    progress(1.0, L"Terminé");
     out(L"uninstalled");
+    r.message = (o.all ? L"OmniCodec a été désinstallé." : L"Modules désinstallés.") + note;
+    return finish(r);
+}
+
+// ---------------------------------------------------------------------------------------------
+// runtime install
+
+std::vector<fs::path> packageFiles(const fs::path& package)
+{
+    std::vector<fs::path> files;
+    for (const wchar_t* sub : {L"tools", L"modules"})
+    {
+        std::error_code ec;
+        const fs::path base = package / sub;
+        for (auto it = fs::recursive_directory_iterator(base, ec); !ec && it != fs::recursive_directory_iterator();
+             it.increment(ec))
+        {
+            const std::wstring name = it->path().filename().wstring();
+            if (it->is_regular_file(ec) && name.find(L".old-") == std::wstring::npos && !name.ends_with(L".new") &&
+                !name.ends_with(L".pdb") && !name.ends_with(L".ilk"))
+            {
+                files.push_back(fs::relative(it->path(), package));
+            }
+        }
+    }
+    std::ranges::sort(files);
+    return files;
+}
+
+std::vector<registration::ValueWrite> appsEntryValues(const fs::path& dir, uint64_t totalBytes)
+{
+    using reg::Hive;
+    using reg::Value;
+    const std::wstring key(kAppsEntryKey);
+    const std::wstring exe = (dir / L"tools" / L"omnicodec.exe").wstring();
+    const auto sz = [&](std::wstring_view name, std::wstring_view v) {
+        return registration::ValueWrite{Hive::Software, key, std::wstring(name), Value::sz(v)};
+    };
+    return {
+        sz(L"DisplayName", L"OmniCodec"),
+        sz(L"DisplayVersion", toUtf16(OMNI_VERSION)),
+        sz(L"Publisher", kPublisher),
+        sz(L"InstallLocation", dir.wstring()),
+        sz(L"UninstallString", L"\"" + exe + L"\" uninstall --all --elevate"),
+        registration::ValueWrite{Hive::Software, key, L"EstimatedSize",
+                                 Value::dword(static_cast<uint32_t>(std::min<uint64_t>((totalBytes + 1023) / 1024, UINT32_MAX)))},
+        registration::ValueWrite{Hive::Software, key, L"NoModify", Value::dword(1)},
+    };
+}
+
+int cmdRuntimeInstall(const Options& o, const Context& ctx)
+{
+    if (!o.from)
+    {
+        return badArguments(L"runtime install : --from <dossier du paquet> attendu");
+    }
+    const fs::path package = *o.from;
+    std::error_code ec;
+    if (!fs::is_regular_file(package / L"tools" / L"omnicodec.exe", ec) || !fs::is_directory(package / L"modules", ec))
+    {
+        return finish(failed("package_invalid", L"Paquet invalide (tools\\omnicodec.exe et modules\\ attendus) : " +
+                                                    package.wstring()));
+    }
+    if (needsElevation(ctx))
+    {
+        return finish(elevationRequired());
+    }
+    const fs::path dest = o.runtimeDir ? *o.runtimeDir : o.installDir ? *o.installDir : cli::programFilesDir() / L"OmniCodec";
+
+    Context c = ctx;
+    c.installDir = dest;
+    c.stateFile = dest / L"install.json";
+    c.moduleDirs = {dest / L"modules"};
+    fs::create_directories(dest, ec);
+    if (ec)
+    {
+        return finish(fromHresult(HRESULT_FROM_WIN32(static_cast<DWORD>(ec.value())), L"création de " + dest.wstring()));
+    }
+    installer::Installer inst(c.root, c.stateFile);
+    if (Result r = openState(inst, c); !r.ok)
+    {
+        return finish(r);
+    }
+
+    Result r;
+    const bool allowReboot = c.root.isSystem() && cli::isElevated();
+    cli::FileReport files;
+    cli::removeLeftovers(dest, files);
+
+    // 1. Files.
+    const std::vector<fs::path> list = packageFiles(package);
+    uint64_t total = 0;
+    std::vector<std::wstring> relative;
+    for (size_t i = 0; i < list.size(); ++i)
+    {
+        progress(0.7 * static_cast<double>(i) / static_cast<double>(list.size()), L"Copie de " + list[i].wstring());
+        if (const HRESULT hr = cli::installFile(package / list[i], dest / list[i], allowReboot, files); FAILED(hr))
+        {
+            Result fr = fromHresult(hr, L"copie de " + list[i].wstring());
+            fr.extra["files"] = fileReportJson(files);
+            return finish(fr);
+        }
+        total += fs::file_size(dest / list[i], ec);
+        relative.push_back(list[i].wstring());
+    }
+    // Files of the previous version that the package no longer has.
+    if (inst.state().runtime)
+    {
+        for (const auto& old : inst.state().runtime->files)
+        {
+            if (std::ranges::find(relative, old) == relative.end())
+            {
+                cli::removeFile(dest / old, allowReboot, files);
+            }
+        }
+    }
+
+    // 2. Settings > Apps entry, recorded in install.json.
+    progress(0.75, L"Entrée Paramètres › Applications");
+    installer::RuntimeState rt;
+    rt.path = dest.wstring();
+    rt.version = toUtf16(OMNI_VERSION);
+    rt.files = relative;
+    rt.appsEntry = installer::OwnedKeyRef{reg::Hive::Software, std::wstring(kAppsEntryKey)};
+    if (const HRESULT hr = inst.applyRuntime(rt, appsEntryValues(dest, total)); FAILED(hr))
+    {
+        return finish(fromHresult(hr, L"entrée Paramètres › Applications"));
+    }
+
+    // 3. Modules registered from another folder (the package, or the folder of this exe) move to
+    //    the runtime: removed there, registered here with the same extensions.
+    const std::set<std::wstring> before = installedExtensions(inst.state());
+    std::vector<fs::path> others{package / L"install.json", exeBasedInstallDir(c.exeDir) / L"install.json"};
+    std::vector<std::string> moved;
+    for (const auto& file : others)
+    {
+        if (fs::equivalent(file, c.stateFile, ec) || !fs::exists(file, ec))
+        {
+            continue;
+        }
+        installer::Installer old(c.root, file);
+        if (FAILED(old.open()))
+        {
+            continue; // another root or unreadable: left alone
+        }
+        const std::vector<installer::ModuleState> mods = old.state().modules;
+        for (const auto& m : mods)
+        {
+            if (const HRESULT hr = old.remove(m.id); FAILED(hr))
+            {
+                return finish(fromHresult(hr, L"retrait de l'ancien enregistrement de " + toUtf16(m.id)));
+            }
+            if (!inst.state().module(m.id))
+            {
+                registration::ModulePlan plan;
+                const formats::Module* fm = registration::findModule(m.id);
+                const auto dll = fm ? findDll(c.moduleDirs, *fm) : std::nullopt;
+                if (dll && SUCCEEDED(registration::planModule(m.id, dll->wstring(), m.extensions, plan)))
+                {
+                    if (const HRESULT hr = inst.apply(plan); FAILED(hr))
+                    {
+                        return finish(fromHresult(hr, L"enregistrement de " + toUtf16(m.id)));
+                    }
+                    moved.push_back(m.id);
+                }
+            }
+        }
+        if (old.empty())
+        {
+            fs::remove(file, ec);
+        }
+    }
+
+    // 4. Modules already registered here: registered again from the new files (new keys, patterns...).
+    progress(0.85, L"Mise à jour de l'enregistrement des modules");
+    const std::vector<installer::ModuleState> mods = inst.state().modules;
+    for (const auto& m : mods)
+    {
+        if (std::ranges::find(moved, m.id) != moved.end())
+        {
+            continue;
+        }
+        const formats::Module* fm = registration::findModule(m.id);
+        const auto dll = fm ? findDll(c.moduleDirs, *fm) : std::nullopt;
+        if (!dll)
+        {
+            out(L"warning: module " + toUtf16(m.id) + L" is registered but its DLL is not in the package");
+            continue;
+        }
+        registration::ModulePlan plan;
+        if (const HRESULT hr = registration::planModule(m.id, dll->wstring(), m.extensions, plan); FAILED(hr))
+        {
+            return finish(fromHresult(hr, L"plan du module " + toUtf16(m.id)));
+        }
+        if (const HRESULT hr = inst.apply(plan); FAILED(hr))
+        {
+            return finish(fromHresult(hr, L"enregistrement de " + toUtf16(m.id)));
+        }
+    }
+    printWarnings(inst, r);
+    r.changed = diff(before, installedExtensions(inst.state()));
+    for (const auto& id : moved)
+    {
+        for (const auto& e : inst.state().module(id)->extensions)
+        {
+            r.changed.insert(e);
+        }
+    }
+    if (c.root.isSystem() && !mods.empty())
+    {
+        registration::notifyShell();
+    }
+    progress(1.0, L"Terminé");
+
+    out(L"runtime       : " + dest.wstring());
+    out(std::format(L"files         : {} copied, {} unchanged, {} in use replaced, {} pending reboot",
+                    files.copied.size(), files.unchanged.size(), files.replacedInUse.size(), files.pendingReboot.size()));
+    r.extra["runtime"] = json{{"installed", true}, {"path", jstr(dest.wstring())}, {"version", OMNI_VERSION}};
+    r.extra["files"] = fileReportJson(files);
+    r.extra["reboot_required"] = !files.pendingReboot.empty();
+    r.message = std::format(L"Runtime installé dans {} ({} fichier(s) copié(s)).", dest.wstring(), files.copied.size());
+    if (!files.replacedInUse.empty())
+    {
+        r.message += std::format(L" {} fichier(s) en cours d'utilisation remplacé(s) ; les anciennes copies seront supprimées "
+                                 L"au prochain redémarrage.",
+                                 files.replacedInUse.size());
+    }
+    return finish(r);
+}
+
+// ---------------------------------------------------------------------------------------------
+// status
+
+// Decoder WIC picks for `file` (CreateDecoderFromStream, as omniprobe's system mode and Explorer).
+std::wstring wicChoice(IWICImagingFactory* factory, const fs::path& file)
+{
+    wil::com_ptr_nothrow<IStream> stream;
+    if (FAILED(SHCreateStreamOnFileEx(file.c_str(), STGM_READ | STGM_SHARE_DENY_WRITE, FILE_ATTRIBUTE_NORMAL, FALSE,
+                                      nullptr, &stream)))
+    {
+        return {};
+    }
+    wil::com_ptr_nothrow<IWICBitmapDecoder> decoder;
+    if (FAILED(factory->CreateDecoderFromStream(stream.get(), nullptr, WICDecodeMetadataCacheOnDemand, &decoder)))
+    {
+        return {};
+    }
+    wil::com_ptr_nothrow<IWICBitmapDecoderInfo> info;
+    if (FAILED(decoder->GetDecoderInfo(&info)))
+    {
+        return {};
+    }
+    UINT len = 0;
+    if (FAILED(info->GetFriendlyName(0, nullptr, &len)) || len == 0)
+    {
+        return {};
+    }
+    std::wstring name(len, L'\0');
+    if (FAILED(info->GetFriendlyName(len, name.data(), &len)))
+    {
+        return {};
+    }
+    name.resize(wcsnlen(name.c_str(), name.size()));
+    return name;
+}
+
+// First file of `dir` with extension `ext` (case-insensitive).
+std::optional<fs::path> sampleFor(const std::vector<fs::path>& samples, std::wstring_view ext)
+{
+    for (const auto& s : samples)
+    {
+        if (lower(s.extension().wstring()) == ext)
+        {
+            return s;
+        }
+    }
+    return std::nullopt;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Previous installations: our decoder CLSIDs registered from another folder than the current
+// install dir (an older package registered with regsvr32 or `omnicodec install`), or registered
+// without being recorded in install.json (orphans).
+
+struct RegisteredInstall
+{
+    fs::path installDir;                 // folder of its install.json (installDirOf rule)
+    std::set<std::string> modules;       // modules whose decoders point there
+    std::set<std::wstring> dlls;         // InprocServer32 paths
+    std::vector<std::wstring> clsids;    // registered decoder CLSIDs
+    bool hasInstallJson = false;
+    std::vector<std::wstring> extensions; // from its install.json, when readable
+    std::wstring runtimeVersion;          // from its install.json, when it has a runtime
+};
+
+std::wstring guidString(const GUID& g)
+{
+    wchar_t text[39]{};
+    StringFromGUID2(g, text, 39);
+    return text;
+}
+
+fs::path installDirOfDll(const fs::path& dll)
+{
+    fs::path dir = dll.parent_path();
+    if (_wcsicmp(dir.filename().c_str(), L"modules") == 0)
+    {
+        dir = dir.parent_path();
+    }
+    return dir;
+}
+
+bool samePath(const fs::path& a, const fs::path& b)
+{
+    std::error_code ec;
+    const fs::path ca = fs::weakly_canonical(a, ec);
+    const fs::path cb = fs::weakly_canonical(b, ec);
+    return _wcsicmp(ca.wstring().c_str(), cb.wstring().c_str()) == 0;
+}
+
+// Registrations grouped by install dir. `current` (the state of c.installDir) separates the
+// current installation from the others; a module registered from c.installDir but absent from
+// `current` is an orphan of the current folder.
+std::vector<RegisteredInstall> scanRegistrations(const Context& c, const installer::InstallState& current,
+                                                 std::vector<RegisteredInstall>& orphansHere)
+{
+    std::map<std::wstring, RegisteredInstall> byDir;
+    for (const auto& f : formats::kAll)
+    {
+        if (!f.isWic || IsEqualGUID(f.clsid, GUID_NULL))
+        {
+            continue;
+        }
+        const std::wstring clsid = guidString(f.clsid);
+        const auto server = readString(c.root, reg::Hive::Classes, L"CLSID\\" + clsid + L"\\InprocServer32", L"");
+        if (!server || server->empty())
+        {
+            continue;
+        }
+        const fs::path dir = installDirOfDll(*server);
+        const bool here = samePath(dir, c.installDir);
+        // Recorded in the current install.json with this very DLL (the modules folder may be elsewhere,
+        // e.g. --modules-dir): the normal case.
+        if (const installer::ModuleState* ms = current.module(f.module); ms != nullptr && samePath(ms->dll, *server))
+        {
+            continue;
+        }
+        auto& e = byDir[(here ? L"*" : L"") + dir.wstring()];
+        e.installDir = dir;
+        e.modules.insert(std::string(f.module));
+        e.dlls.insert(*server);
+        e.clsids.push_back(clsid);
+    }
+
+    std::vector<RegisteredInstall> others;
+    for (auto& [key, e] : byDir)
+    {
+        std::error_code ec;
+        const fs::path stateFile = e.installDir / L"install.json";
+        e.hasInstallJson = !key.starts_with(L"*") && fs::is_regular_file(stateFile, ec);
+        if (e.hasInstallJson)
+        {
+            installer::InstallState s;
+            if (SUCCEEDED(installer::InstallState::load(stateFile, s)))
+            {
+                for (const auto& m : s.modules)
+                {
+                    e.extensions.insert(e.extensions.end(), m.extensions.begin(), m.extensions.end());
+                }
+                if (s.runtime)
+                {
+                    e.runtimeVersion = s.runtime->version;
+                }
+            }
+        }
+        (key.starts_with(L"*") ? orphansHere : others).push_back(std::move(e));
+    }
+    return others;
+}
+
+json registeredInstallJson(const RegisteredInstall& e, std::string_view kind)
+{
+    json modules = json::array();
+    for (const auto& m : e.modules)
+    {
+        modules.push_back(m);
+    }
+    json dlls = json::array();
+    std::error_code ec;
+    bool dllsPresent = true;
+    for (const auto& d : e.dlls)
+    {
+        dlls.push_back(toUtf8(d));
+        dllsPresent = dllsPresent && fs::is_regular_file(d, ec);
+    }
+    json exts = json::array();
+    for (const auto& x : e.extensions)
+    {
+        exts.push_back(toUtf8(x));
+    }
+    return json{{"kind", kind},
+                {"install_dir", jstr(e.installDir.wstring())},
+                {"install_json", e.hasInstallJson},
+                {"runtime_version", jstrOrNull(e.runtimeVersion)},
+                {"modules", std::move(modules)},
+                {"extensions", std::move(exts)},
+                {"dlls", std::move(dlls)},
+                {"dlls_present", dllsPresent}};
+}
+
+// "1.2.10" < "1.10.0": numeric comparison of dot-separated parts; non-numeric parts count as 0.
+bool versionLess(std::wstring_view a, std::wstring_view b)
+{
+    const auto parts = [](std::wstring_view v) {
+        std::vector<unsigned long> p;
+        size_t pos = 0;
+        while (pos <= v.size())
+        {
+            const size_t next = std::min(v.find(L'.', pos), v.size());
+            p.push_back(std::wcstoul(std::wstring(v.substr(pos, next - pos)).c_str(), nullptr, 10));
+            pos = next + 1;
+        }
+        return p;
+    };
+    auto pa = parts(a), pb = parts(b);
+    const size_t n = std::max(pa.size(), pb.size());
+    pa.resize(n, 0);
+    pb.resize(n, 0);
+    return pa < pb;
+}
+
+// uninstall --orphans: removes our decoder registrations that no install.json records (CLSID key and
+// WIC category instance). Extension keys written by such a registration cannot be restored (no backup):
+// they are left as they are and reported.
+int cmdUninstallOrphans(const Options& o, const Context& c)
+{
+    if (o.all || !o.modules.empty())
+    {
+        return badArguments(L"--orphans s'utilise seul");
+    }
+    if (needsElevation(c))
+    {
+        return finish(elevationRequired());
+    }
+    installer::Installer inst(c.root, c.stateFile);
+    if (Result r = openState(inst, c); !r.ok)
+    {
+        return finish(r);
+    }
+    std::vector<RegisteredInstall> targets;
+    for (auto& e : scanRegistrations(c, inst.state(), targets))
+    {
+        if (!e.hasInstallJson)
+        {
+            targets.push_back(std::move(e));
+        }
+    }
+    Result r;
+    json removed = json::array();
+    for (const auto& e : targets)
+    {
+        for (const auto& clsid : e.clsids)
+        {
+            HRESULT hr = reg::deleteTree(c.root, reg::Hive::Classes, L"CLSID\\" + clsid);
+            if (SUCCEEDED(hr))
+            {
+                hr = reg::deleteTree(c.root, reg::Hive::Classes,
+                                     L"CLSID\\" + std::wstring(registration::kDecoderCategory) + L"\\Instance\\" + clsid);
+            }
+            if (FAILED(hr))
+            {
+                return finish(fromHresult(hr, L"suppression de " + clsid));
+            }
+            removed.push_back(toUtf8(clsid));
+            out(L"removed " + clsid + L" (" + e.installDir.wstring() + L")");
+        }
+    }
+    if (!removed.empty() && c.root.isSystem())
+    {
+        registration::notifyShell();
+    }
+    r.message = removed.empty() ? L"Aucun enregistrement orphelin."
+                                : std::format(L"{} décodeur(s) orphelin(s) retiré(s).", removed.size());
+    r.extra["removed"] = std::move(removed);
+    return finish(r);
+}
+
+int cmdStatus(const Options& o, const Context& c)
+{
+    installer::Installer inst(c.root, c.stateFile);
+    if (Result r = openState(inst, c); !r.ok)
+    {
+        return finish(r);
+    }
+    std::map<std::wstring, std::vector<registration::WicDecoderEntry>> byExt;
+    const HRESULT wicHr = registration::wicDecodersByExtension(byExt);
+
+    // Samples for wic_choice: --samples, else <install dir>\samples.
+    std::vector<fs::path> samples;
+    {
+        std::error_code ec;
+        const fs::path dir = o.samplesDir ? *o.samplesDir : c.installDir / L"samples";
+        for (auto it = fs::directory_iterator(dir, ec); !ec && it != fs::directory_iterator(); it.increment(ec))
+        {
+            if (it->is_regular_file(ec))
+            {
+                samples.push_back(it->path());
+            }
+        }
+        std::ranges::sort(samples);
+    }
+    auto co = wil::CoInitializeEx(COINIT_MULTITHREADED);
+    auto factory = wil::CoCreateInstanceNoThrow<IWICImagingFactory>(CLSID_WICImagingFactory);
+
+    const auto& state = inst.state();
+    json j{{"schema", kSchema}, {"version", OMNI_VERSION}};
+    if (state.runtime)
+    {
+        j["runtime"] = json{{"installed", true}, {"path", jstr(state.runtime->path)}, {"version", jstr(state.runtime->version)}};
+    }
+    else
+    {
+        j["runtime"] = json{{"installed", false}, {"path", nullptr}, {"version", nullptr}};
+    }
+    // Runtime older than this CLI's package, and this CLI is not the runtime's own copy: the app offers
+    // "Mettre à jour" (runtime install --from <package>).
+    const bool runningFromRuntime = state.runtime && isInside(c.exeDir, fs::path(state.runtime->path));
+    j["runtime"]["update_available"] =
+        state.runtime && !runningFromRuntime && versionLess(state.runtime->version, toUtf16(OMNI_VERSION));
+    j["runtime"]["running_from_runtime"] = runningFromRuntime;
+
+    // Earlier installations registered from another folder, and orphans of the current folder.
+    {
+        std::vector<RegisteredInstall> orphans;
+        const auto others = scanRegistrations(c, state, orphans);
+        j["other_installs"] = json::array();
+        for (const auto& e : others)
+        {
+            j["other_installs"].push_back(registeredInstallJson(e, e.hasInstallJson ? "previous" : "orphan"));
+            out(L"other install : " + e.installDir.wstring() + (e.hasInstallJson ? L"" : L" (no install.json)"));
+        }
+        for (const auto& e : orphans)
+        {
+            j["other_installs"].push_back(registeredInstallJson(e, "orphan"));
+            out(L"orphan        : decoders registered from " + e.installDir.wstring() + L" but not in install.json");
+        }
+    }
+    j["install_dir"] = jstr(c.installDir.wstring());
+    j["root"] = jstr(c.root.id());
+    j["wic_inventory"] = SUCCEEDED(wicHr);
+    j["modules"] = json::array();
+
+    for (const auto& m : formats::kModules)
+    {
+        const auto dll = findDll(c.moduleDirs, m);
+        const installer::ModuleState* ms = state.module(m.id);
+        std::vector<std::wstring> defaults;
+        if (dll && m.isWic)
+        {
+            defaults = SUCCEEDED(wicHr) ? registration::defaultExtensionsForMachine(m.id, dll->wstring(), byExt)
+                                        : registration::defaultExtensions(m.id, dll->wstring());
+        }
+        json jm{{"id", std::string(m.id)},
+                {"name", nullptr},
+                {"dll", jstr(m.dll)},
+                {"present", dll.has_value()},
+                {"installed", ms != nullptr},
+                {"wic", m.isWic},
+                {"formats", json::array()}};
+        std::wstring moduleName;
+        out(std::format(L"{} ({}): {}{}", toUtf16(m.id), m.dll, dll ? L"present" : L"absent", ms ? L", installed" : L""));
+        for (const auto& f : formats::kAll)
+        {
+            if (f.module != m.id)
+            {
+                continue;
+            }
+            moduleName += (moduleName.empty() ? L"" : L", ") + std::wstring(f.name);
+            const bool available = dll && f.implemented && registration::formatAvailable(f, dll->wstring());
+            json jf{{"id", std::string(f.id)},
+                    {"name", jstr(f.name)},
+                    {"implemented", f.implemented},
+                    {"available", available},
+                    {"extensions", json::array()}};
+            for (const auto e16 : f.extensions)
+            {
+                const std::wstring e = lower(std::wstring(e16));
+                std::wstring windowsDecoder;
+                if (const auto it = byExt.find(e); it != byExt.end())
+                {
+                    const auto other = std::ranges::find_if(it->second, [](const auto& d) { return !d.ours && d.works; });
+                    if (other != it->second.end())
+                    {
+                        windowsDecoder = other->name;
+                    }
+                }
+                std::wstring choice;
+                std::optional<fs::path> sample = sampleFor(samples, e);
+                if (sample && factory)
+                {
+                    choice = wicChoice(factory.get(), *sample);
+                }
+                const bool isDefault = dll ? std::ranges::find(defaults, e) != defaults.end()
+                                           : (f.enabledByDefault && f.implemented);
+                const bool selected = ms && std::ranges::find(ms->extensions, e) != ms->extensions.end();
+                jf["extensions"].push_back(json{{"ext", toUtf8(e)},
+                                                {"default", isDefault},
+                                                {"selected", selected},
+                                                {"windows_decoder", jstrOrNull(windowsDecoder)},
+                                                {"wic_choice", jstrOrNull(choice)},
+                                                {"wic_choice_sample", sample ? jstr(sample->wstring()) : json(nullptr)}});
+                out(std::format(L"  {:<8} {}{}  windows: {}  wic: {}", e, selected ? L"[x]" : L"[ ]",
+                                isDefault ? L" (default)" : L"", windowsDecoder.empty() ? L"-" : windowsDecoder,
+                                choice.empty() ? (sample ? L"(none)" : L"(no sample)") : choice));
+            }
+            jm["formats"].push_back(std::move(jf));
+        }
+        jm["name"] = jstr(moduleName);
+        j["modules"].push_back(std::move(jm));
+    }
+    j["icons"] = json{{"enabled", false}};
+    if (g_json)
+    {
+        printJson(j);
+    }
     return kExitOk;
 }
 
-// Decoders WIC knows for each extension (real machine only: WIC reads HKLM).
+// ---------------------------------------------------------------------------------------------
+// doctor
+
+const char* severityName(installer::Severity s)
+{
+    switch (s)
+    {
+    case installer::Severity::Error:
+        return "error";
+    case installer::Severity::Warning:
+        return "warning";
+    default:
+        return "info";
+    }
+}
 
 int cmdDoctor(const Context& c)
 {
     installer::Installer inst(c.root, c.stateFile);
-    if (const HRESULT hr = inst.open(); FAILED(hr))
+    if (Result r = openState(inst, c); !r.ok)
     {
-        err(L"cannot use " + c.stateFile.wstring() + L": " + failure(hr));
+        if (g_json)
+        {
+            printJson(json{{"schema", kSchema},
+                           {"ok", false},
+                           {"error", r.error},
+                           {"issues", json::array({json{{"severity", "error"},
+                                                        {"code", r.error},
+                                                        {"message", toUtf8(r.message)},
+                                                        {"ext", nullptr}}})}});
+        }
+        else
+        {
+            err(r.message);
+        }
         return kExitFailed;
     }
     out(L"root          : " + c.root.id());
     out(L"install.json  : " + c.stateFile.wstring() + (inst.state().modules.empty() ? L" (nothing installed)" : L""));
+    if (inst.state().runtime)
+    {
+        out(L"runtime       : " + inst.state().runtime->path + L" (" + inst.state().runtime->version + L")");
+    }
     for (const auto& m : inst.state().modules)
     {
         std::wstring exts;
@@ -519,18 +1872,55 @@ int cmdDoctor(const Context& c)
     std::vector<installer::Issue> issues;
     if (const HRESULT hr = inst.check(issues); FAILED(hr))
     {
-        err(L"check failed: " + failure(hr));
-        return kExitFailed;
+        issues.push_back(installer::Issue{L"check failed: " + toUtf16(hresultToString(hr)), "check_failed",
+                                          installer::Severity::Error, L"",
+                                          L"vérification impossible : " + toUtf16(hresultToString(hr))});
+    }
+    if (inst.state().modules.empty())
+    {
+        issues.push_back(installer::Issue{L"nothing installed", "nothing_installed", installer::Severity::Info, L"",
+                                          L"Aucun module n'est installé."});
+    }
+    {
+        std::vector<RegisteredInstall> orphans;
+        for (const auto& e : scanRegistrations(c, inst.state(), orphans))
+        {
+            std::wstring mods;
+            for (const auto& m : e.modules)
+            {
+                mods += (mods.empty() ? L"" : L", ") + toUtf16(m);
+            }
+            issues.push_back(installer::Issue{
+                L"decoders registered from another folder: " + e.installDir.wstring(),
+                e.hasInstallJson ? "other_install" : "orphan_registration", installer::Severity::Warning, L"",
+                e.hasInstallJson
+                    ? L"Une autre installation d'OmniCodec est enregistrée depuis " + e.installDir.wstring() + L" (" +
+                          mods + L") : la retirer ou la reprendre dans l'installation actuelle."
+                    : L"Des décodeurs OmniCodec (" + mods + L") sont enregistrés depuis " + e.installDir.wstring() +
+                          L" sans install.json : `omnicodec uninstall --orphans` les retire."});
+        }
+        for (const auto& e : orphans)
+        {
+            issues.push_back(installer::Issue{
+                L"decoders registered from the install dir but missing from install.json", "orphan_registration",
+                installer::Severity::Warning, L"",
+                L"Des décodeurs OmniCodec sont enregistrés depuis " + e.installDir.wstring() +
+                    L" sans figurer dans install.json : `omnicodec uninstall --orphans` les retire."});
+        }
     }
 
     if (c.root.isSystem() && !inst.state().modules.empty())
     {
-        // Which decoders WIC sees for our extensions: ours must be there; others are conflicts.
-        try
+        // Which decoders WIC sees for our extensions: ours must be there; others are reported.
+        std::map<std::wstring, std::vector<registration::WicDecoderEntry>> byExt;
+        if (const HRESULT hr = registration::wicDecodersByExtension(byExt); FAILED(hr))
         {
-            auto co = wil::CoInitializeEx(COINIT_MULTITHREADED);
-            std::map<std::wstring, std::vector<registration::WicDecoderEntry>> byExt;
-            THROW_IF_FAILED(registration::wicDecodersByExtension(byExt));
+            issues.push_back(installer::Issue{L"WIC enumeration failed: " + toUtf16(hresultToString(hr)), "wic_enum_failed",
+                                              installer::Severity::Error, L"",
+                                              L"énumération WIC impossible : " + toUtf16(hresultToString(hr))});
+        }
+        else
+        {
             for (const auto& m : inst.state().modules)
             {
                 for (const auto& e : m.extensions)
@@ -546,25 +1936,26 @@ int cmdDoctor(const Context& c)
                             if (f != nullptr && IsEqualCLSID(d.clsid, f->clsid))
                             {
                                 ours = true;
+                                continue;
                             }
-                            else
-                            {
-                                others += (others.empty() ? L"" : L", ") + d.name + (d.works ? L"" : L" (does not start)");
-                            }
+                            others += (others.empty() ? L"" : L", ") + d.name + (d.works ? L"" : L" (does not start)");
+                            issues.push_back(installer::Issue{
+                                e + L": also decoded by " + d.name + (d.works ? L"" : L" (does not start)"),
+                                d.works ? "other_decoder" : "other_decoder_broken", installer::Severity::Info, e,
+                                std::format(L"{} : autre décodeur WIC « {} »{}", e, d.name,
+                                            d.works ? L"" : L" (ne démarre pas)")});
                         }
                     }
                     out(std::format(L"  {:<8} WIC: {}{}", e, ours ? L"OmniCodec" : L"OmniCodec NOT SEEN",
                                     others.empty() ? L"" : L"; also: " + others));
                     if (!ours)
                     {
-                        issues.push_back(installer::Issue{e + L": WIC does not list the OmniCodec decoder"});
+                        issues.push_back(installer::Issue{e + L": WIC does not list the OmniCodec decoder", "wic_not_listed",
+                                                          installer::Severity::Error, e,
+                                                          e + L" : WIC ne liste pas le décodeur OmniCodec"});
                     }
                 }
             }
-        }
-        catch (...)
-        {
-            issues.push_back(installer::Issue{L"WIC enumeration failed: " + toUtf16(hresultToString(wil::ResultFromCaughtException()))});
         }
     }
     else if (!c.root.isSystem())
@@ -572,12 +1963,272 @@ int cmdDoctor(const Context& c)
         out(L"WIC check     : skipped (test root: WIC reads the real machine only)");
     }
 
+    size_t problems = 0;
+    json ji = json::array();
     for (const auto& i : issues)
     {
-        out(L"problem: " + i.text);
+        const bool problem = i.severity != installer::Severity::Info;
+        problems += problem ? 1 : 0;
+        if (problem)
+        {
+            out(L"problem: " + i.text);
+        }
+        ji.push_back(json{{"severity", severityName(i.severity)},
+                          {"code", i.code.empty() ? std::string("other") : i.code},
+                          {"message", toUtf8(i.messageFr.empty() ? i.text : i.messageFr)},
+                          {"ext", jstrOrNull(i.extension)}});
     }
-    out(issues.empty() ? L"doctor: OK" : std::format(L"doctor: {} problem(s)", issues.size()));
-    return issues.empty() ? kExitOk : kExitProblems;
+    out(problems == 0 ? std::wstring(L"doctor: OK") : std::format(L"doctor: {} problem(s)", problems));
+    if (g_json)
+    {
+        printJson(json{{"schema", kSchema}, {"ok", problems == 0}, {"issues", ji}});
+    }
+    return problems == 0 ? kExitOk : kExitFailed;
+}
+
+// ---------------------------------------------------------------------------------------------
+// fetch: guided retrieval of an external component (app/omnicodec/fetch.h). Never runs the file.
+
+std::wstring firstModuleDir(const Context& c)
+{
+    std::error_code ec;
+    for (const auto& d : c.moduleDirs)
+    {
+        if (fs::is_directory(d, ec))
+        {
+            return d.wstring();
+        }
+    }
+    return {};
+}
+
+json sdkJson(const cli::fetch::Sdk& s, const cli::fetch::Installed& inst)
+{
+    json patterns = json::array();
+    for (const auto& p : s.patterns)
+    {
+        patterns.push_back(toUtf8(p));
+    }
+    return json{{"id", s.id},
+                {"name", jstr(s.name)},
+                {"page", jstr(s.page)},
+                {"patterns", std::move(patterns)},
+                {"publisher", jstr(s.publisher)},
+                {"action", s.action},
+                {"modules", s.modules},
+                {"installed", inst.installed},
+                {"detail", jstrOrNull(inst.detail)}};
+}
+
+// Checks a downloaded file: Authenticode signature, signer, SHA-256.
+Result verifyDownload(const cli::fetch::Sdk& sdk, const fs::path& file, bool foundExisting)
+{
+    std::error_code ec;
+    if (!fs::is_regular_file(file, ec))
+    {
+        return failed("file_not_found", L"Fichier introuvable : " + file.wstring());
+    }
+    progress(0.8, L"Vérification de la signature de " + file.filename().wstring());
+    const auto sig = cli::fetch::verifySignature(file);
+    const bool publisherOk = sig.signedValid && cli::fetch::publisherMatches(sig.signer, sdk.publisher);
+    const std::wstring hash = cli::fetch::sha256(file);
+
+    Result r;
+    if (!sig.signedValid)
+    {
+        r = failed("signature_invalid", L"« " + file.filename().wstring() +
+                                            L" » n'a pas de signature numérique valide : il n'est pas utilisé. "
+                                            L"Téléchargez-le de nouveau depuis la page officielle.");
+    }
+    else if (!publisherOk)
+    {
+        r = failed("publisher_mismatch", L"« " + file.filename().wstring() + L" » est signé par « " + sig.signer +
+                                             L" », pas par l'éditeur attendu (« " + sdk.publisher +
+                                             L" ») : il n'est pas utilisé.");
+    }
+    else
+    {
+        r.message = L"« " + file.filename().wstring() + L" » vérifié : signé par « " + sig.signer + L" ».";
+    }
+    r.extra["sdk"] = sdk.id;
+    r.extra["file"] = jstr(file.wstring());
+    r.extra["found_existing"] = foundExisting;
+    r.extra["size"] = static_cast<uint64_t>(fs::file_size(file, ec));
+    r.extra["sha256"] = jstrOrNull(hash);
+    r.extra["signature"] = json{{"valid", sig.signedValid},
+                                {"status", std::format("0x{:08X}", static_cast<uint32_t>(sig.status))},
+                                {"signer", jstrOrNull(sig.signer)},
+                                {"expected_publisher", jstr(sdk.publisher)},
+                                {"publisher_ok", publisherOk}};
+    r.extra["next"] = r.ok ? json{{"action", sdk.action}, {"path", jstr(file.wstring())}} : json(nullptr);
+    progress(1.0, r.ok ? L"Fichier vérifié" : L"Fichier refusé");
+    return r;
+}
+
+int cmdFetch(const Options& o)
+{
+    const Context c = makeContext(o);
+    const std::wstring moduleDir = firstModuleDir(c);
+    if (o.list)
+    {
+        if (!o.positional.empty())
+        {
+            return badArguments(L"fetch --list : aucun autre argument attendu");
+        }
+        Result r;
+        r.extra["sdks"] = json::array();
+        for (const auto& s : cli::fetch::catalog())
+        {
+            const auto inst = cli::fetch::installedState(s, moduleDir);
+            out(std::format(L"{:<12} {}  {}", toUtf16(s.id), inst.installed ? L"installé    " : L"non installé", s.name));
+            r.extra["sdks"].push_back(sdkJson(s, inst));
+        }
+        return finish(r);
+    }
+    if (o.positional.size() != 1)
+    {
+        return badArguments(L"fetch : nom du composant attendu (omnicodec fetch --list)");
+    }
+    const std::string id = toUtf8(lower(o.positional.front()));
+    const cli::fetch::Sdk* sdk = cli::fetch::find(id);
+    if (sdk == nullptr)
+    {
+        return badArguments(L"fetch : composant inconnu « " + o.positional.front() + L" » (omnicodec fetch --list)",
+                            "unknown_sdk");
+    }
+
+    // Manual choice of the file (app: "Choisir le fichier…").
+    if (o.fetchFile)
+    {
+        return finish(verifyDownload(*sdk, *o.fetchFile, false));
+    }
+
+    const auto inst = cli::fetch::installedState(*sdk, moduleDir);
+    if (inst.installed)
+    {
+        Result r;
+        r.message = sdk->name + L" est déjà installé (" + inst.detail + L").";
+        r.extra["sdk"] = sdk->id;
+        r.extra["already_installed"] = true;
+        r.extra["detail"] = jstr(inst.detail);
+        r.extra["next"] = nullptr;
+        return finish(r);
+    }
+
+    const std::optional<fs::path> dir = o.downloadsDir ? o.downloadsDir : cli::fetch::downloadsFolder();
+    std::error_code ec;
+    if (!dir || !fs::is_directory(*dir, ec))
+    {
+        return finish(failed("downloads_not_found", L"Dossier Téléchargements introuvable : choisissez le fichier "
+                                                    L"à la main."));
+    }
+
+    // A matching file already downloaded (and complete) is used directly.
+    if (const auto existing = cli::fetch::candidates(*dir, *sdk);
+        !existing.empty() && cli::fetch::noWriter(existing.front()))
+    {
+        return finish(verifyDownload(*sdk, existing.front(), true));
+    }
+
+    if (!o.noOpen)
+    {
+        ShellExecuteW(nullptr, L"open", sdk->page.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }
+    out(L"En attente du téléchargement dans " + dir->wstring() + L" (" + sdk->patterns.front() + L")…");
+    progress(0.1, L"En attente du téléchargement de " + sdk->name + L" dans " + dir->wstring());
+
+    // Complete = not a temporary name, same non-zero size on two consecutive polls, no writer.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(o.timeoutSeconds);
+    fs::path watched;
+    uintmax_t lastSize = 0;
+    int stablePolls = 0;
+    while (std::chrono::steady_clock::now() < deadline)
+    {
+        Sleep(1000);
+        const auto found = cli::fetch::candidates(*dir, *sdk);
+        if (found.empty())
+        {
+            continue;
+        }
+        const uintmax_t size = fs::file_size(found.front(), ec);
+        if (ec || size == 0 || found.front() != watched || size != lastSize)
+        {
+            if (found.front() != watched)
+            {
+                progress(0.5, L"Téléchargement détecté : " + found.front().filename().wstring());
+            }
+            watched = found.front();
+            lastSize = ec ? 0 : size;
+            stablePolls = 0;
+            continue;
+        }
+        if (++stablePolls >= 2 && cli::fetch::noWriter(watched))
+        {
+            return finish(verifyDownload(*sdk, watched, false));
+        }
+    }
+    Result r = failed("timeout", L"Aucun téléchargement de " + sdk->name + L" terminé dans " + dir->wstring() +
+                                     L" : réessayez ou choisissez le fichier à la main.");
+    r.extra["sdk"] = sdk->id;
+    return finish(r);
+}
+
+// ---------------------------------------------------------------------------------------------
+// clear-cache
+
+int cmdClearCache(const Options& o)
+{
+    const bool real = !o.cacheDir.has_value();
+    const fs::path dir = real ? cli::localAppDataDir() / L"Microsoft" / L"Windows" / L"Explorer" : *o.cacheDir;
+    cli::CacheReport rep;
+    if (const HRESULT hr = cli::clearThumbnailCache(dir, real, o.restartExplorer, rep); FAILED(hr))
+    {
+        return finish(fromHresult(hr, L"vidage du cache des miniatures"));
+    }
+    Result r;
+    const auto arr = [](const std::vector<std::wstring>& v) {
+        json a = json::array();
+        for (const auto& s : v)
+        {
+            a.push_back(toUtf8(s));
+        }
+        return a;
+    };
+    r.extra["cache_dir"] = jstr(rep.cacheDir);
+    r.extra["handler"] = json{{"run", rep.handlerRun},
+                              {"clsid", jstrOrNull(rep.handlerClsid)},
+                              {"result", hresultToString(rep.handlerResult)},
+                              {"space_bytes", rep.handlerSpace}};
+    r.extra["deleted"] = arr(rep.deleted);
+    r.extra["locked"] = arr(rep.locked);
+    r.extra["explorer_restarted"] = rep.explorerRestarted;
+    r.extra["restart_explorer_needed"] = !rep.locked.empty();
+    out(L"cache folder  : " + rep.cacheDir);
+    if (real)
+    {
+        out(L"cleanup handler: " + (rep.handlerRun ? rep.handlerClsid + L" -> " + toUtf16(hresultToString(rep.handlerResult))
+                                                   : std::wstring(L"not run (") + toUtf16(hresultToString(rep.handlerResult)) + L")"));
+    }
+    out(std::format(L"deleted       : {} file(s); still locked: {}", rep.deleted.size(), rep.locked.size()));
+    if (rep.locked.empty())
+    {
+        r.message = L"Cache des miniatures vidé.";
+    }
+    else
+    {
+        r.message = std::format(L"Cache des miniatures vidé en partie : {} fichier(s) restent ouverts par l'Explorateur. "
+                                L"Redémarrez l'Explorateur (--restart-explorer) ou fermez la session pour finir.",
+                                rep.locked.size());
+    }
+    if (rep.explorerRestarted)
+    {
+        r.message += L" L'Explorateur a été redémarré.";
+    }
+    else if (o.restartExplorer && FAILED(rep.restartResult))
+    {
+        r.message += L" Le redémarrage de l'Explorateur a échoué (" + toUtf16(hresultToString(rep.restartResult)) + L").";
+    }
+    return finish(r);
 }
 
 } // namespace
@@ -586,33 +2237,67 @@ int wmain(int argc, wchar_t** argv)
 try
 {
     Options o;
-    if (!parse(argc, argv, o))
+    for (int i = 1; i < argc; ++i)
     {
-        usage();
-        return kExitUsage;
+        if (std::wstring_view(argv[i]) == L"--json")
+        {
+            g_json = true; // so that argument errors are JSON too
+        }
+    }
+    if (const std::wstring problem = parse(argc, argv, o); !problem.empty())
+    {
+        return badArguments(problem);
     }
     if (o.command == L"list")
     {
         return cmdList();
+    }
+    if (o.command == L"fetch")
+    {
+        return cmdFetch(o);
+    }
+    if (o.command == L"cleanup-after")
+    {
+        return cmdCleanupAfter(o);
+    }
+    if (o.command == L"clear-cache")
+    {
+        return cmdClearCache(o);
     }
     const Context c = makeContext(o);
     if (o.command == L"install")
     {
         return cmdInstall(o, c);
     }
+    if (o.command == L"uninstall" && o.orphans)
+    {
+        return cmdUninstallOrphans(o, c);
+    }
     if (o.command == L"uninstall")
     {
-        return cmdUninstall(o, c);
+        return cmdUninstall(o, c, argc, argv);
     }
     if (o.command == L"doctor")
     {
         return cmdDoctor(c);
     }
-    usage();
-    return kExitUsage;
+    if (o.command == L"status")
+    {
+        return cmdStatus(o, c);
+    }
+    if (o.command == L"runtime install")
+    {
+        return cmdRuntimeInstall(o, c);
+    }
+    return badArguments(L"commande inconnue : " + o.command);
 }
 catch (...)
 {
-    err(L"error: " + toUtf16(hresultToString(wil::ResultFromCaughtException())));
+    const HRESULT hr = wil::ResultFromCaughtException();
+    if (g_json)
+    {
+        return finish(fromHresult(hr, L"erreur inattendue"));
+    }
+    err(L"error: " + toUtf16(hresultToString(hr)));
     return kExitFailed;
 }

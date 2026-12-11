@@ -1,6 +1,7 @@
 add_library(omni_core STATIC
     src/buffered_reader.cpp
     src/com_module.cpp
+    src/external_tools.cpp
     src/image.cpp
     src/installer.cpp
     src/registration.cpp

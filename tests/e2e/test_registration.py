@@ -208,7 +208,7 @@ def main() -> int:
 
         # 5. Another program takes over .pcx in KindMap after us.
         set_value(KINDMAP, ".pcx", "other-program")
-        res = run("doctor", code=4)
+        res = run("doctor", code=1)
         expect("changed by another program" in res.stdout and ".pcx" in res.stdout, "doctor reports the changed value")
 
         # 6. Uninstall: everything back, except the value the other program owns now.

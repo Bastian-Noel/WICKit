@@ -87,7 +87,7 @@ def main() -> int:
     delete_tree(ROOT)
     try:
         # 1. Refusals: nothing written.
-        res = run("install", "--modules", "layers", "--ext", "+.nope", code=1)
+        res = run("install", "--modules", "layers", "--ext", "+.nope", code=2)
         expect("unknown extension" in res.stderr, "refusal explains why")
         expect(subkeys(ROOT) is None, "nothing written after the refusals")
 

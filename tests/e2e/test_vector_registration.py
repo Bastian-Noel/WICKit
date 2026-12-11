@@ -77,7 +77,7 @@ def main() -> int:
     try:
         # 1. Formats without a decoder yet: refused, nothing written.
         for ext in (".eps", ".ai"):
-            run("install", "--modules", "vector", "--ext", f"+{ext}", code=1)
+            run("install", "--modules", "vector", "--ext", f"+{ext}", code=2)
             expect(subkeys(ROOT) is None, f"{ext}: nothing written after the refusal")
 
         # 2. Default selection: SVG skipped only if the decoder Windows picks for an SVG works.

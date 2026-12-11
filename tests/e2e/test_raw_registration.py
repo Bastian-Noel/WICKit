@@ -93,10 +93,10 @@ def main() -> int:
     delete_tree(ROOT)
     try:
         # 1. Unknown extension: refused, nothing written.
-        res = run("install", "--modules", "raw", "--ext", "+.nope", code=1)
+        res = run("install", "--modules", "raw", "--ext", "+.nope", code=2)
         expect("unknown extension" in res.stderr, "refusal explains why")
         expect(subkeys(ROOT) is None, "nothing written after the refusal")
-        res = run("install", "--modules", "raw", "--ext", "+.x3f", code=1)
+        res = run("install", "--modules", "raw", "--ext", "+.x3f", code=2)
         expect(subkeys(ROOT) is None, ".x3f is not ours any more (LibRaw built without X3F)")
 
         # 2. Default selection follows what WIC already decodes on this machine.

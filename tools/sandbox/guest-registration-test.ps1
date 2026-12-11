@@ -8,10 +8,12 @@
       C:\OmniCodec\package  (read-only)  package built by tools\build.ps1
       C:\OmniCodec\input    (read-only)  samples\ (legacy files), web\ (WebP, JPEG XL, FLIF) and targets.json
       C:\OmniCodec\results  (writable)   log, PNG outputs, result.json, done marker
-    Steps: copy package to Program Files, snapshot the registry keys we touch, decode samples
-    before installing, `omnicodec install`, `doctor`, decode samples through WIC (system mode:
-    Windows chooses the decoder), regsvr32 /u then regsvr32, `omnicodec uninstall`, compare
-    the registry with the snapshot.
+    Steps: snapshot the registry keys we touch, `omnicodec runtime install --from <package> --json`
+    (copy to C:\Program Files\OmniCodec + Settings > Apps entry), decode samples before installing,
+    `omnicodec install`, `doctor`, decode samples through WIC (system mode: Windows chooses the
+    decoder), `status --json` (wic_choice with the samples), regsvr32 /u then regsvr32,
+    `omnicodec uninstall --all --json` from the runtime: registry identical to the snapshot, Apps entry
+    and runtime folder gone. Every --json output must parse with ConvertFrom-Json.
     img_web: default selection (an extension Windows already decodes is not taken), then a
     forced install of .webp/.jxl to record which decoder WIC picks when both are registered,
     then removal (Windows' decoder must be back; .flif, which Windows never decodes, stays ours).
@@ -31,6 +33,21 @@ function Test-Check([string]$Name, [bool]$Ok, [string]$Detail = '') {
     $checks.Add([pscustomobject]@{ name = $Name; ok = $Ok; detail = $Detail })
     Write-Log ("[{0}] {1} {2}" -f ($(if ($Ok) { 'OK  ' } else { 'FAIL' }), $Name, $Detail))
 }
+# Runs omnicodec with --json: stdout must be exactly one JSON document (ConvertFrom-Json), stderr is text.
+function Invoke-Json([string]$Exe, [string[]]$Arguments) {
+    $errFile = Join-Path $env:TEMP 'omnicodec-stderr.txt'
+    $out = & $Exe @Arguments '--json' 2> $errFile | Out-String
+    $code = $LASTEXITCODE
+    Write-Log "`$ $(Split-Path $Exe -Leaf) $($Arguments -join ' ') --json  -> exit $code"
+    Write-Log $out.TrimEnd()
+    if (Test-Path $errFile) { Write-Log ((Get-Content $errFile -Raw) + '').TrimEnd() }
+    $doc = $null
+    try { $doc = $out | ConvertFrom-Json -ErrorAction Stop } catch { $doc = $null }
+    Test-Check "json parses: $($Arguments[0]) $($Arguments[1])" ($null -ne $doc) "exit $code"
+    [pscustomobject]@{ Code = $code; Doc = $doc; Output = $out }
+}
+$appsKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\OmniCodec'
+
 function Invoke-Tool([string]$Exe, [string[]]$Arguments) {
     $out = & $Exe @Arguments 2>&1 | Out-String
     $code = $LASTEXITCODE
@@ -69,12 +86,7 @@ function Get-Snapshot([string[]]$Extensions, [string[]]$Clsids) {
 
 Set-Content -Path $log -Value "OmniCodec registration test - $(Get-Date -Format s) - $([Environment]::OSVersion.VersionString)" -Encoding UTF8
 try {
-    New-Item -ItemType Directory -Force $dir, (Join-Path $results 'png') | Out-Null
-    Copy-Item -Recurse -Force 'C:\OmniCodec\package\*' $dir
-    $omnicodec = Join-Path $dir 'tools\omnicodec.exe'
-    $omniprobe = Join-Path $dir 'tools\omniprobe.exe'
-    $dll = Join-Path $dir 'modules\img_legacy.dll'
-    Test-Check 'package copied' ((Test-Path $omnicodec) -and (Test-Path $omniprobe) -and (Test-Path $dll))
+    New-Item -ItemType Directory -Force (Join-Path $results 'png') | Out-Null
 
     # Extensions and CLSIDs of the module, computed on the host from formats.toml.
     $targets = Get-Content 'C:\OmniCodec\input\targets.json' -Raw | ConvertFrom-Json
@@ -84,6 +96,34 @@ try {
 
     $before = Get-Snapshot $exts $clsids
     Set-Content (Join-Path $results 'snapshot-before.txt') $before -Encoding UTF8
+    Test-Check 'before: no Apps entry, no runtime folder' (-not (Test-Path $appsKey) -and -not (Test-Path $dir))
+
+    # Runtime: the package CLI copies itself to Program Files and adds the Settings > Apps entry.
+    $pkgCli = 'C:\OmniCodec\package\tools\omnicodec.exe'
+    $r = Invoke-Json $pkgCli @('list')
+    Test-Check 'list --json' ($r.Code -eq 0 -and @($r.Doc.modules).Count -gt 0)
+    $r = Invoke-Json $pkgCli @('runtime', 'install', '--from', 'C:\OmniCodec\package', '--progress')
+    Test-Check 'runtime install' ($r.Code -eq 0 -and $r.Doc.ok -eq $true -and $null -eq $r.Doc.error) $r.Doc.message
+    Test-Check 'runtime install: path' ($r.Doc.runtime.path -eq $dir) "$($r.Doc.runtime.path)"
+    $omnicodec = Join-Path $dir 'tools\omnicodec.exe'
+    $omniprobe = Join-Path $dir 'tools\omniprobe.exe'
+    $dll = Join-Path $dir 'modules\img_legacy.dll'
+    Test-Check 'package copied' ((Test-Path $omnicodec) -and (Test-Path $omniprobe) -and (Test-Path $dll))
+    $apps = Get-ItemProperty $appsKey -ErrorAction SilentlyContinue
+    Test-Check 'Apps entry present' ($null -ne $apps)
+    if ($apps) {
+        Test-Check 'Apps: DisplayName' ($apps.DisplayName -eq 'OmniCodec') "$($apps.DisplayName)"
+        Test-Check 'Apps: InstallLocation' ($apps.InstallLocation -eq $dir) "$($apps.InstallLocation)"
+        Test-Check 'Apps: UninstallString' ($apps.UninstallString -eq "`"$omnicodec`" uninstall --all --elevate") "$($apps.UninstallString)"
+        Test-Check 'Apps: EstimatedSize (KB)' ($apps.EstimatedSize -gt 0) "$($apps.EstimatedSize)"
+        Test-Check 'Apps: NoModify' ($apps.NoModify -eq 1)
+        Test-Check 'Apps: DisplayVersion, Publisher' ($apps.DisplayVersion -and $apps.Publisher) "$($apps.DisplayVersion) / $($apps.Publisher)"
+    }
+    # What Settings > Apps lists (the Uninstall key read through PowerShell's package provider when available).
+    $pkg = Get-Package -Name 'OmniCodec' -ProviderName Programs -ErrorAction SilentlyContinue
+    Write-Log "Get-Package Programs: $(if ($pkg) { "$($pkg.Name) $($pkg.Version)" } else { 'not listed / provider missing' })"
+    $r = Invoke-Json $omnicodec @('runtime', 'install', '--from', 'C:\OmniCodec\package')
+    Test-Check 'runtime install again: nothing copied' ($r.Code -eq 0 -and @($r.Doc.files.copied).Count -eq 0) "$(@($r.Doc.files.copied) -join ', ')"
 
     $samples = @(Get-ChildItem 'C:\OmniCodec\input\samples' -File)
     Test-Check 'samples present' ($samples.Count -gt 0) "$($samples.Count) files"
@@ -144,11 +184,16 @@ try {
         Write-Log "before install: $e decoded by Windows: $($webExtTaken[$e])"
     }
 
-    $r = Invoke-Tool $omnicodec @('install')
-    Test-Check 'omnicodec install' ($r.Code -eq 0)
+    $r = Invoke-Json $omnicodec @('install')
+    Test-Check 'omnicodec install' ($r.Code -eq 0 -and $r.Doc.ok -eq $true -and @($r.Doc.changed).Count -gt 0) "$(@($r.Doc.changed).Count) extensions"
     Test-Check 'install.json written' (Test-Path (Join-Path $dir 'install.json'))
     $r = Invoke-Tool $omnicodec @('doctor')
     Test-Check 'doctor after install' ($r.Code -eq 0 -and $r.Output -match 'doctor: OK')
+    $r = Invoke-Json $omnicodec @('doctor')
+    Test-Check 'doctor --json ok' ($r.Code -eq 0 -and $r.Doc.ok -eq $true) "$(@($r.Doc.issues | Where-Object severity -ne 'info' | ForEach-Object message) -join '; ')"
+    $installed = Get-Content (Join-Path $dir 'install.json') -Raw | ConvertFrom-Json
+    $badDll = @($installed.modules | Where-Object { -not $_.dll.StartsWith($dir) })
+    Test-Check 'registered DLLs are in Program Files' ($badDll.Count -eq 0) "$(@($badDll | ForEach-Object dll) -join ', ')"
 
     foreach ($s in $samples) {
         $png = Join-Path $results "png\$($s.Name).png"
@@ -162,6 +207,19 @@ try {
         $now = if ($r.Output -match 'decoder\s*:\s*(.+)') { $Matches[1].Trim() } else { "exit $($r.Code)" }
         Test-Check "Windows keeps $($w.Name)" ($now -eq $windowsDecoder[$w.FullName]) "$now"
     }
+
+    # status --json: wic_choice through the samples (same mechanism as omniprobe's system mode).
+    $statusSamples = Join-Path $env:TEMP 'omnicodec-status-samples'
+    New-Item -ItemType Directory -Force $statusSamples | Out-Null
+    @($samples) + @(Get-ChildItem 'C:\OmniCodec\input\web' -File -ErrorAction SilentlyContinue) | Copy-Item -Destination $statusSamples -Force
+    $r = Invoke-Json $omnicodec @('status', '--samples', $statusSamples)
+    $s = $r.Doc
+    Test-Check 'status --json' ($r.Code -eq 0 -and $s.schema -eq 1 -and $s.runtime.installed -eq $true -and $s.runtime.path -eq $dir) "$($s.runtime.path)"
+    Test-Check 'status: icons' ($s.icons.enabled -eq $false)
+    $extsJson = @($s.modules | ForEach-Object { $_.formats } | ForEach-Object { $_.extensions })
+    $legacyChoice = @($extsJson | Where-Object { $_.selected -and $_.wic_choice_sample -and $_.ext -in '.tga', '.pcx', '.pbm', '.pgm', '.ppm', '.pam', '.xpm' })
+    Test-Check 'status: wic_choice is OmniCodec for selected legacy extensions' ($legacyChoice.Count -gt 0 -and @($legacyChoice | Where-Object { $_.wic_choice -notmatch 'OmniCodec' }).Count -eq 0) "$(@($legacyChoice | ForEach-Object { "$($_.ext)=$($_.wic_choice)" }) -join ' ')"
+    foreach ($e in $extsJson | Where-Object { $_.wic_choice_sample }) { Write-Log "status $($e.ext): selected=$($e.selected) default=$($e.default) windows=$($e.windows_decoder) wic=$($e.wic_choice)" }
 
     # img_web, default selection: an extension Windows decodes is left to Windows; the others are ours.
     $state = Get-Content (Join-Path $dir 'install.json') -Raw | ConvertFrom-Json
@@ -228,13 +286,19 @@ try {
     $r = Invoke-Tool $omnicodec @('doctor')
     Test-Check 'doctor after regsvr32' ($r.Code -eq 0 -and $r.Output -match 'doctor: OK')
 
-    $r = Invoke-Tool $omnicodec @('uninstall')
-    Test-Check 'omnicodec uninstall' ($r.Code -eq 0)
+    # What Settings > Apps runs, without --elevate (already elevated here).
+    $r = Invoke-Json $omnicodec @('uninstall', '--all')
+    Test-Check 'omnicodec uninstall --all' ($r.Code -eq 0 -and $r.Doc.ok -eq $true -and $r.Doc.runtime_removed -eq $true) $r.Doc.message
     $after = Get-Snapshot $exts $clsids
     Set-Content (Join-Path $results 'snapshot-after.txt') $after -Encoding UTF8
     Test-Check 'registry identical after uninstall' ($after -eq $before)
+    Test-Check 'Apps entry removed' (-not (Test-Path $appsKey))
     Test-Check 'install.json removed' (-not (Test-Path (Join-Path $dir 'install.json')))
-    $r = Invoke-Tool $omniprobe @($first.FullName)
+    $deadline = (Get-Date).AddSeconds(30)
+    while ((Test-Path $dir) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+    $leftFiles = @(Get-ChildItem $dir -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object FullName)
+    Test-Check 'runtime folder removed' (-not (Test-Path $dir)) "reboot_required=$($r.Doc.reboot_required) left: $($leftFiles -join ', ')"
+    $r = Invoke-Tool 'C:\OmniCodec\package\tools\omniprobe.exe' @($first.FullName)
     Test-Check 'after uninstall: decoder gone' ($r.Code -ne 0) $first.Name
 }
 catch {

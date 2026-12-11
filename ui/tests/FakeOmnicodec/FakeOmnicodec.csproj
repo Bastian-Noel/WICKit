@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Fake omnicodec.exe printing contract JSON (docs/CLI_JSON.md) for the app's tests and screenshots.
+       Never touches the registry. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(OmniTargetFramework)</TargetFramework>
+    <AssemblyName>omnicodec</AssemblyName>
+    <RootNamespace>FakeOmnicodec</RootNamespace>
+  </PropertyGroup>
+</Project>

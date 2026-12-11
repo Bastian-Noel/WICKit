@@ -129,15 +129,26 @@ CATCH_RETURN()
 std::vector<std::wstring> defaultExtensionsForMachine(std::string_view module, std::wstring_view dllPath,
                                                       std::vector<std::pair<std::wstring, std::wstring>>* skipped)
 {
+    std::map<std::wstring, std::vector<WicDecoderEntry>> byExt;
+    if (FAILED(wicDecodersByExtension(byExt)))
+    {
+        if (skipped)
+        {
+            skipped->clear();
+        }
+        return defaultExtensions(module, dllPath);
+    }
+    return defaultExtensionsForMachine(module, dllPath, byExt, skipped);
+}
+
+std::vector<std::wstring> defaultExtensionsForMachine(std::string_view module, std::wstring_view dllPath,
+                                                      const std::map<std::wstring, std::vector<WicDecoderEntry>>& byExt,
+                                                      std::vector<std::pair<std::wstring, std::wstring>>* skipped)
+{
     std::vector<std::wstring> exts = defaultExtensions(module, dllPath);
     if (skipped)
     {
         skipped->clear();
-    }
-    std::map<std::wstring, std::vector<WicDecoderEntry>> byExt;
-    if (FAILED(wicDecodersByExtension(byExt)))
-    {
-        return exts;
     }
     // Extensions of formats declared replace_windows: kept even when Windows has a decoder for them.
     std::vector<std::wstring> replacing;

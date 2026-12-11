@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="OmniCodec.App.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:OmniCodec.App"
+    xmlns:core="using:OmniCodec.Core">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Pill shown next to modules, formats and extensions. One template per kind so that
+                 ThemeResource follows the theme of the element (the theme can change at run time). -->
+            <Style x:Key="BadgeBorderStyle" TargetType="Border">
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="Padding" Value="8,2,8,3" />
+                <Setter Property="Margin" Value="0,2,6,2" />
+                <Setter Property="BorderThickness" Value="1" />
+            </Style>
+            <Style x:Key="BadgeTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            </Style>
+
+            <local:BadgeTemplateSelector x:Key="BadgeSelector">
+                <local:BadgeTemplateSelector.WindowsTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource BadgeBorderStyle}" ToolTipService.ToolTip="{Binding Tooltip}"
+                                Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                            <TextBlock Style="{StaticResource BadgeTextStyle}" Text="{Binding Text}" />
+                        </Border>
+                    </DataTemplate>
+                </local:BadgeTemplateSelector.WindowsTemplate>
+                <local:BadgeTemplateSelector.OmniCodecTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource BadgeBorderStyle}" ToolTipService.ToolTip="{Binding Tooltip}"
+                                Background="{ThemeResource SystemFillColorSuccessBackgroundBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                            <TextBlock Style="{StaticResource BadgeTextStyle}" Text="{Binding Text}" />
+                        </Border>
+                    </DataTemplate>
+                </local:BadgeTemplateSelector.OmniCodecTemplate>
+                <local:BadgeTemplateSelector.MissingTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource BadgeBorderStyle}" ToolTipService.ToolTip="{Binding Tooltip}"
+                                Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                            <TextBlock Style="{StaticResource BadgeTextStyle}" Text="{Binding Text}" />
+                        </Border>
+                    </DataTemplate>
+                </local:BadgeTemplateSelector.MissingTemplate>
+                <local:BadgeTemplateSelector.NeutralTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource BadgeBorderStyle}" ToolTipService.ToolTip="{Binding Tooltip}"
+                                Background="{ThemeResource SystemFillColorNeutralBackgroundBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                            <TextBlock Style="{StaticResource BadgeTextStyle}" Text="{Binding Text}" />
+                        </Border>
+                    </DataTemplate>
+                </local:BadgeTemplateSelector.NeutralTemplate>
+            </local:BadgeTemplateSelector>
+
+            <local:SeverityIconSelector x:Key="SeverityIconSelector">
+                <local:SeverityIconSelector.ErrorTemplate>
+                    <DataTemplate>
+                        <FontIcon Glyph="&#xEB90;" FontSize="20" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                  AutomationProperties.Name="Erreur" />
+                    </DataTemplate>
+                </local:SeverityIconSelector.ErrorTemplate>
+                <local:SeverityIconSelector.WarningTemplate>
+                    <DataTemplate>
+                        <FontIcon Glyph="&#xE7BA;" FontSize="20" Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                  AutomationProperties.Name="Avertissement" />
+                    </DataTemplate>
+                </local:SeverityIconSelector.WarningTemplate>
+                <local:SeverityIconSelector.InfoTemplate>
+                    <DataTemplate>
+                        <FontIcon Glyph="&#xE946;" FontSize="20" Foreground="{ThemeResource SystemFillColorAttentionBrush}"
+                                  AutomationProperties.Name="Information" />
+                    </DataTemplate>
+                </local:SeverityIconSelector.InfoTemplate>
+            </local:SeverityIconSelector>
+
+            <!-- Card used by every page. -->
+            <Style x:Key="CardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
+                <Setter Property="Padding" Value="16" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

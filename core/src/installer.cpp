@@ -160,6 +160,19 @@ try
         s.createdKeys.push_back(CreatedKey{c.at("module").get<std::string>(), u2w(c.at("extension")),
                                            hiveFromJson(c.at("hive")), u2w(c.at("key"))});
     }
+    if (j.contains("runtime") && !j.at("runtime").is_null())
+    {
+        const json& r = j.at("runtime");
+        RuntimeState rt;
+        rt.path = u2w(r.at("path"));
+        rt.version = u2w(r.at("version"));
+        for (const auto& f : r.at("files"))
+        {
+            rt.files.push_back(u2w(f));
+        }
+        rt.appsEntry = OwnedKeyRef{hiveFromJson(r.at("appsEntry").at("hive")), u2w(r.at("appsEntry").at("key"))};
+        s.runtime = std::move(rt);
+    }
     out = std::move(s);
     return S_OK;
 }
@@ -211,6 +224,19 @@ try
                                         {"extension", w2u(c.extension)},
                                         {"hive", reg::hiveName(c.hive)},
                                         {"key", w2u(c.key)}});
+    }
+
+    if (runtime)
+    {
+        json r{{"path", w2u(runtime->path)},
+               {"version", w2u(runtime->version)},
+               {"files", json::array()},
+               {"appsEntry", json{{"hive", reg::hiveName(runtime->appsEntry.hive)}, {"key", w2u(runtime->appsEntry.key)}}}};
+        for (const auto& f : runtime->files)
+        {
+            r["files"].push_back(w2u(f));
+        }
+        j["runtime"] = std::move(r);
     }
 
     if (file.has_parent_path())
@@ -391,7 +417,9 @@ try
         else
         {
             m_warnings.push_back(Issue{where + L": changed by another program since installation, left as is (" +
-                                       (current ? current->describe() : std::wstring(L"absent")) + L")"});
+                                           (current ? current->describe() : std::wstring(L"absent")) + L")",
+                                       "value_changed", Severity::Warning, std::wstring(extension),
+                                       where + L" : modifiée par un autre programme depuis l'installation, laissée telle quelle"});
         }
     }
     std::erase_if(m_state.backups, matches);
@@ -475,6 +503,55 @@ try
 }
 CATCH_RETURN()
 
+HRESULT Installer::applyRuntime(const RuntimeState& runtime, const std::vector<registration::ValueWrite>& entryValues) noexcept
+try
+{
+    // A previous entry (other key name, older version) is deleted first.
+    if (m_state.runtime)
+    {
+        RETURN_IF_FAILED(reg::deleteTree(m_root, m_state.runtime->appsEntry.hive, m_state.runtime->appsEntry.key));
+    }
+    const std::string owner(kRuntimeOwner);
+    const auto prefixes = keyPrefixes(runtime.appsEntry.key);
+    for (size_t i = 0; i + 1 < prefixes.size(); ++i)
+    {
+        bool exists = false;
+        RETURN_IF_FAILED(reg::keyExists(m_root, runtime.appsEntry.hive, prefixes[i], exists));
+        const bool known = std::ranges::any_of(m_state.createdKeys, [&](const CreatedKey& c) {
+            return c.hive == runtime.appsEntry.hive && c.key == prefixes[i];
+        });
+        if (!exists && !known)
+        {
+            m_state.createdKeys.push_back(CreatedKey{owner, L"", runtime.appsEntry.hive, prefixes[i]});
+        }
+    }
+    m_state.runtime = runtime;
+    RETURN_IF_FAILED(m_state.save(m_file));
+    RETURN_IF_FAILED(reg::deleteTree(m_root, runtime.appsEntry.hive, runtime.appsEntry.key));
+    RETURN_IF_FAILED(reg::createKey(m_root, runtime.appsEntry.hive, runtime.appsEntry.key));
+    for (const auto& v : entryValues)
+    {
+        RETURN_IF_FAILED(writeValue(v));
+    }
+    return S_OK;
+}
+CATCH_RETURN()
+
+HRESULT Installer::removeRuntime() noexcept
+try
+{
+    if (!m_state.runtime)
+    {
+        return S_FALSE;
+    }
+    RETURN_IF_FAILED(reg::deleteTree(m_root, m_state.runtime->appsEntry.hive, m_state.runtime->appsEntry.key));
+    RETURN_IF_FAILED(pruneCreatedKeys([](const CreatedKey& c) { return c.module == kRuntimeOwner; }));
+    m_state.runtime.reset();
+    RETURN_IF_FAILED(m_state.save(m_file));
+    return S_OK;
+}
+CATCH_RETURN()
+
 HRESULT Installer::check(std::vector<Issue>& issues) const noexcept
 try
 {
@@ -483,7 +560,9 @@ try
         std::error_code ec;
         if (!std::filesystem::exists(m.dll, ec))
         {
-            issues.push_back(Issue{std::format(L"module {}: DLL missing: {}", toUtf16(m.id), m.dll)});
+            issues.push_back(Issue{std::format(L"module {}: DLL missing: {}", toUtf16(m.id), m.dll), "dll_missing",
+                                   Severity::Error, L"",
+                                   std::format(L"module {} : DLL introuvable : {}", toUtf16(m.id), m.dll)});
         }
         for (const auto& k : m.ownedKeys)
         {
@@ -491,7 +570,8 @@ try
             RETURN_IF_FAILED(reg::keyExists(m_root, k.hive, k.key, exists));
             if (!exists)
             {
-                issues.push_back(Issue{L"key missing: " + m_root.describe(k.hive, k.key)});
+                issues.push_back(Issue{L"key missing: " + m_root.describe(k.hive, k.key), "key_missing", Severity::Error,
+                                       L"", L"clé absente : " + m_root.describe(k.hive, k.key)});
                 continue;
             }
             std::optional<Value> server;
@@ -499,7 +579,9 @@ try
             if (k.key.find(L"\\Instance\\") == std::wstring::npos && (!server || *server != Value::sz(m.dll)))
             {
                 issues.push_back(Issue{L"InprocServer32 does not point to " + m.dll + L": " +
-                                       m_root.describe(k.hive, k.key)});
+                                           m_root.describe(k.hive, k.key),
+                                       "inproc_server_mismatch", Severity::Error, L"",
+                                       L"InprocServer32 ne désigne pas " + m.dll + L" : " + m_root.describe(k.hive, k.key)});
             }
         }
     }
@@ -509,10 +591,38 @@ try
         RETURN_IF_FAILED(reg::readValue(m_root, b.hive, b.key, b.name, current));
         if (!current || *current != b.written)
         {
-            issues.push_back(Issue{m_root.describe(b.hive, b.key) + L" [" + (b.name.empty() ? L"(default)" : b.name) +
-                                   L"]: changed by another program (" +
-                                   (current ? current->describe() : std::wstring(L"absent")) + L", expected " +
-                                   b.written.describe() + L")"});
+            const std::wstring where =
+                m_root.describe(b.hive, b.key) + L" [" + (b.name.empty() ? L"(default)" : b.name) + L"]";
+            issues.push_back(Issue{where + L": changed by another program (" +
+                                       (current ? current->describe() : std::wstring(L"absent")) + L", expected " +
+                                       b.written.describe() + L")",
+                                   "value_changed", Severity::Warning, b.extension,
+                                   where + L" : modifiée par un autre programme (" +
+                                       (current ? current->describe() : std::wstring(L"absente")) + L", attendu " +
+                                       b.written.describe() + L")"});
+        }
+    }
+    if (m_state.runtime)
+    {
+        const RuntimeState& rt = *m_state.runtime;
+        for (const auto& f : rt.files)
+        {
+            std::error_code ec;
+            const std::filesystem::path p = std::filesystem::path(rt.path) / f;
+            if (!std::filesystem::exists(p, ec))
+            {
+                issues.push_back(Issue{L"runtime file missing: " + p.wstring(), "runtime_file_missing", Severity::Error,
+                                       L"", L"fichier du runtime absent : " + p.wstring()});
+            }
+        }
+        bool exists = false;
+        RETURN_IF_FAILED(reg::keyExists(m_root, rt.appsEntry.hive, rt.appsEntry.key, exists));
+        if (!exists)
+        {
+            issues.push_back(Issue{L"Settings > Apps entry missing: " + m_root.describe(rt.appsEntry.hive, rt.appsEntry.key),
+                                   "apps_entry_missing", Severity::Error, L"",
+                                   L"entrée absente de Paramètres › Applications : " +
+                                       m_root.describe(rt.appsEntry.hive, rt.appsEntry.key)});
         }
     }
     return S_OK;

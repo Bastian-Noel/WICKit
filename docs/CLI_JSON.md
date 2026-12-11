@@ -1,0 +1,166 @@
+# Contrat JSON entre `omnicodec.exe` et l'application WinUI 3
+
+L'application ne réimplémente jamais la logique d'enregistrement : elle lance seulement `omnicodec.exe` et lit
+sa sortie (`CLAUDE.md` §10.1). Les deux côtés implémentent exactement ce contrat. Tout champ supplémentaire est
+permis ; en retirer ou en renommer un ne l'est pas.
+
+## Règles générales
+
+- Toute la sortie est en UTF-8 ; **un seul document JSON sur stdout** ; les messages pour un humain vont sur stderr.
+- Code de sortie : `0` = succès ; `1` = échec (le JSON est quand même écrit, avec `"ok": false` et `"error"`) ;
+  `2` = arguments invalides (avec `--json`, un document `"ok": false` est aussi écrit, `"error"` vaut
+  `"bad_arguments"`, `"unknown_extension"`, `"unknown_module"` ou `"unknown_sdk"`).
+- Élévation : les commandes qui écrivent dans HKLM ou Program Files échouent avec le code 1 et
+  `"error": "elevation_required"` quand le processus n'est pas élevé ; l'app relance alors `omnicodec.exe`
+  élevé (`runas`) pour cette seule commande. La CLI n'affiche jamais elle-même d'invite UAC, sauf
+  `uninstall --all --elevate`, la ligne de commande de l'entrée Paramètres › Applications (voir plus bas).
+- Les messages (`"message"`) sont en français, destinés à être affichés tels quels.
+
+## `omnicodec status --json` (lecture seule, sans élévation)
+
+```json
+{
+  "schema": 1,
+  "version": "0.x.y",
+  "runtime": { "installed": true, "path": "C:\\Program Files\\OmniCodec", "version": "0.x.y" },
+  "modules": [
+    {
+      "id": "web", "name": "WebP, JPEG XL, FLIF", "dll": "img_web.dll",
+      "present": true,            // DLL available in the package / runtime
+      "installed": true,          // registered (install.json)
+      "formats": [
+        {
+          "id": "webp", "name": "WebP", "implemented": true, "available": true,   // available: plugins present (requires_any)
+          "extensions": [
+            { "ext": ".webp", "default": false, "selected": true,
+              "windows_decoder": "WebP Decoder",   // other working decoder already on this machine, or null
+              "wic_choice": "OmniCodec WebP Decoder" // decoder WIC really picks now (omniprobe system mode), or null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "icons": { "enabled": false }
+}
+```
+
+Précisions sur l'implémentation :
+
+- Runtime non installé : `"runtime": { "installed": false, "path": null, "version": null, "update_available": false,
+  "running_from_runtime": false }`.
+- `runtime.update_available` : le runtime installé a une version plus ancienne que celle de cette CLI, et cette CLI
+  n'est pas la copie du runtime (elle vient d'un paquet plus récent) : l'app propose « Mettre à jour »
+  (`runtime install --from <paquet>`). `runtime.running_from_runtime` : cette CLI est celle du runtime.
+- `other_installs` : décodeurs OmniCodec enregistrés **hors de l'installation actuelle**, groupés par dossier
+  d'installation (dossier de la DLL, ou son parent si elle est dans `modules\`) :
+  `[ { "kind": "previous|orphan", "install_dir", "install_json", "runtime_version", "modules": ["heif"],
+  "extensions": [".heic"], "dlls": [...], "dlls_present" } ]`. `previous` : le dossier a un `install.json`
+  (ancienne installation : l'app propose de la retirer avec `uninstall --all --install-dir <dossier>` puis de
+  réinstaller ici). `orphan` : aucun `install.json` ne décrit ces enregistrements (y compris des modules
+  enregistrés depuis le dossier actuel sans figurer dans son `install.json`) : `uninstall --orphans` les retire.
+- `modules` : tous les modules de `formats.toml`, y compris ceux dont la DLL est absente (`"present": false`).
+  `name` est la liste des noms de formats du module.
+- `default` : sélection par défaut **sur cette machine** (valeurs par défaut de `formats.toml`, moins les
+  extensions qu'un autre décodeur WIC qui fonctionne gère déjà, sauf formats `replace_windows`) ; si la DLL est
+  absente, la valeur de `formats.toml`.
+- `windows_decoder` : nom du premier décodeur WIC qui n'est pas à nous, déclare l'extension **et** démarre
+  (`core/wic_inventory`), sinon `null`.
+- `wic_choice` : décodeur que WIC choisit réellement, par le même mécanisme que le mode système d'`omniprobe`
+  (`CreateDecoderFromStream` puis `GetDecoderInfo`). Il faut un **fichier échantillon** de l'extension : pris
+  dans `--samples DIR`, sinon dans `<dossier d'installation>\samples`. Sans échantillon (ou si aucun décodeur
+  ne l'accepte), `null`. Le paquet ne contient pas encore d'échantillons : `wic_choice` est donc `null` tant
+  que l'app ne fournit pas `--samples`.
+- Champs supplémentaires : `install_dir`, `root`, `wic_inventory` (énumération WIC réussie), par module `wic`,
+  par extension `wic_choice_sample` (fichier utilisé, ou `null`).
+- `icons.enabled` vaut toujours `false` : le pack d'icônes (§6.4) n'est pas encore écrit.
+
+## `omnicodec doctor --json`
+
+```json
+{ "schema": 1, "ok": true, "issues": [ { "severity": "error|warning|info", "code": "string", "message": "French text", "ext": ".heic or null" } ] }
+```
+
+- `ok` vaut `false` (et le code de sortie 1) dès qu'un problème `error` ou `warning` existe ; les `info` n'y
+  comptent pas.
+- Codes actuels : `dll_missing`, `key_missing`, `inproc_server_mismatch`, `runtime_file_missing`,
+  `apps_entry_missing`, `wic_not_listed`, `wic_enum_failed`, `check_failed` (erreurs) ; `value_changed`
+  (avertissement : une valeur partagée a été reprise par un autre programme), `other_install`,
+  `orphan_registration` (avertissements : voir `other_installs` de `status`) ; `other_decoder`,
+  `other_decoder_broken`, `nothing_installed` (informations). Si `install.json` est illisible ou écrit pour une
+  autre racine : `"ok": false`, champ `error` en plus, et un seul problème de même code.
+
+## Commandes d'écriture (élévation requise)
+
+Chacune écrit :
+
+```json
+{ "schema": 1, "ok": true, "error": null, "message": "...", "changed": [ ".webp" ] }
+```
+
+- `omnicodec install --modules web,heif --ext +.jxl,-.flif --json` (sélection ; sans `--ext` = sélection par
+  défaut). `changed` : extensions ajoutées ou retirées. Champs en plus : `not_selected` (extensions laissées à un
+  décodeur déjà présent), `warnings`, `dry_run` (avec `--dry-run`, qui n'exige pas l'élévation).
+- `omnicodec uninstall --modules web --json` / `omnicodec uninstall --all --json`. Sans `--modules` ni `--all` :
+  tous les modules, le runtime reste. `--all` retire aussi l'entrée Applications et les fichiers du runtime.
+  Champs en plus avec `--all` : `runtime_removed`, `files` (voir ci-dessous), `deleted_after_exit` (fichiers en
+  cours d'utilisation par la CLI elle-même, supprimés par une copie temporaire dès qu'elle s'est terminée),
+  `reboot_required`. Option `--restart-explorer` : redémarre l'Explorateur (Restart Manager) s'il garde des DLL
+  ouvertes.
+- `omnicodec runtime install --from <dossier du paquet> --json` (copie du runtime dans Program Files + entrée
+  Applications). Option `--runtime-dir DIR` (tests ; défaut `C:\Program Files\OmniCodec`). Champs en plus :
+  `runtime` (même forme que dans `status`), `files` = `{ "copied": [...], "unchanged": n, "removed": [...],
+  "replaced_in_use": [...], "pending_reboot": [...], "left": [...] }`, `reboot_required`. Les modules déjà
+  enregistrés sont réenregistrés depuis les nouveaux fichiers ; ceux enregistrés depuis le dossier du paquet
+  sont déplacés vers le runtime (leurs extensions apparaissent alors dans `changed`).
+- `omnicodec clear-cache --json` (cache des miniatures ; peut signaler qu'un redémarrage de l'Explorateur est
+  nécessaire). **N'exige pas l'élévation** : le cache appartient à l'utilisateur (une élévation avec un autre
+  compte viderait le cache de ce compte). Champs en plus : `cache_dir`, `handler` (`run`, `clsid`, `result`,
+  `space_bytes`), `deleted`, `locked`, `restart_explorer_needed`, `explorer_restarted`. Option
+  `--restart-explorer`.
+
+Autres codes d'erreur possibles : `access_denied`, `install_json_invalid`, `install_json_other_root`,
+`plugin_missing`, `module_not_found`, `nothing_to_install`, `package_invalid`, `failed`.
+
+## Progression des commandes longues
+
+Avec `--json --progress`, la CLI peut écrire sur stderr des lignes `{"progress": 0.42, "step": "texte en
+français"}` (actuellement : `runtime install`, `uninstall` et `fetch`). Les autres lignes de stderr sont du texte libre.
+
+## Autres commandes
+
+- `omnicodec list --json` : `{ "schema": 1, "version", "modules": [ { "id", "dll", "wic", "formats": [ { "id",
+  "name", "implemented", "default", "extensions": [".tga", …] } ] } ] }` (contenu de `formats.toml`, sans rien lire
+  sur la machine).
+- `omnicodec uninstall --orphans --json` : retire les enregistrements `orphan` de `other_installs` (clé
+  `CLSID\{clsid}` et instance de la catégorie des décodeurs WIC). Les clés d'extension qu'ils avaient écrites
+  n'ont pas de sauvegarde : elles restent. Champ en plus : `removed` (CLSID retirés). Élévation requise.
+
+## `omnicodec fetch` (composants externes, jalon 4)
+
+La CLI **n'exécute jamais** le fichier téléchargé : elle le trouve, le vérifie et rend la main ; l'app demande
+l'accord de l'utilisateur puis lance l'installateur. Pas d'élévation.
+
+- `fetch --list --json` : `{ "schema": 1, "ok": true, "sdks": [ { "id": "ghostscript", "name", "page",
+  "patterns": ["gs*w64.exe"], "publisher", "action": "run_installer", "modules": ["vector"], "installed",
+  "detail" } ] }`.
+- `fetch <sdk> [--downloads DIR] [--timeout S] [--no-open] --json [--progress]` : si le composant est déjà
+  installé, `"ok": true, "already_installed": true, "next": null`. Sinon, un fichier complet qui correspond
+  au motif et se trouve déjà dans Téléchargements (ou `DIR`) est pris tout de suite (`"found_existing": true`) ;
+  sinon la CLI ouvre `page` dans le navigateur (sauf `--no-open`) et surveille le dossier chaque seconde
+  pendant `S` secondes (1800 par défaut, 1 à 86400). Un fichier est complet quand son nom n'est pas temporaire
+  (`.crdownload`, `.part`, `.partial`, `.download`, `.tmp`, `.opdownload`), que sa taille non nulle n'a pas
+  changé sur deux relevés et qu'aucun programme ne l'a ouvert en écriture.
+- `fetch <sdk> --file F --json` : vérifie `F` directement (bouton « Choisir le fichier… » de l'app).
+- Résultat d'une vérification : `sdk`, `file`, `found_existing`, `size`, `sha256`, `signature` (`valid`,
+  `status` HRESULT de `WinVerifyTrust`, `signer`, `expected_publisher`, `publisher_ok`), `next` (`{ "action":
+  "run_installer", "path" }` si `ok`, sinon `null`).
+- Erreurs : `unknown_sdk` (code 2), `file_not_found`, `downloads_not_found`, `timeout`, `signature_invalid`
+  (pas de signature Authenticode valide), `publisher_mismatch` (signé par un autre éditeur que `publisher`)
+  (code 1).
+
+## Entrée Paramètres › Applications
+
+`UninstallString` = `"C:\Program Files\OmniCodec\tools\omnicodec.exe" uninstall --all --elevate`. Paramètres
+lance cette commande sans élévation ; `--elevate` (seulement avec `uninstall --all`) relance alors la CLI
+élevée (`runas`, une invite UAC) et attend son code de sortie. L'app n'utilise jamais `--elevate`.
