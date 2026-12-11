@@ -448,3 +448,44 @@ remplacement de DLL).
 Conséquences : `INSTALLER.md` §10.1, §10.3, §10.4 réécrits. À faire : publication WinUI en un seul fichier (à tester),
 extraction du runtime contenu dans l'exe, copie de l'app et raccourci (mode Installer), mode dans `install.json`,
 avertissement de version plus ancienne, mode silencieux, retour arrière des fichiers. Signature de code : à décider.
+
+## 2026-12-11 — EPS et AI : Ghostscript hors processus, jamais fourni ; PDFium pour l'AI compatible PDF
+Contexte : `CLAUDE.md` §5 et §9 (Ghostscript seulement dans `vector_worker.exe`, `-dSAFER`, délai, arrêt forcé) ;
+Ghostscript est sous AGPL.
+Décision : Ghostscript n'est ni lié ni empaqueté : `gswin64c.exe` (version ≥ 10) est cherché sur la machine
+(`OMNICODEC_GHOSTSCRIPT`, puis `<modules>\ghostscript\bin`, puis `Software\GPL Ghostscript\<version>\GS_DLL`
+de HKCU puis HKLM) et lancé par `vector_worker.exe`, lui-même lancé par `img_vector.dll` dans un objet job
+(arrêt à la fermeture, 2 processus, 1 Gio, restrictions d'interface, **10 s** puis `TerminateJobObject`).
+Ghostscript reçoit `-dSAFER -dBATCH -dNOPAUSE -dNOPROMPT -dFIXEDMEDIA -sBandListStorage=memory`, un
+environnement minimal (ni `GS_OPTIONS` ni `GS_LIB`), le dessin sur son entrée standard dans un contexte
+`stopped` encadré comme un EPS inclus (BeginEPSF/EndEPSF). `formats.toml` : EPS `requires_external =
+["ghostscript"]` (non enregistré sans Ghostscript) ; AI ne l'exige pas (la plupart des AI sont compatibles
+PDF : PDFium de bblanchon/pdfium-binaries, sans V8 ni XFA, DLL en `/DELAYLOAD` chargée par chemin complet).
+Sans Ghostscript, l'aperçu embarqué (TIFF DOS EPS, EPSI, miniature XMP) est l'image.
+Alternatives écartées : lier `gsdll64.dll` (AGPL, et Ghostscript dans le processus hôte) ; fournir Ghostscript
+(licence) ; lire l'aperçu WMF par GDI dans le processus hôte.
+Conséquences : EPS dépend d'une installation de Ghostscript par l'utilisateur (`omnicodec fetch`, §10.2.3, à
+venir) ; une miniature EPS coûte un démarrage du worker et de Ghostscript, et au plus 10 s.
+
+## 2026-12-11 — Ghostscript : chemins de lecteur seulement, sources de confiance dans un processus élevé
+Contexte : relecture de `feat/vector2`. Le chemin de `gswin64c.exe` vient de l'environnement ou de HKCU, que
+tout processus non élevé du même utilisateur peut modifier ; or nos DLL tournent aussi dans des processus
+élevés (boîte de dialogue d'ouverture d'une appli administrateur, `omnicodec install`). Un chemin UNC ferait un
+accès réseau depuis un gestionnaire (§17).
+Décision : seuls les chemins `X:\…` sont acceptés (recherche et worker). Dans un processus d'intégrité haute ou
+plus (élevé, SYSTEM), la variable `OMNICODEC_GHOSTSCRIPT` (sauf `none`, qui ne fait que désactiver) et HKCU sont
+ignorés : seulement `<modules>\ghostscript\bin` (Program Files) et HKLM.
+Alternatives écartées : vérifier la signature Authenticode de `gswin64c.exe` (coût à chaque ouverture ; prévu
+pour `omnicodec fetch`) ; ignorer HKCU partout (installations de Ghostscript « pour moi seul »).
+Conséquences : un Ghostscript installé seulement pour l'utilisateur n'est pas utilisé par une appli élevée
+(aperçu embarqué à la place) ; tests et fuzzers à lancer depuis un terminal non élevé.
+
+## 2026-12-11 — EPS sans Ghostscript : `Initialize` ne lit que la taille de l'aperçu
+Contexte : §7.1. Sans Ghostscript, `open()` (appelé par `QueryCapability` et `Initialize`) décodait l'aperçu
+entier (TIFF, EPSI, JPEG XMP après une recherche sur 16 Mio), deux fois par ouverture WIC.
+Décision : `open()` choisit la source (TIFF, sinon EPSI, sinon XMP) et ne lit que sa taille (en-tête TIFF/JPEG
+par WIC, `%%BeginPreview` pour l'EPSI) ; les pixels sont décodés par `decode()`, qui vérifie la taille annoncée.
+Même principe pour l'AI compatible PDF : `FPDF_GetPageSizeByIndexF` au lieu de `FPDF_LoadPage` (qui analyse le
+contenu de la page).
+Alternatives écartées : garder l'image décodée dans l'objet (deux décodages par ouverture WIC quand même).
+Conséquences : un aperçu EPSI annoncé mais abîmé échoue au décodage au lieu de passer à la miniature XMP.

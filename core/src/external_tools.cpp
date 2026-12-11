@@ -16,10 +16,38 @@ bool isFile(const std::wstring& path) noexcept
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
-bool isAbsolute(std::wstring_view path) noexcept
+// "X:\..." only: no UNC path (a handler makes no network access, CLAUDE.md §17), no device or
+// "\\?\" path; vector_worker.exe refuses the same.
+bool isDrivePath(std::wstring_view path) noexcept
 {
-    return (path.size() >= 3 && path[1] == L':' && (path[2] == L'\\' || path[2] == L'/')) ||
-           path.starts_with(L"\\\\");
+    return path.size() >= 3 && ((path[0] >= L'A' && path[0] <= L'Z') || (path[0] >= L'a' && path[0] <= L'z')) &&
+           path[1] == L':' && (path[2] == L'\\' || path[2] == L'/');
+}
+
+// True when the process runs at high integrity or above (elevated administrator, SYSTEM). Such a
+// process must not start a program named by the environment or by HKCU: a non-elevated process of
+// the same user can change both (elevation through a thumbnail or a file dialog). Unknown: true.
+bool isHighIntegrity() noexcept
+{
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+    {
+        return true;
+    }
+    alignas(TOKEN_MANDATORY_LABEL) BYTE buffer[sizeof(TOKEN_MANDATORY_LABEL) + SECURITY_MAX_SID_SIZE] = {};
+    DWORD bytes = 0;
+    bool high = true;
+    if (GetTokenInformation(token, TokenIntegrityLevel, buffer, sizeof(buffer), &bytes))
+    {
+        const auto* label = reinterpret_cast<const TOKEN_MANDATORY_LABEL*>(buffer);
+        const PUCHAR count = GetSidSubAuthorityCount(label->Label.Sid);
+        if (count != nullptr && *count > 0)
+        {
+            high = *GetSidSubAuthority(label->Label.Sid, *count - 1) >= SECURITY_MANDATORY_HIGH_RID;
+        }
+    }
+    CloseHandle(token);
+    return high;
 }
 
 // "10.07.0" -> {10, 7, 0}; empty when not made of dot-separated numbers.
@@ -116,7 +144,7 @@ bool fromRegistry(HKEY hive, const wchar_t* hiveName, Ghostscript& out)
         const std::wstring dll = readString(key, L"GS_DLL");
         RegCloseKey(key);
         const size_t slash = dll.find_last_of(L"\\/");
-        if (!isAbsolute(dll) || slash == std::wstring::npos)
+        if (!isDrivePath(dll) || slash == std::wstring::npos)
         {
             continue;
         }
@@ -140,13 +168,15 @@ bool findGhostscript(std::wstring_view moduleFolder, Ghostscript& out) noexcept
 try
 {
     out = {};
+    const bool trustedOnly = isHighIntegrity(); // trustedOnly sources only: module folder, HKLM
     const DWORD needed = GetEnvironmentVariableW(kGhostscriptEnv, nullptr, 0);
     if (needed > 1 && needed <= 32768)
     {
         std::wstring value(needed, L'\0');
         const DWORD n = GetEnvironmentVariableW(kGhostscriptEnv, value.data(), needed);
         value.resize(n < needed ? n : 0);
-        if (_wcsicmp(value.c_str(), L"none") == 0 || !isAbsolute(value) || !isFile(value))
+        // "none" is always honoured (it only disables); a path only in a medium-integrity process.
+        if (_wcsicmp(value.c_str(), L"none") == 0 || trustedOnly || !isDrivePath(value) || !isFile(value))
         {
             return false; // an explicit override never falls back to another copy
         }
@@ -154,7 +184,7 @@ try
         out.source = std::wstring(L"environment ") + kGhostscriptEnv;
         return true;
     }
-    if (!moduleFolder.empty() && isAbsolute(moduleFolder))
+    if (!moduleFolder.empty() && isDrivePath(moduleFolder))
     {
         std::wstring exe(moduleFolder);
         if (exe.back() != L'\\' && exe.back() != L'/')
@@ -169,7 +199,8 @@ try
             return true;
         }
     }
-    return fromRegistry(HKEY_CURRENT_USER, L"HKCU", out) || fromRegistry(HKEY_LOCAL_MACHINE, L"HKLM", out);
+    return (!trustedOnly && fromRegistry(HKEY_CURRENT_USER, L"HKCU", out)) ||
+           fromRegistry(HKEY_LOCAL_MACHINE, L"HKLM", out);
 }
 catch (...)
 {

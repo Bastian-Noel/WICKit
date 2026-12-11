@@ -27,6 +27,10 @@
 #               CLSID\{decoder}\Formats. Values: bgra8, rgba16, rgbahalf, rgbafloat. Default ["bgra8"].
 #   implemented  WIC decoders: false while the module DLL has no decoder for the format
 #               (never registered, see docs/PROGRESS.md). Default true.
+#   requires_any WIC decoders: files (DLL or EXE) of which at least one must sit next to the module DLL.
+#   requires_external  WIC decoders: components installed separately that the decoder needs, all of
+#               them (known: "ghostscript", see core/external_tools.h). Without them the format is
+#               neither selected nor registered, and `omnicodec doctor` says why.
 #   lossless, animation, multiframe   WIC decoders: SupportLossless / SupportAnimation /
 #               SupportMultiframe registry values. Defaults: true, false, false.
 
@@ -642,8 +646,16 @@ extensions = [".eps", ".epsf", ".epsi"]
 mime = ["application/postscript", "image/x-eps"]
 kind = "picture"
 default = true
-patterns = [{ position = 0, pattern = "C5D0D3C6" }]  # DOS EPS binary header; plain PS is not claimed
-implemented = false  # Ghostscript worker (vector_worker.exe) not written yet
+# DOS EPS binary header, and plain EPS ("%!PS-Adobe-n.n EPSF-n.n"): QueryCapability accepts plain
+# PostScript only when its first line says EPSF (other PostScript documents are refused).
+patterns = [
+  { position = 0, pattern = "C5D0D3C6" },
+  { position = 0, text = "%!PS-Adobe-" },
+]
+# Rendered by Ghostscript in vector_worker.exe (out of process, CLAUDE.md §9). Ghostscript is AGPL:
+# never shipped, found on the machine (core/external_tools.h); without it EPS is not registered.
+requires_any = ["vector_worker.exe"]
+requires_external = ["ghostscript"]
 
 [[format]]
 id = "ai"
@@ -655,8 +667,15 @@ extensions = [".ai"]
 mime = ["application/illustrator"]
 kind = "picture"
 default = true
-patterns = []  # PDF/PS signature: never claim generic PDF/PS content
-implemented = false  # PDFium not integrated yet
+# PDF-compatible AI (Illustrator 9 and later) and PostScript AI (Illustrator 8 and earlier).
+# QueryCapability refuses PDF and PostScript documents not written by Illustrator.
+patterns = [
+  { position = 0, text = "%PDF-" },
+  { position = 0, text = "%!PS-Adobe-" },
+]
+# pdfium.dll next to img_vector.dll. PostScript AI also needs Ghostscript at run time (not checked
+# at registration: most AI files are PDF-compatible).
+requires_any = ["pdfium.dll"]
 
 # ---------------------------------------------------------------------------
 # video

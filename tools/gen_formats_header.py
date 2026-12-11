@@ -85,6 +85,9 @@ def generate(data: dict) -> str:
     w("    // true: selected by default even when a working Windows decoder already claims the extension")
     w("    // (that decoder is known to be incomplete, e.g. the built-in DNG decoder renders only the preview).")
     w("    bool replaceWindows;")
+    w("    // External components (not shipped with OmniCodec) the decoder needs, all of them; known names:")
+    w("    // \"ghostscript\" (core/external_tools.h). Without them the format is neither selected nor registered.")
+    w("    std::span<const std::wstring_view> requiresExternal;")
     w("};")
     w("")
     w("struct Module")
@@ -129,10 +132,14 @@ def generate(data: dict) -> str:
         if req:
             w(f"inline constexpr std::wstring_view f_{fid}_req[] = {{{', '.join(cpp_string(r, wide=True) for r in req)}}};")
         req_span = f"detail::f_{fid}_req" if req else "std::span<const std::wstring_view>{}"
+        ext_req = fmt.get("requires_external", [])
+        if ext_req:
+            w(f"inline constexpr std::wstring_view f_{fid}_ext_req[] = {{{', '.join(cpp_string(r, wide=True) for r in ext_req)}}};")
+        ext_req_span = f"detail::f_{fid}_ext_req" if ext_req else "std::span<const std::wstring_view>{}"
         entries.append(
             f"    Format{{{cpp_string(fid)}, {cpp_string(fmt['name'], wide=True)}, {cpp_string(fmt['module'])}, "
             f"{'true' if is_wic else 'false'}, {clsid}, {container}, detail::f_{fid}_ext, detail::f_{fid}_mime, {patterns_span}, "
-            f"{kind}, {'true' if fmt['default'] else 'false'}, {pf_span}, {flags}, {cpp_string(fmt.get('overlap', ''), wide=True)}, {'true' if fmt.get('implemented', True) else 'false'}, {req_span}, {'true' if fmt.get('replace_windows', False) else 'false'}}},"
+            f"{kind}, {'true' if fmt['default'] else 'false'}, {pf_span}, {flags}, {cpp_string(fmt.get('overlap', ''), wide=True)}, {'true' if fmt.get('implemented', True) else 'false'}, {req_span}, {'true' if fmt.get('replace_windows', False) else 'false'}, {ext_req_span}}},"
         )
     w("} // namespace detail")
     w("")

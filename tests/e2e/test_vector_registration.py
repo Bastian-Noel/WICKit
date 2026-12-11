@@ -2,10 +2,12 @@
 """Registration of img_vector in a test root (HKCU\\Software\\OmniCodecTest-vector-<pid>): nothing written to HKLM.
 
 Checks what is specific to img_vector (the generic round trip is test_registration.py):
-  1. EPS and AI (implemented = false) are refused, nothing is written;
+  1. EPS needs Ghostscript (formats.toml requires_external): with OMNICODEC_GHOSTSCRIPT=none it is
+     refused with an explanation, not selected by default, and `doctor` says why; nothing is written;
   2. default selection: .svg/.svgz are selected unless another decoder Windows uses handles SVG;
-  3. install: decoder key, extensions, patterns (SVG text starts and gzip), pixel format, InprocServer32;
-     EPS and AI are not registered;
+     .ai is selected (pdfium.dll next to the DLL), .eps exactly when Ghostscript is found;
+  3. install: decoder keys, extensions, patterns, pixel format, InprocServer32 for SVG, AI and EPS
+     (EPS only when Ghostscript is found, else installed without EPS);
   4. uninstall leaves the test root empty.
 
 Usage: python -I test_vector_registration.py <omnicodec.exe> <modules dir> <formats.toml> <omniprobe.exe>
@@ -65,9 +67,12 @@ def main() -> int:
     (work / "install.json").unlink(missing_ok=True)
     fmts = {f["id"]: f for f in tomllib.loads(formats_toml.read_text(encoding="utf-8"))["format"]}
 
-    def run(*args: str, code: int = 0) -> subprocess.CompletedProcess[str]:
+    def run(*args: str, code: int = 0, no_gs: bool = False) -> subprocess.CompletedProcess[str]:
         cmd = [str(exe), *args, "--test-root", ROOT, "--install-dir", str(work), "--modules-dir", str(modules_dir)]
-        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        env = dict(os.environ)
+        if no_gs:
+            env["OMNICODEC_GHOSTSCRIPT"] = "none"
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=60, env=env)
         print(f"$ omnicodec {' '.join(args)} -> exit {res.returncode}")
         print(res.stdout + res.stderr)
         expect(res.returncode == code, f"omnicodec {' '.join(args)}: exit {res.returncode}, expected {code}")
@@ -75,10 +80,19 @@ def main() -> int:
 
     delete_tree(ROOT)
     try:
-        # 1. Formats without a decoder yet: refused, nothing written.
-        for ext in (".eps", ".ai"):
-            run("install", "--modules", "vector", "--ext", f"+{ext}", code=2)
-            expect(subkeys(ROOT) is None, f"{ext}: nothing written after the refusal")
+        # 1. EPS without Ghostscript: refused with the reason, not selected, explained by doctor.
+        res = run("install", "--modules", "vector", "--ext", "+.eps", code=1, no_gs=True)
+        expect("Ghostscript" in res.stderr + res.stdout, ".eps: the refusal names Ghostscript")
+        expect(subkeys(ROOT) is None, ".eps: nothing written after the refusal")
+        res = run("install", "--modules", "vector", "--dry-run", no_gs=True)
+        expect(".ai" in res.stdout and ".eps" not in res.stdout, "no Ghostscript: .ai selected, .eps not")
+        res = run("doctor", no_gs=True)
+        expect("unavailable   : eps" in res.stdout and "Ghostscript" in res.stdout, "doctor explains why EPS is unavailable")
+        expect(subkeys(ROOT) is None, "dry run and doctor write nothing")
+        res = run("install", "--modules", "vector", "--dry-run")
+        gs_found = "unavailable   : eps" not in run("doctor").stdout
+        print(f"note: Ghostscript found on this machine: {gs_found}")
+        expect((".eps" in res.stdout) == gs_found, ".eps selected by default exactly when Ghostscript is found")
 
         # 2. Default selection: SVG skipped only if the decoder Windows picks for an SVG works.
         res = subprocess.run([str(probe), str(samples / "shapes.svg")], capture_output=True, text=True,
@@ -90,7 +104,8 @@ def main() -> int:
         expect(announced == taken, ".svg: skipped by default exactly when another decoder handles it")
 
         # 3. Install (forced, so that the test does not depend on the machine).
-        run("install", "--modules", "vector", "--ext", "+.svg,+.svgz")
+        exts = "+.svg,+.svgz,+.ai" + (",+.eps,+.epsf,+.epsi" if gs_found else "")
+        run("install", "--modules", "vector", "--ext", exts)
         svg = fmts["svg"]
         key = CLASSES + r"\CLSID" + "\\" + svg["clsid"]
         expect(value(key, "FriendlyName") == f"OmniCodec {svg['name']} Decoder", "svg: decoder key written")
@@ -104,8 +119,18 @@ def main() -> int:
         expect(patterns == want, f"svg: patterns {patterns}")
         expect(value(key + r"\InprocServer32", "") == str((modules_dir / "img_vector.dll").resolve()),
                "svg: InprocServer32 is img_vector.dll")
-        for fid in ("eps", "ai"):
-            expect(subkeys(CLASSES + r"\CLSID" + "\\" + fmts[fid]["clsid"]) is None, f"{fid}: not registered")
+        for fid, exts_want, pats in (("ai", ".ai", [b"%PDF-", b"%!PS-Adobe-"]),
+                                     ("eps", ".eps,.epsf,.epsi", [b"\xc5\xd0\xd3\xc6", b"%!PS-Adobe-"])):
+            key = CLASSES + r"\CLSID" + "\\" + fmts[fid]["clsid"]
+            if fid == "eps" and not gs_found:
+                expect(subkeys(key) is None, "eps: not registered without Ghostscript")
+                continue
+            expect(str(value(key, "FileExtensions") or "").lower() == exts_want, f"{fid}: FileExtensions = {exts_want}")
+            got = sorted(bytes(value(key + r"\Patterns" + "\\" + p, "Pattern") or b"")
+                         for p in subkeys(key + r"\Patterns") or [])
+            expect(got == sorted(pats), f"{fid}: patterns {got}")
+            expect(value(key + r"\InprocServer32", "") == str((modules_dir / "img_vector.dll").resolve()),
+                   f"{fid}: InprocServer32 is img_vector.dll")
         for ext in (".svg", ".svgz"):
             expect(value(CLASSES + "\\" + ext, "Content Type") == "image/svg+xml", f"{ext}: Content Type")
         run("doctor")

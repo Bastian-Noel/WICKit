@@ -49,6 +49,7 @@
 
 #include "fetch.h"
 #include "files.h"
+#include "omni/core/external_tools.h"
 #include "omni/core/installer.h"
 #include "omni/core/registration.h"
 #include "omni/core/self_registration.h"
@@ -534,6 +535,29 @@ std::optional<fs::path> findDll(const std::vector<fs::path>& dirs, const formats
     return std::nullopt;
 }
 
+// Why a format cannot be used with the module DLL at dllPath (formats.toml requires_any /
+// requires_external), or empty when it can.
+std::wstring unavailableReason(const formats::Format& f, const fs::path& dllPath)
+{
+    for (const auto component : f.requiresExternal)
+    {
+        if (!external::available(component, dllPath.parent_path().wstring()))
+        {
+            return external::describeMissing(component);
+        }
+    }
+    if (!registration::formatAvailable(f, dllPath.wstring()))
+    {
+        std::wstring names;
+        for (const auto name : f.requiresAny)
+        {
+            names += (names.empty() ? L"" : L" or ") + std::wstring(name);
+        }
+        return L"missing next to the module DLL: " + names;
+    }
+    return {};
+}
+
 Result openState(installer::Installer& inst, const Context& c)
 {
     const HRESULT hr = inst.open();
@@ -719,8 +743,9 @@ Result installModules(const Options& o, const Context& c, installer::Installer& 
                     const formats::Format* f = registration::findExtension(e);
                     if (f && !registration::formatAvailable(*f, dll->wstring()))
                     {
-                        err(std::format(L"{}: no {} decoder plugin next to {} (CLAUDE.md §3.3)", e, f->name, m->dll));
-                        detail += std::format(L" {} : aucun greffon de décodage {} à côté de {}.", e, f->name, m->dll);
+                        const std::wstring reason = unavailableReason(*f, *dll);
+                        err(std::format(L"{}: {} unavailable: {}", e, f->name, reason));
+                        detail += std::format(L" {} : {} indisponible ({}).", e, f->name, reason);
                     }
                 }
             }
@@ -1867,6 +1892,30 @@ int cmdDoctor(const Context& c)
         }
         out(std::format(L"module {}     : {}", toUtf16(m.id), m.dll));
         out(L"  extensions  : " + exts);
+    }
+
+    // Formats that cannot be registered on this machine, and why (requires_any / requires_external).
+    for (const auto& m : formats::kModules)
+    {
+        if (!m.isWic)
+        {
+            continue;
+        }
+        const auto dll = findDll(c.moduleDirs, m);
+        if (!dll)
+        {
+            continue;
+        }
+        for (const auto& f : formats::kAll)
+        {
+            if (f.module == m.id && f.implemented)
+            {
+                if (const std::wstring why = unavailableReason(f, *dll); !why.empty())
+                {
+                    out(std::format(L"unavailable   : {} ({}): {}", toUtf16(f.id), f.name, why));
+                }
+            }
+        }
     }
 
     std::vector<installer::Issue> issues;

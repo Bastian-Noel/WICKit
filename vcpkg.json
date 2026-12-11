@@ -44,8 +44,8 @@
       ]
     },
     "vector": {
-      "description": "img_vector: SVG, SVGZ (resvg C API from the overlay port ports/resvg, zlib for SVGZ); AI and EPS later",
-      "dependencies": [ "resvg", "zlib" ]
+      "description": "img_vector: SVG, SVGZ (resvg C API from the overlay port ports/resvg, zlib for SVGZ), AI (pdfium.dll from the overlay port ports/pdfium-binaries); EPS through Ghostscript out of process (installed by the user, not a dependency)",
+      "dependencies": [ "resvg", "zlib", "pdfium-binaries" ]
     },
     "video": {
       "description": "video: thumbnails and properties via a minimal FFmpeg build (overlay port, milestone 3)"

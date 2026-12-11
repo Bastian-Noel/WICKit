@@ -1,4 +1,5 @@
 #include "omni/core/registration.h"
+#include "omni/core/external_tools.h"
 
 #include <algorithm>
 #include <cwctype>
@@ -178,11 +179,18 @@ catch (...)
 bool formatAvailable(const formats::Format& format, std::wstring_view dllPath) noexcept
 try
 {
+    const size_t slash = dllPath.find_last_of(L'\\');
+    for (const auto component : format.requiresExternal)
+    {
+        if (slash == std::wstring_view::npos || !external::available(component, dllPath.substr(0, slash + 1)))
+        {
+            return false;
+        }
+    }
     if (format.requiresAny.empty())
     {
         return true;
     }
-    const size_t slash = dllPath.find_last_of(L'\\');
     if (slash == std::wstring_view::npos)
     {
         return false;

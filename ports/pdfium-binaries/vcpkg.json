@@ -1,0 +1,8 @@
+{
+  "name": "pdfium-binaries",
+  "version-string": "chromium-8206",
+  "description": "PDFium prebuilt by bblanchon/pdfium-binaries (release chromium/8206, PDFium 161.0.8206.0, without V8/XFA): pdfium.dll, its import library and headers. The same release DLL serves the debug configuration.",
+  "homepage": "https://github.com/bblanchon/pdfium-binaries",
+  "license": "BSD-3-Clause AND Apache-2.0 AND MIT",
+  "supports": "windows & x64 & !uwp"
+}

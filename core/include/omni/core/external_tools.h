@@ -10,6 +10,9 @@
 //      the environment variables under HKCU, then HKLM, "Software\GPL Ghostscript\<version>"):
 //      GS_DLL gives bin\gsdll64.dll, gswin64c.exe sits next to it. Highest version first, at least
 //      kMinGhostscriptMajor.
+// Only drive paths ("X:\...") are accepted (no UNC: no network access from a handler). In a process
+// at high integrity (elevated, SYSTEM), the environment variable (except "none") and HKCU are
+// ignored: a non-elevated process of the same user can change them.
 #pragma once
 
 #include <string>

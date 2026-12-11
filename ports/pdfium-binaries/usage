@@ -1,0 +1,6 @@
+pdfium-binaries provides CMake targets:
+
+    find_package(unofficial-pdfium CONFIG REQUIRED)
+    target_link_libraries(main PRIVATE unofficial::pdfium::pdfium)
+
+pdfium.dll must be shipped next to the consumer (OmniCodec delay-loads it by full path).

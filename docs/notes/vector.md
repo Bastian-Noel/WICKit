@@ -1,7 +1,8 @@
-# Module `img_vector` — notes de la branche `module/vector`
+# Module `img_vector` — notes des branches `module/vector` et `feat/vector2`
 
-Dernière mise à jour : 2026-12-10. Périmètre de cette étape : **SVG et SVGZ** seulement.
-EPS (Ghostscript hors processus) et AI (PDFium) : `implemented = false` dans `formats.toml`.
+Dernière mise à jour : 2026-12-11. SVG/SVGZ (fusionné dans `main` le 2026-12-10) ; **EPS** (Ghostscript hors
+processus, `vector_worker.exe`) et **AI** (PDFium ; AI PostScript par Ghostscript) sur `feat/vector2`
+(section « EPS et AI » plus bas).
 
 ## Avancement
 
@@ -10,7 +11,7 @@ EPS (Ghostscript hors processus) et AI (PDFium) : `implemented = false` dans `fo
 | Port overlay `ports/resvg` (resvg 0.51.0, API C, bibliothèque statique) | ✅ fait | builds `dev` et `release` | SHA-512 de l'archive vérifié ; correctif `0001-no-external-image-files.patch` |
 | `img_vector.dll` : décodeur WIC SVG/SVGZ + `DllRegisterServer`/`DllUnregisterServer` | ⏳ décodage + enregistrement (racine de test) OK | `vector.unit`, `vector.e2e`, `vector.svg.fuzz`, `vector.registration.e2e` | Manque : Bac à sable, Explorateur (manuel), fuzz 1 h, rendu à la taille cible (§7.2) |
 | `formats.toml` : motifs SVG, EPS/AI `implemented = false` | ✅ fait | `formats.table`, `vector.registration.e2e` | — |
-| EPS (worker Ghostscript), AI (PDFium) | ❌ non commencé | — | Jalon 4 suite |
+| EPS (worker Ghostscript), AI (PDFium) | ⏳ décodage OK (`feat/vector2`) | `vector.ps.unit`, `vector.ps.e2e`, `vector.eps.fuzz`, `vector.ai.fuzz`, `vector.ps_parsers.fuzz` | Voir « EPS et AI ». Manque : Bac à sable, Explorateur (manuel), fuzz 1 h |
 
 ### Résultats des tests
 
@@ -70,6 +71,74 @@ Piste : rendu dans `vector_worker.exe` avec délai et arrêt forcé (prévu pour
 
 Une panique dans resvg (bogue) traverse une fonction `extern "C"` : Rust ≥ 1.81 **arrête le processus**
 (abort). Le fuzzing (20 s par build, ASan) n'en a pas trouvé ; à suivre avec le fuzzing long.
+
+## EPS et AI (`feat/vector2`)
+
+### Fichiers
+
+- `src/eps.cpp` (EPS et logique PostScript partagée avec l'AI PostScript), `src/ps_parse.cpp` (en-tête DOS EPS,
+  commentaires DSC, aperçu EPSI, miniature XMP ; tout sur des tampons bornés, fuzzé directement), `src/ai.cpp`
+  (PDFium), `src/wic_image.cpp` (aperçus TIFF/JPEG par les décodeurs de Windows), `src/worker_client.cpp` +
+  `worker/vector_worker.cpp` (protocole : `include/vector/worker_protocol.h`).
+- `core/external_tools` : recherche de Ghostscript ; `formats.toml` `requires_external` (lu par
+  `registration.cpp`, `check_formats.py`, `gen_formats_header.py`, `omnicodec`).
+- Port overlay `ports/pdfium-binaries` (chromium/8206, sans V8 ni XFA, SHA-512 vérifié, x64 seulement).
+
+### EPS
+
+- `open()` : en-tête DOS EPS (`C5D0D3C6`, sections vérifiées contre la taille du fichier), puis 64 Kio de la
+  section PostScript : première ligne `%!PS-Adobe-n.n EPSF-n.n` exigée (sinon refus : le PostScript ordinaire
+  n'est pas une image), `%%BoundingBox` (`%%HiResBoundingBox` si cohérente ; `(atend)` → 64 Kio de fin).
+- **Avec Ghostscript** : rendu à la taille de la boîte, 96 ppp, grand côté ≤ 4096 px, fond transparent.
+  `decode()` lit la section PostScript (≤ 256 Mio) et l'envoie au worker.
+- **Sans Ghostscript** (ou sans boîte) : l'aperçu embarqué est l'image (TIFF du DOS EPS, sinon EPSI, sinon
+  miniature XMP). `open()` n'en lit que la taille ; `decode()` décode les pixels. Pas d'aperçu : échec propre
+  (`WINCODEC_ERR_COMPONENTINITIALIZEFAILURE`), sans attente.
+- Miniature (`embeddedImage`) : même ordre TIFF → EPSI → XMP. L'aperçu WMF n'est pas lu.
+
+### Worker et Ghostscript (CLAUDE.md §9)
+
+- `img_vector.dll` lance `vector_worker.exe` (à côté de la DLL) dans un **objet job** créé pour ce rendu :
+  `KILL_ON_JOB_CLOSE`, `DIE_ON_UNHANDLED_EXCEPTION`, 2 processus actifs au plus (worker + Ghostscript : un
+  troisième est refusé), 1 Gio de mémoire pour le job, restrictions d'interface (bureau, presse-papiers, handles
+  USER…). Seuls les deux tubes et `NUL` sont hérités (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`), job attribué dès la
+  création (`PROC_THREAD_ATTRIBUTE_JOB_LIST` : aucun instant hors du job).
+- **Délai : 10 s** (horloge murale), un thread de garde appelle `TerminateJobObject` ; à la sortie de
+  `renderWithWorker` le job est toujours terminé puis fermé : aucun processus ne survit, même si l'hôte meurt
+  (fermeture du handle).
+- Le worker lance `gswin64c.exe` (même job) avec `-dSAFER -dBATCH -dNOPAUSE -dNOPROMPT -q -dFIXEDMEDIA
+  -sBandListStorage=memory -sDEVICE=pngalpha -g<W>x<H> -r<dpi> -dTextAlphaBits=4 -dGraphicsAlphaBits=4
+  -sstdout=%stderr -sOutputFile=%stdout`, environnement minimal (`SystemRoot`, `SystemDrive`, `TEMP`, `TMP`),
+  dossier courant = dossier de Ghostscript. Le dessin arrive sur l'entrée standard, exécuté dans `stopped`
+  après BeginEPSF (`showpage` neutralisé, origine sur la boîte) : une erreur PostScript garde ce qui est dessiné.
+  `%stdout` PostScript part vers `NUL` (il ne peut pas corrompre le PNG).
+- **Fichiers temporaires** : aucun. Le PNG passe par un tube, la liste de bandes reste en mémoire
+  (`-sBandListStorage=memory`, sinon Ghostscript écrit des fichiers `gs_cl*` dans `TEMP` pour les grandes pages,
+  laissés sur place quand le job est tué).
+- Le PNG (≤ W×H×4 + marge, sinon arrêt) est décodé par le décodeur PNG de Windows dans le worker ; la DLL ne
+  reçoit que du BGRA de la taille demandée (vérifiée).
+- **Recherche de Ghostscript** (`core/external_tools`) : `OMNICODEC_GHOSTSCRIPT` (chemin complet, ou `none`),
+  puis `<modules>\ghostscript\bin\gswin64c.exe`, puis `Software\GPL Ghostscript\<version>` (HKCU puis HKLM,
+  valeur `GS_DLL`, version ≥ 10, la plus récente d'abord). Chemins `X:\…` seulement (pas d'UNC : pas de réseau).
+  Dans un processus élevé ou SYSTEM : ni variable d'environnement (sauf `none`) ni HKCU (voir `DECISIONS.md`).
+- Testé avec Ghostscript **10.07.0** seulement (machine de développement). Les versions < 10 sont ignorées.
+  Les premières 10.x ont des failles connues contournant `-dSAFER` (par ex. CVE-2023-36664, corrigée en 10.01.2 ;
+  CVE-2024-29510, en 10.03.1) : le job limite les dégâts mais `omnicodec doctor`/`fetch` devraient exiger une
+  version récente (non fait : le minimum reste 10).
+
+### AI
+
+- `%PDF-` (Illustrator ≥ 9) : refusé si rien n'indique Illustrator (1 Mio de tête, 64 Kio de fin : `Adobe
+  Illustrator`, `/AIMetaData`, `AIPrivateData`) — WIC propose tous les PDF à ce décodeur (motif `%PDF-`).
+  `open()` : `FPDF_LoadCustomDocument` sur l'`IStream` (lecture par blocs, ≤ 4 Gio) et
+  `FPDF_GetPageSizeByIndexF` (boîte de rognage, `/Rotate` appliqué) sans analyser le contenu de la page ;
+  `decode()` : `FPDF_LoadPage` + `FPDF_RenderPageBitmap` (annotations comprises) en BGRA, fond transparent,
+  96 ppp, grand côté ≤ 4096.
+- PDFium : `pdfium.dll` en `/DELAYLOAD`, chargé par chemin complet à côté du module (`core/side_by_side`),
+  initialisé une fois par processus, un verrou global (PDFium n'est pas thread-safe). Pas de délai : PDFium tourne
+  dans l'hôte (comme resvg) ; un PDF pathologique peut occuper un cœur plusieurs secondes.
+- `%!PS-Adobe-` (Illustrator ≤ 8, `%%Creator: Adobe Illustrator`) : comme EPS (Ghostscript ou aperçu).
+- Miniature : `xmpGImg:image` (JPEG base64 dans le XMP, ≤ 4 Mio, cherché dans les 16 premiers Mio).
 
 ## Port `ports/resvg`
 
@@ -140,7 +209,9 @@ Conséquences : petits SVG (icônes 16–48 px) rendus à leur taille : miniatur
 
 ## Non implémenté (`E_NOTIMPL` / non pris en charge)
 
-- EPS, AI : aucun décodeur ; `formats.toml` `implemented = false` (la CLI refuse `--ext +.eps`/`+.ai`).
+- EPS : aperçu WMF des EPS DOS non pris en charge (lecture GDI dans le processus hôte écartée) ; sans
+  Ghostscript, EPS n'est pas enregistré (`requires_external`).
+- AI : pages autres que la première ; AI PostScript sans Ghostscript → aperçu seulement (ou échec propre).
 - `IWICBitmapSourceTransform` (rendu à la taille cible, §7.2) : absent de `core` (`WicFrame`) ; à ajouter dans `core`.
 - Métadonnées (titre/description du SVG), miniature embarquée, profil couleur : non fournis (comportement générique
   de `WicDecoder` : `WINCODEC_ERR_UNSUPPORTEDOPERATION` / `WINCODEC_ERR_CODECNOTHUMBNAIL`).

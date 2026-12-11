@@ -1,5 +1,6 @@
-// img_vector.dll entry points. SVG/SVGZ only for now: EPS and AI are "implemented = false" in
-// formats.toml (no class in this DLL, never registered).
+// img_vector.dll entry points: SVG/SVGZ (resvg), AI (PDFium; PostScript AI through Ghostscript),
+// EPS (Ghostscript in vector_worker.exe). formats.toml requires_any / requires_external decide which
+// of them can be registered on a machine.
 
 #include <windows.h>
 
@@ -24,9 +25,13 @@ constexpr const formats::Format& format(std::string_view id)
 }
 
 constexpr DecoderDescription kSvg{&format("svg").clsid, &format("svg").container, &omni::vector::createSvgBackend};
+constexpr DecoderDescription kEps{&format("eps").clsid, &format("eps").container, &omni::vector::createEpsBackend};
+constexpr DecoderDescription kAi{&format("ai").clsid, &format("ai").container, &omni::vector::createAiBackend};
 
 constexpr std::array kClasses{
     omni::com::ClassEntry{kSvg.clsid, &omni::createDecoder<kSvg>},
+    omni::com::ClassEntry{kEps.clsid, &omni::createDecoder<kEps>},
+    omni::com::ClassEntry{kAi.clsid, &omni::createDecoder<kAi>},
 };
 
 } // namespace

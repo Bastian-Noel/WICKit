@@ -26,7 +26,9 @@ from pathlib import Path
 EXT_RE = re.compile(r"^\.[a-z0-9]+$")
 ID_RE = re.compile(r"^[a-z0-9_]+$")
 HEX_RE = re.compile(r"^(?:[0-9A-Fa-f]{2})+$")
-DLL_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+\.dll$")
+DLL_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+\.(dll|exe)$")
+# External components a decoder may need (core/external_tools.h).
+KNOWN_EXTERNAL = {"ghostscript"}
 VALID_KINDS = {"picture", "video"}
 VALID_HANDLERS = {"wic", "shell"}
 VALID_PIXEL_FORMATS = {"bgra8", "rgba16", "rgbahalf", "rgbafloat"}
@@ -179,13 +181,16 @@ def check(data: dict) -> list[str]:
                     errors.append(f"{where}: {flag} must be true or false")
             req = fmt.get("requires_any", [])
             if not isinstance(req, list) or not all(isinstance(r, str) and DLL_NAME_RE.match(r) for r in req):
-                errors.append(f"{where}: requires_any must be a list of DLL file names (no path)")
+                errors.append(f"{where}: requires_any must be a list of DLL or EXE file names (no path)")
+            ext_req = fmt.get("requires_external", [])
+            if not isinstance(ext_req, list) or not all(isinstance(r, str) and r in KNOWN_EXTERNAL for r in ext_req):
+                errors.append(f"{where}: requires_external must be a list of {sorted(KNOWN_EXTERNAL)}")
             if fmt.get("replace_windows") and not fmt.get("default"):
                 errors.append(f"{where}: replace_windows needs default = true")
             if fmt.get("replace_windows") and not fmt.get("overlap"):
                 errors.append(f"{where}: replace_windows needs overlap (the Windows component it replaces)")
         elif handler == "shell":
-            for key in ("pixel_formats", "lossless", "animation", "multiframe", "implemented", "requires_any", "replace_windows"):
+            for key in ("pixel_formats", "lossless", "animation", "multiframe", "implemented", "requires_any", "requires_external", "replace_windows"):
                 if key in fmt:
                     errors.append(f"{where}: {key} is only valid for WIC modules")
             if patterns:

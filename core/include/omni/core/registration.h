@@ -64,7 +64,8 @@ const formats::Module* findModule(std::string_view id) noexcept;
 // Module and format owning an extension (case-insensitive), or nullptr.
 const formats::Format* findExtension(std::wstring_view extension) noexcept;
 // True when the format's decoder can run with the module DLL at `dllPath` (full path): no
-// formats.toml "requires_any", or at least one of those plugin files next to the DLL.
+// formats.toml "requires_any", or at least one of those plugin files next to the DLL; and every
+// "requires_external" component found (core/external_tools.h).
 bool formatAvailable(const formats::Format& format, std::wstring_view dllPath) noexcept;
 
 // Extensions checked by default for a module (formats.toml "default", implemented formats only,
