@@ -7,7 +7,7 @@ Rédigé par l'agent du module RAW, à fusionner par le coordinateur (`PROGRESS.
 
 | Élément | État | Tests | Remarques |
 |---|---|---|---|
-| `img_raw.dll` : 9 décodeurs WIC (CLSID de `formats.toml` : `raw_canon`, `raw_nikon`, `raw_sony`, `raw_olympus`, `raw_fuji`, `raw_dng`, `raw_panasonic`, `raw_pentax`, `raw_other`) | ✅ | `raw.e2e` | Un seul backend LibRaw, paramétré par famille de marque |
+| `img_raw.dll` : 10 décodeurs WIC (CLSID de `formats.toml` : `raw_canon`, `raw_nikon`, `raw_sony`, `raw_olympus`, `raw_fuji`, `raw_dng`, `raw_panasonic`, `raw_pentax`, `raw_sigma`, `raw_other`) | ✅ | `raw.e2e` | Un seul backend LibRaw, paramétré par famille de marque |
 | Lecture par `LibRaw_abstract_datastream` sur `omni::StreamReader` (sans copie du fichier) | ✅ | `raw.e2e`, `raw.fuzz` | Fenêtre de 64 Ko, lectures > 64 Ko directes |
 | Développement complet (`dcraw_process`), orientation appliquée, BGRA 8 bits | ✅ | pixels identiques à LibRaw seul | Voir §3 |
 | Miniature / aperçu embarqués (JPEG décodé par le décodeur JPEG de Windows, ou bitmap 8 bits) | ✅ | `raw.e2e` | Nécessite le changement de `core` du §5 |
@@ -42,8 +42,7 @@ Rédigé par l'agent du module RAW, à fusionner par le coordinateur (`PROGRESS.
   `tests/raw_reference.cpp` (outil de test), `tests/fuzz_raw.cpp` (harnais libFuzzer).
 - `tests/e2e/test_raw.py`, `tests/e2e/test_raw_registration.py`, `tests/corpus/fetch_raw.ps1`.
 - `.gitignore` : exception `!/tests/corpus/fetch_raw.ps1` (le dossier `tests/corpus/*` est ignoré).
-- `formats.toml` (entrées `module = "raw"` seulement) : `.x3f` et son motif `FOVb` retirés de `raw_other`
-  (voir §4). Aucun CLSID ni GUID de conteneur changé.
+- `formats.toml` (entrées `module = "raw"` seulement) : `.x3f` et son motif `FOVb` retirés de `raw_other` (puis ajoutés à `raw_sigma` le 2026-12-12, voir §4). Aucun CLSID ni GUID de conteneur changé.
 - `vcpkg.json` : inchangé (la feature `raw` déclarait déjà `libraw`, sans fonctions par défaut : ni OpenMP
   ni `dng-lossy`).
 - `core/` et `app/omniprobe/` : voir §5.
@@ -89,7 +88,7 @@ autre famille, pour que `GetContainerFormat` dise vrai et que l'arbitrage entre 
 déterministe le jour où des motifs se recouvrent (§6). Classement par `maker_index` de LibRaw :
 DNG (toute marque) → `raw_dng` ; Canon → `raw_canon` ; Nikon → `raw_nikon` ; Sony → `raw_sony` ;
 Olympus, OM Digital → `raw_olympus` ; Fujifilm → `raw_fuji` ; Panasonic, Leica non DNG → `raw_panasonic` ;
-Pentax, Ricoh non DNG → `raw_pentax` ; tout le reste → `raw_other`.
+Pentax, Ricoh non DNG → `raw_pentax` ; Sigma, Polaroid (X3F) → `raw_sigma` ; tout le reste → `raw_other`.
 Conséquence : un fichier mal nommé (DNG renommé en `.nef`) n'est décodé que par le CLSID de sa famille ;
 WIC choisit le décodeur par motif, pas par extension, donc c'est le comportement voulu.
 
@@ -120,9 +119,13 @@ WIC choisit le décodeur par motif, pas par extension, donc c'est le comportemen
 - **DNG avec perte** (compression JPEG « lossy DNG ») : non pris en charge, le port vcpkg est compilé sans
   la fonction `dng-lossy` (pas de libjpeg dans LibRaw) ; **DNG 1.7 JPEG XL** : non pris en charge
   (SDK DNG requis, `CLAUDE.md` §18).
-- **Sigma X3F (Foveon)** : LibRaw 0.22 est compilé sans `LIBRAW_USE_X3FTOOLS` par le port vcpkg ;
-  `.x3f` et le motif `FOVb` ont été retirés de `raw_other` pour ne pas capter des fichiers qu'on ne sait pas
-  décoder (le décodeur RAW de Microsoft les déclare).
+- **Sigma X3F (Foveon)** : activé le 2026-12-12. Le registre vcpkg compile LibRaw 0.22.3 sans X3F ; le port overlay
+  `ports/libraw` (copie du port, une ligne : `-DENABLE_X3FTOOLS=ON` qui définit `USE_X3FTOOLS` et
+  `LIBRAW_USE_X3FTOOLS`) compile le lecteur Foveon de LibRaw (`src/x3f`, BSD, plafond d'allocation
+  `LIBRAW_X3F_ALLOC_LIMIT_MB` 512). Format `raw_sigma` : `.x3f`, motif `FOVb` en position 0, **`default = false`** (activable à
+  la main), famille `RawFamily::Sigma` (Sigma, et Polaroid dont les appareils ont un capteur Foveon). Échantillon CC0 :
+  `sigma_dp1.x3f` (Sigma DP1, 9,8 Mo, raw.pixls.us n° 1116), dans `tests/corpus/fetch_raw.ps1`, décodé par `raw.e2e`
+  comme les autres. Les autres échantillons X3F du site sont sous licence CC BY-NC-SA : non utilisés.
 - RED (R3D), Redcode : hors périmètre (`video_pro`).
 - Fichiers que LibRaw 0.22 refuse : par exemple `samsung_smg973u.dng` du corpus (« Unsupported file format »),
   gardé comme cas d'échec propre.
@@ -206,7 +209,7 @@ Liés statiquement dans `img_raw.dll` :
   LibRaw LLC. Reprendre `COPYRIGHT` et `LICENSE.CDDL` de la source 0.22.3 (non modifiée ; port vcpkg,
   `https://github.com/LibRaw/LibRaw/archive/0.22.3.tar.gz`). Mentions incluses dans `COPYRIGHT` :
   code de dcraw.c (Dave Coffin) ; DCB et FBDD (Jacek Gozdz, BSD 3 clauses) ; morceaux du DNG SDK 1.4
-  (Adobe, MIT). La bibliothèque X3F (Roland Karlsson, BSD) n'est pas compilée dans ce port.
+  (Adobe, MIT). La bibliothèque X3F (Roland Karlsson, BSD) est compilée par le port overlay `ports/libraw`.
 - **Little CMS 2 (lcms2)** — MIT (dépendance de LibRaw via vcpkg).
 - **zlib** — licence zlib (DNG deflate).
 Le port tire aussi **JasPer** (licence JasPer 2.0) pour la compilation, mais LibRaw est compilé sans

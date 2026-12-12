@@ -7,6 +7,9 @@ vcpkg_from_github(
     REF 0074d6fd095d27ce81346aa3fbe9bab59105053e # tag v0.4
     SHA512 5f013fef6d27df9cf38a722ac8970cd54d2bd96f3cbc4621a021eecc7ffb0d615696b4129c6370f84074d08bdebdd1e4d0c3ca3d9c85c7ce44a3c71d13477cd5
     HEAD_REF master
+    PATCHES
+        0001-check-plane-types.patch
+        0002-bound-metadata-chunk.patch
 )
 
 file(COPY "${CMAKE_CURRENT_LIST_DIR}/CMakeLists.txt" DESTINATION "${SOURCE_PATH}")

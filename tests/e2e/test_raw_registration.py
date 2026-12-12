@@ -80,6 +80,8 @@ def main() -> int:
     all_exts = [e for f in fmts.values() for e in f["extensions"]]
     # replace_windows formats (DNG): selected by default even when Windows has a decoder.
     replacing = {e for f in fmts.values() if f.get("replace_windows") for e in f["extensions"]}
+    # default = false formats (X3F): never in the default selection, whatever Windows decodes.
+    unticked = {e for f in fmts.values() if not f.get("default", True) for e in f["extensions"]}
 
     def run(*args: str, code: int = 0) -> subprocess.CompletedProcess[str]:
         cmd = [str(exe), *args, "--test-root", ROOT, "--install-dir", str(work), "--modules-dir", str(modules_dir)]
@@ -96,8 +98,10 @@ def main() -> int:
         res = run("install", "--modules", "raw", "--ext", "+.nope", code=2)
         expect("unknown extension" in res.stderr, "refusal explains why")
         expect(subkeys(ROOT) is None, "nothing written after the refusal")
-        res = run("install", "--modules", "raw", "--ext", "+.x3f", code=2)
-        expect(subkeys(ROOT) is None, ".x3f is not ours any more (LibRaw built without X3F)")
+        # .x3f (raw_sigma, default = false) is not in the default selection but can be ticked by hand.
+        res = run("install", "--modules", "raw", "--dry-run")
+        expect("raw_sigma" not in res.stdout and ".x3f" not in res.stdout.replace("default: .x3f not selected", ""),
+               ".x3f is not selected by default")
 
         # 2. Default selection follows what WIC already decodes on this machine.
         res = run("install", "--modules", "raw", "--dry-run")
@@ -107,6 +111,8 @@ def main() -> int:
             print(f"SKIP (step 2): no RAW sample in {corpus} (tests/corpus/fetch_raw.ps1)")
         for sample in samples:
             ext = sample.suffix.lower()
+            if ext in unticked:
+                continue
             if ext in replacing:
                 expect(f"default: {ext} not selected" not in res.stdout, f"{ext}: replace_windows, selected by default")
                 continue

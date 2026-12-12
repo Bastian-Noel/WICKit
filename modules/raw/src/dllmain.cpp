@@ -37,6 +37,7 @@ constexpr DecoderDescription kFuji = describe<RawFamily::Fujifilm>("raw_fuji");
 constexpr DecoderDescription kDng = describe<RawFamily::Dng>("raw_dng");
 constexpr DecoderDescription kPanasonic = describe<RawFamily::Panasonic>("raw_panasonic");
 constexpr DecoderDescription kPentax = describe<RawFamily::Pentax>("raw_pentax");
+constexpr DecoderDescription kSigma = describe<RawFamily::Sigma>("raw_sigma");
 constexpr DecoderDescription kOther = describe<RawFamily::Other>("raw_other");
 
 constexpr std::array kClasses{
@@ -48,6 +49,7 @@ constexpr std::array kClasses{
     omni::com::ClassEntry{kDng.clsid, &omni::createDecoder<kDng>},
     omni::com::ClassEntry{kPanasonic.clsid, &omni::createDecoder<kPanasonic>},
     omni::com::ClassEntry{kPentax.clsid, &omni::createDecoder<kPentax>},
+    omni::com::ClassEntry{kSigma.clsid, &omni::createDecoder<kSigma>},
     omni::com::ClassEntry{kOther.clsid, &omni::createDecoder<kOther>},
 };
 

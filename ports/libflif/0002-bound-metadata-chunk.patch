@@ -1,0 +1,18 @@
+--- a/src/flif-dec.cpp
++++ b/src/flif-dec.cpp
+@@ -958,9 +958,13 @@
+     }
+     metadata.length = read_big_endian_varint(io);
+ //    printf("chunk length: %lu\n", metadata.length);
+-    metadata.contents.resize(metadata.length);
++    // OmniCodec: the chunk length comes from the file and was used to size the buffer up front
++    // (multi-terabyte allocation from a 20-byte file). Grow with the bytes actually present instead.
++    metadata.contents.clear();
+     for(size_t i = 0; i < metadata.length; i++) {
+-        metadata.contents[i] = io.get_c();
++        const int c = io.get_c();
++        if (io.isEOF()) { e_printf("Corrupt file: metadata chunk is longer than the file\n"); return -1; }
++        metadata.contents.push_back((unsigned char)c);
+     }
+     return 0; // read next chunk
+ }

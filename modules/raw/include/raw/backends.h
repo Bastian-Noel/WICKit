@@ -23,6 +23,7 @@ enum class RawFamily : uint8_t
     Dng,       // DNG (any maker)
     Panasonic, // RW2, RWL (Panasonic, non-DNG Leica)
     Pentax,    // PEF (Pentax, non-DNG Ricoh)
+    Sigma,     // X3F (Sigma, and the Polaroid cameras that use Foveon sensors)
     Other,     // every other maker (Samsung SRW, Hasselblad 3FR, Phase One IIQ...)
     Any,       // tests and fuzzing only: no family check
 };

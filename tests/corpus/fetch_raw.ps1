@@ -58,6 +58,8 @@ $Samples = @(
        Url = 'https://raw.pixls.us/getfile.php/2239/nice/Pentax - K10D - 12bit 12bit compressed (3:2).PEF' }
     @{ Name = 'samsung_nx500.srw';      Sha = '156e43118811bcecb6fcc600b5f41ee1773c4f00b6a5b2dd72e177e35f6596ab'
        Url = 'https://raw.pixls.us/getfile.php/3668/nice/Samsung - NX500 - 12bit 12bit normal compression (3:2).SRW' }
+    @{ Name = 'sigma_dp1.x3f';          Sha = '44508f7df4191aacaecb6461e1841dae002e5b71a4f95a00aa3f52d1c6d6bc5f'
+       Url = 'https://raw.pixls.us/getfile.php/1116/nice/Sigma - DP1 - 3:2.X3F' }
 )
 
 New-Item -ItemType Directory -Force -Path $Target | Out-Null

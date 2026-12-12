@@ -251,7 +251,9 @@ container = "{D5C04C41-32B9-4470-9F70-78DEC3E687EB}"  # container format GUID (O
 extensions = [".flif"]
 mime = ["image/flif"]
 kind = "picture"
-default = true
+default = false
+# Not ticked by default: abandoned format (libflif 0.4 is the last release) and a fragile library (two defects
+# fixed by ports/libflif patches, docs/notes/web.md). Can still be ticked by hand.
 patterns = [{ position = 0, pattern = "464C4946" }]  # "FLIF"
 pixel_formats = ["bgra8", "rgba16"]
 animation = true
@@ -470,13 +472,27 @@ patterns = [
 ]
 
 [[format]]
+id = "raw_sigma"
+name = "Sigma / Foveon RAW (X3F)"
+module = "raw"
+clsid = "{03B5FDBF-0772-4291-8903-0B534F62BBF4}"      # decoder CLSID (OmniCodec)
+container = "{CE2C3954-ABC9-4A3C-A840-5B0D0C07D73A}"  # container format GUID (OmniCodec)
+extensions = [".x3f"]
+mime = ["image/x-sigma-x3f"]
+kind = "picture"
+pixel_formats = ["rgba16"]           # 16-bit development (LibRaw output_bps 16)
+# Not ticked by default: LibRaw's X3F reader (Foveon "x3f_tools", ported into LibRaw) is rarely used and less
+# tested than the rest; Windows' Raw Image Extension declares .x3f (DECISIONS 2026-12-12).
+default = false
+overlap = "Microsoft Raw Image Extension"
+patterns = [{ position = 0, pattern = "464F5662" }]  # "FOVb"
+
+[[format]]
 id = "raw_other"
 name = "Other RAW (SRW, 3FR, MEF, MOS, ERF, KDC, DCR, IIQ)"
 module = "raw"
 clsid = "{7B572849-0199-4BA4-9A47-FD7B4C7BF5D8}"      # decoder CLSID (OmniCodec)
 container = "{63EDC7FE-4514-437B-878A-CB804FC25DA1}"  # container format GUID (OmniCodec)
-# .x3f (Sigma Foveon) removed: LibRaw 0.22 is built without X3F support (LIBRAW_USE_X3FTOOLS
-# off in the vcpkg port), see docs/notes/raw.md.
 extensions = [".srw", ".3fr", ".mef", ".mos", ".erf", ".kdc", ".dcr", ".iiq"]
 mime = ["image/x-dcraw"]
 kind = "picture"

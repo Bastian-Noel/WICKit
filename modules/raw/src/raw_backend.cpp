@@ -127,6 +127,9 @@ bool belongsTo(const libraw_iparams_t& id, RawFamily family) noexcept
     case LIBRAW_CAMERAMAKER_Pentax:
     case LIBRAW_CAMERAMAKER_Ricoh:
         return family == RawFamily::Pentax;
+    case LIBRAW_CAMERAMAKER_Sigma:
+    case LIBRAW_CAMERAMAKER_Polaroid:
+        return family == RawFamily::Sigma;
     default:
         return family == RawFamily::Other;
     }

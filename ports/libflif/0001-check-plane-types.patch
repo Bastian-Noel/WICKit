@@ -1,0 +1,34 @@
+--- a/src/flif-dec.cpp
++++ b/src/flif-dec.cpp
+@@ -632,8 +632,13 @@
+                 Image &image = images[fr];
+                 GeneralPlane &plane = image.getPlane(p);
+                 //ConstantPlane null_alpha(1);
+-                const alpha_t &planeY = static_cast<const alpha_t&>(image.getPlane(0));
+-                const alpha_t &alpha = nump > 3 && !image.getPlane(3).is_constant() ? static_cast<const alpha_t&>(image.getPlane(3)) : planeY; //null_alpha;
++                // OmniCodec: the planes are used as alpha_t without a type check upstream; a crafted file
++                // (constant or differently sized plane) turned that into a wild read. Check the type.
++                const alpha_t *planeYp = dynamic_cast<const alpha_t*>(&image.getPlane(0));
++                const alpha_t *alphap = nump > 3 && !image.getPlane(3).is_constant() ? dynamic_cast<const alpha_t*>(&image.getPlane(3)) : planeYp;
++                if (planeYp == nullptr || alphap == nullptr) { e_printf("Corrupt file: unexpected plane type\n"); return false; }
++                const alpha_t &planeY = *planeYp;
++                const alpha_t &alpha = *alphap;
+                 rowdecoder.prepare_row(r,fr, &alpha, &planeY);
+                 plane.accept_visitor(rowdecoder);
+             }
+@@ -664,8 +669,13 @@
+                 Image &image = images[fr];
+                 GeneralPlane &plane = image.getPlane(p);
+                 //ConstantPlane null_alpha(1);
+-                const alpha_t &planeY = static_cast<const alpha_t&>(image.getPlane(0));
+-                const alpha_t &alpha = nump > 3 && !image.getPlane(3).is_constant() ? static_cast<const alpha_t&>(image.getPlane(3)) : planeY; //null_alpha;
++                // OmniCodec: the planes are used as alpha_t without a type check upstream; a crafted file
++                // (constant or differently sized plane) turned that into a wild read. Check the type.
++                const alpha_t *planeYp = dynamic_cast<const alpha_t*>(&image.getPlane(0));
++                const alpha_t *alphap = nump > 3 && !image.getPlane(3).is_constant() ? dynamic_cast<const alpha_t*>(&image.getPlane(3)) : planeYp;
++                if (planeYp == nullptr || alphap == nullptr) { e_printf("Corrupt file: unexpected plane type\n"); return false; }
++                const alpha_t &planeY = *planeYp;
++                const alpha_t &alpha = *alphap;
+                 rowdecoder.prepare_row(r,fr, &alpha, &planeY);
+                 plane.accept_visitor(rowdecoder);
+             }

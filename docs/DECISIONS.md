@@ -578,3 +578,21 @@ Décision :
 - Exemples : plus de sélecteur de fichier. Source : URL GitHub (constante `SamplesStore.DownloadUrl`, vide tant que la release n'existe pas), sinon `exemples-<version>.zip` avec son `.sha256` (obligatoire) à côté de l'exe puis dans `builds\app` au-dessus de l'exe ou du dossier de travail (builds de développement). Sans source, bouton grisé avec une phrase claire. Barre de progression (téléchargement 70 %, extraction 30 %).
 Alternatives écartées : garder le choix manuel du zip en secours (l'utilisateur le refuse) ; désinstaller les paquets Appx avec élévation ou pour tous les utilisateurs ; deviner des extensions couvertes par chaque paquet (seules les données de la CLI sont utilisées).
 Conséquences : tant que la release GitHub n'existe pas, les exemples ne s'installent que depuis un build de développement ou un zip posé à côté de l'exe ; l'URL et le SHA-256 de `SamplesStore` restent à renseigner. La liste des paquets connus est à compléter à la main si Microsoft en publie d'autres.
+## 2026-12-12 — FLIF : deux défauts de libflif corrigés, décoché par défaut ; X3F activé (LibRaw), décoché par défaut
+Contexte : décisions de l'utilisateur du même jour (FLIF gardé et corrigé, décoché ; X3F ajouté si peu de travail). Le
+fuzz `web.flif.fuzz` plantait par intermittence (`donnees/fuzz-hdr/flif-crash-1.flif`) ; un fuzz de 10 minutes a trouvé d'autres cas.
+Décision :
+- FLIF : deux correctifs dans `ports/libflif` (détail et fichiers de régression : `docs/notes/web.md`). `0001` : le plan Y/alpha
+  était converti en `Plane<alpha_t>` sans vérifier son type réel (lecture hors bornes) ; `dynamic_cast` et refus du fichier.
+  `0002` : `read_chunk` dimensionnait un tampon d'après la longueur lue dans le fichier (allocation de téraoctets) ; lecture
+  octet par octet, refus à la fin des données. Corpus de régression versionné `tests/regression/flif/` (20 fichiers, 24 Ko), joué
+  par `web.flif.regression.unit` et en tête de `web.flif.fuzz`. Le harnais borne maintenant pixels × images. Fuzz de 600 s
+  (6 processus, ASan) après correctifs : aucun plantage, aucun dépassement mémoire. `formats.toml` : FLIF `default = false`
+  (non recommandé), reste cochable.
+- X3F : activé. Le support X3F de LibRaw 0.22.3 est présent dans les sources et s'active par `-DENABLE_X3FTOOLS=ON` : port
+  overlay `ports/libraw` (copie du port vcpkg, une ligne ajoutée), nouveau format `raw_sigma` (`.x3f`, motif `FOVb`,
+  `default = false`), famille `RawFamily::Sigma` (Sigma et Polaroid). Échantillon CC0 raw.pixls.us ajouté au corpus
+  (`sigma_dp1.x3f`, SHA-256 vérifié par `fetch_raw.ps1`), couvert par `raw.e2e` et le fuzz raw.
+Alternatives écartées : correctif amont FLIF (projet archivé) ; garder `.x3f` dans `raw_other` (défaut coché) ; ne pas faire X3F.
+Conséquences : un nouveau port overlay à rebaser si la baseline vcpkg change ; le code X3F de LibRaw (BSD, Roland Karlsson)
+est lié dans `img_raw.dll` ; `THIRD_PARTY_NOTICES.md` à jour. Les `.x3f` ne sont décodés que si l'utilisateur coche X3F.

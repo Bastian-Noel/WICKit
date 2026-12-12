@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <shlwapi.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 
@@ -43,7 +44,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         return 0;
     }
     const auto& info = backend->info();
-    if (static_cast<uint64_t>(info.width) * info.height > kFuzzMaxPixels)
+    // Frames count too: a 4x4 file announcing millions of frames is as slow as one huge image.
+    if (static_cast<uint64_t>(info.width) * info.height * std::max<uint32_t>(info.frameCount, 1) > kFuzzMaxPixels)
     {
         return 0;
     }

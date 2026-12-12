@@ -5,7 +5,7 @@ Checks what is specific to img_web (the generic round trip is test_registration.
   1. an unknown extension is refused and nothing is written;
   2. default selection: an extension Windows already decodes (WebP and JPEG XL on Windows 11)
      is not selected unless forced, and the CLI says so; the choice follows what WIC lists;
-  3. forced install of .webp and .jxl (with .flif, selected by default): decoder keys, pixel
+  3. forced install of .webp and .jxl (+.flif by hand: not ticked by default): decoder keys, pixel
      formats, animation flag;
   4. uninstall leaves the test root empty.
 
@@ -101,10 +101,10 @@ def main() -> int:
             announced = f"default: {ext} not selected" in res.stdout
             print(f"note: {ext} decoded by another component: {taken}")
             expect(announced == taken, f"{ext}: skipped by default exactly when another decoder handles it")
-        expect("module web:" in res.stdout and ".flif" in res.stdout, "FLIF planned by default (no Windows decoder)")
+        expect(".flif" not in res.stdout.replace("default: .flif not selected", ""), "FLIF is not selected by default (default = false)")
 
         # 3. Forced install.
-        run("install", "--modules", "web", "--ext", "+.webp,+.jxl")
+        run("install", "--modules", "web", "--ext", "+.webp,+.jxl,+.flif")
         for fid in ("webp", "jxl", "flif"):
             key = CLASSES + r"\CLSID" + "\\" + fmts[fid]["clsid"]
             expect(value(key, "FriendlyName") == f"OmniCodec {fmts[fid]['name']} Decoder", f"{fid}: decoder key written")

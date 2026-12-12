@@ -54,6 +54,8 @@ if(OMNI_TESTS)
 endif()
 
 if(OMNI_FUZZERS)
+    # regression: optional folder of former crashes (tests/regression/<name>), run first by the fuzz test and
+    # alone, once each, by web.<name>.regression.unit.
     function(omni_web_fuzzer name factory corpus)
         add_executable(fuzz_web_${name} ${PROJECT_SOURCE_DIR}/tests/fuzz/fuzz_backend.cpp)
         target_compile_definitions(fuzz_web_${name} PRIVATE OMNI_FUZZ_BACKEND=${factory}
@@ -63,14 +65,19 @@ if(OMNI_FUZZERS)
         target_compile_options(fuzz_web_${name} PRIVATE /fsanitize=fuzzer)
         if(OMNI_TESTS)
             add_test(NAME web.${name}.fuzz
-                COMMAND fuzz_web_${name} -max_total_time=${OMNI_FUZZ_SECONDS} -max_len=16384 -rss_limit_mb=2048 ${corpus})
+                COMMAND fuzz_web_${name} -max_total_time=${OMNI_FUZZ_SECONDS} -max_len=16384 -rss_limit_mb=2048 ${corpus} ${ARGN})
             set_tests_properties(web.${name}.fuzz PROPERTIES DEPENDS web.e2e)
+            if(ARGN)
+                add_test(NAME web.${name}.regression.unit
+                    COMMAND fuzz_web_${name} -runs=0 -rss_limit_mb=2048 ${ARGN})
+            endif()
         endif()
     endfunction()
 
     omni_web_fuzzer(webp omni::web::createWebpBackend ${CMAKE_CURRENT_BINARY_DIR}/e2e_work/fuzz_webp)
     omni_web_fuzzer(jxl omni::web::createJxlBackend ${CMAKE_CURRENT_BINARY_DIR}/e2e_work/fuzz_jxl)
-    omni_web_fuzzer(flif omni::web::createFlifBackend ${CMAKE_CURRENT_BINARY_DIR}/e2e_work/fuzz_flif)
+    omni_web_fuzzer(flif omni::web::createFlifBackend ${CMAKE_CURRENT_BINARY_DIR}/e2e_work/fuzz_flif
+                    ${PROJECT_SOURCE_DIR}/tests/regression/flif)
 endif()
 
 if(OMNI_TESTS)
