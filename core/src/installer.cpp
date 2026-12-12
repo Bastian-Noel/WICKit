@@ -240,6 +240,22 @@ try
         }
         s.menu = std::move(ms);
     }
+    if (j.contains("openWith") && !j.at("openWith").is_null())
+    {
+        const json& i = j.at("openWith");
+        OpenWithState ow;
+        ow.exe = u2w(i.at("exe"));
+        for (const auto& e : i.at("extensions"))
+        {
+            ow.extensions.push_back(u2w(e));
+        }
+        for (const auto& k : i.at("ownedKeys"))
+        {
+            ow.ownedKeys.push_back(OwnedKeyRef{hiveFromJson(k.at("hive")), u2w(k.at("key"))});
+        }
+        s.openWith = std::move(ow);
+    }
+    s.openWithOff = j.value("openWithOff", false);
     out = std::move(s);
     return S_OK;
 }
@@ -358,6 +374,24 @@ try
             i["ownedKeys"].push_back(json{{"hive", reg::hiveName(k.hive)}, {"key", w2u(k.key)}});
         }
         j["menu"] = std::move(i);
+    }
+
+    if (openWith)
+    {
+        json i{{"exe", w2u(openWith->exe)}, {"extensions", json::array()}, {"ownedKeys", json::array()}};
+        for (const auto& e : openWith->extensions)
+        {
+            i["extensions"].push_back(w2u(e));
+        }
+        for (const auto& k : openWith->ownedKeys)
+        {
+            i["ownedKeys"].push_back(json{{"hive", reg::hiveName(k.hive)}, {"key", w2u(k.key)}});
+        }
+        j["openWith"] = std::move(i);
+    }
+    if (openWithOff)
+    {
+        j["openWithOff"] = true;
     }
 
     if (file.has_parent_path())
@@ -529,6 +563,11 @@ try
         RETURN_HR_IF(E_UNEXPECTED, !m_state.icons);
         (module == kIconsOwner ? m_state.icons->extensions : m_state.icons->replaced).push_back(ext.extension);
     }
+    else if (module == kOpenWithOwner)
+    {
+        RETURN_HR_IF(E_UNEXPECTED, !m_state.openWith);
+        m_state.openWith->extensions.push_back(ext.extension);
+    }
     else
     {
         auto& mod = *std::ranges::find_if(m_state.modules, [&](const ModuleState& m) { return m.id == module; });
@@ -593,6 +632,10 @@ try
     if (m_state.icons && module == kIconReplaceOwner)
     {
         std::erase(m_state.icons->replaced, std::wstring(extension));
+    }
+    if (m_state.openWith && module == kOpenWithOwner)
+    {
+        std::erase(m_state.openWith->extensions, std::wstring(extension));
     }
     RETURN_IF_FAILED(m_state.save(m_file));
     return S_OK;
@@ -845,6 +888,92 @@ try
 }
 CATCH_RETURN()
 
+HRESULT Installer::applyOpenWith(const registration::ModulePlan& plan) noexcept
+try
+{
+    if (plan.extensions.empty())
+    {
+        return removeOpenWith();
+    }
+    if (!m_state.openWith)
+    {
+        m_state.openWith = OpenWithState{};
+    }
+    // Extensions that lose the entry.
+    const std::vector<std::wstring> installed = m_state.openWith->extensions;
+    for (const auto& e : installed)
+    {
+        if (!std::ranges::any_of(plan.extensions, [&](const auto& p) { return p.extension == e; }))
+        {
+            RETURN_IF_FAILED(restoreExtension(kOpenWithOwner, e));
+        }
+    }
+    for (const auto& k : m_state.openWith->ownedKeys)
+    {
+        RETURN_IF_FAILED(reg::deleteTree(m_root, k.hive, k.key));
+    }
+    m_state.openWith->exe = plan.dllPath;
+    m_state.openWith->ownedKeys.clear();
+    for (const auto& k : plan.ownedKeys)
+    {
+        m_state.openWith->ownedKeys.push_back(OwnedKeyRef{k.hive, k.key});
+    }
+    RETURN_IF_FAILED(m_state.save(m_file));
+    for (const auto& k : plan.ownedKeys)
+    {
+        RETURN_IF_FAILED(reg::createKey(m_root, k.hive, k.key));
+        for (const auto& v : k.values)
+        {
+            RETURN_IF_FAILED(writeValue(v));
+        }
+    }
+    for (const auto& ext : plan.extensions)
+    {
+        const auto& have = m_state.openWith->extensions;
+        if (std::ranges::find(have, ext.extension) == have.end())
+        {
+            RETURN_IF_FAILED(writeExtension(kOpenWithOwner, ext));
+        }
+    }
+    return S_OK;
+}
+CATCH_RETURN()
+
+HRESULT Installer::removeOpenWith() noexcept
+try
+{
+    if (!m_state.openWith)
+    {
+        return S_FALSE;
+    }
+    const std::vector<std::wstring> extensions = m_state.openWith->extensions;
+    for (const auto& e : extensions)
+    {
+        RETURN_IF_FAILED(restoreExtension(kOpenWithOwner, e));
+    }
+    for (const auto& k : m_state.openWith->ownedKeys)
+    {
+        RETURN_IF_FAILED(reg::deleteTree(m_root, k.hive, k.key));
+    }
+    RETURN_IF_FAILED(pruneCreatedKeys([](const CreatedKey& c) { return c.module == kOpenWithOwner; }));
+    m_state.openWith.reset();
+    RETURN_IF_FAILED(m_state.save(m_file));
+    return S_OK;
+}
+CATCH_RETURN()
+
+HRESULT Installer::setOpenWithOff(bool off) noexcept
+try
+{
+    if (m_state.openWithOff == off)
+    {
+        return S_OK;
+    }
+    m_state.openWithOff = off;
+    return m_state.save(m_file);
+}
+CATCH_RETURN()
+
 HRESULT Installer::applyRuntime(const RuntimeState& runtime, const std::vector<registration::ValueWrite>& entryValues) noexcept
 try
 {
@@ -955,6 +1084,19 @@ try
     if (m_state.menu)
     {
         for (const auto& k : m_state.menu->ownedKeys)
+        {
+            bool exists = false;
+            RETURN_IF_FAILED(reg::keyExists(m_root, k.hive, k.key, exists));
+            if (!exists)
+            {
+                issues.push_back(Issue{L"key missing: " + m_root.describe(k.hive, k.key), "key_missing", Severity::Error,
+                                       L"", L"clé absente : " + m_root.describe(k.hive, k.key)});
+            }
+        }
+    }
+    if (m_state.openWith)
+    {
+        for (const auto& k : m_state.openWith->ownedKeys)
         {
             bool exists = false;
             RETURN_IF_FAILED(reg::keyExists(m_root, k.hive, k.key, exists));

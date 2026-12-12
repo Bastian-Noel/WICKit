@@ -99,6 +99,14 @@ public static class CliCommands
     public static CliCommand MenuRemove { get; } =
         new(["uninstall", "--context-menu", "--json"], true, "Retrait du menu contextuel");
 
+    /// <summary><c>install --open-with</c>: WICKit in the "Open with" list of image extensions (Installer mode).</summary>
+    public static CliCommand OpenWithInstall { get; } =
+        new(["install", "--open-with", "--json"], true, "Ajout à « Ouvrir avec »");
+
+    /// <summary><c>uninstall --open-with</c>.</summary>
+    public static CliCommand OpenWithRemove { get; } =
+        new(["uninstall", "--open-with", "--json"], true, "Retrait de « Ouvrir avec »");
+
     /// <summary><c>uninstall --icons</c>: removes the icon pack, nothing else.</summary>
     public static CliCommand IconsRemove { get; } =
         new(["uninstall", "--icons", "--json"], true, "Retrait des icônes");

@@ -45,6 +45,20 @@
                 </StackPanel>
             </Border>
 
+            <!-- Open with -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Menu « Ouvrir avec »" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <CheckBox x:Name="OpenWithCheck" Checked="OpenWith_Changed" Unchecked="OpenWith_Changed"
+                              Content="Ajouter WICKit à &quot;Ouvrir avec&quot; (ouvre l'image dans la Visionneuse de photos Windows)"
+                              AutomationProperties.Name="Ajouter WICKit à Ouvrir avec" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="Le programme qui ouvre vos images par défaut ne change pas : WICKit apparaît seulement dans la liste « Ouvrir avec » du clic droit." />
+                    <TextBlock x:Name="OpenWithText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Border>
+
             <!-- Theme -->
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel Spacing="6">

@@ -214,6 +214,21 @@ Pages lues le 2026-12-12 (learn.microsoft.com/en-us/windows/win32/shell/) :
   range les verbes statiques sous « Afficher plus d'options » (page non trouvée). Ces trois points sont écrits dans
   `docs/MANUAL_TESTS.md` comme à observer.
 
+## Entrée « Ouvrir avec » (2026-12-12)
+
+Pages lues le 2026-12-12 (learn.microsoft.com/en-us/windows/win32/shell/) ; détail et choix dans `WINDOWS_INTEGRATION.md` §6.7.
+
+- `how-to-include-an-application-on-the-open-with-dialog-box` : `HKCR\.ext\OpenWithProgids`, valeur nommée d'après le
+  ProgID, type REG_NONE ou REG_SZ, donnée = chaîne vide ; méthode « préférée » à `OpenWithList`. Exemple de la page :
+  `HKCR\.xml\OpenWithProgids` contient `InfoPath.Document.3` et `VisualStudio.xml.10.0` (REG_SZ).
+- `fa-file-types` : les valeurs de `OpenWithProgids` « apparaissent dans le menu Ouvrir avec » ; `shell\open\command` sous
+  le ProgID. `app-registration` : `Applications\<exe>` (`SupportedTypes`, `FriendlyAppName`, `DefaultIcon` REG_EXPAND_SZ) est une
+  autre voie, non nécessaire avec `OpenWithProgids`. `fa-progids` : `DefaultIcon` = nom complet + indice ; `FriendlyTypeName` =
+  chaîne indirecte (non écrit).
+- **Non documenté par Microsoft** : `ImageView_Fullscreen` de `PhotoViewer.dll` (commande de la Visionneuse de photos
+  lancée par `rundll32.exe`, relevée sur la machine) ; la place exacte de l'entrée dans le menu de Windows 11 ; la définition
+  de `%1` (les exemples le mettent entre guillemets).
+
 ## Propriétés d'image et rotation (2026-12-12)
 
 Pages lues le 2026-12-12 (learn.microsoft.com/en-us/windows/win32/) :

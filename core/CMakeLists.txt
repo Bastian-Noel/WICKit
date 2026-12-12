@@ -8,6 +8,7 @@ add_library(wickit_core STATIC
     src/image.cpp
     src/installer.cpp
     src/menu.cpp
+    src/openwith.cpp
     src/orientation.cpp
     src/registration.cpp
     src/registry.cpp

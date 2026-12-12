@@ -16,6 +16,8 @@ public sealed class StatusReport
     public IconsInfo Icons { get; set; } = new();
     /// <summary>Explorer context menu "Convert to PNG / JPEG" (docs/WINDOWS_INTEGRATION.md §6.5).</summary>
     public ContextMenuInfo ContextMenu { get; set; } = new();
+    /// <summary>WICKit in the Explorer "Open with" list (docs/WINDOWS_INTEGRATION.md §6.7).</summary>
+    public OpenWithInfo OpenWith { get; set; } = new();
     /// <summary>WICKit decoders registered outside the current installation (kind previous or orphan).</summary>
     public List<OtherInstall> OtherInstalls { get; set; } = [];
 }
@@ -116,6 +118,17 @@ public sealed class IconsReplaceRequest
 public sealed class ContextMenuInfo
 {
     public bool Enabled { get; set; }
+    public List<string> Extensions { get; set; } = [];
+    public string? Exe { get; set; }
+}
+
+public sealed class OpenWithInfo
+{
+    public bool Enabled { get; set; }
+    /// <summary>The user turned it off: it is not registered again by default.</summary>
+    public bool TurnedOff { get; set; }
+    /// <summary>Installer mode: the app is installed at a stable path. False in Portable mode or without runtime.</summary>
+    public bool Available { get; set; }
     public List<string> Extensions { get; set; } = [];
     public string? Exe { get; set; }
 }

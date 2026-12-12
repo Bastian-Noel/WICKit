@@ -113,6 +113,18 @@ struct MenuState
     std::vector<OwnedKeyRef> ownedKeys;   // ...\shell\WICKit.ConvertPng / ...ConvertJpeg
 };
 
+// Owner recorded for the "Open with" entry (docs/WINDOWS_INTEGRATION.md §6.7).
+inline constexpr std::string_view kOpenWithOwner = "@openwith";
+
+// "Open with" entry: one ProgID (an owned key) plus one OpenWithProgids value per extension (saved in `backups`
+// under kOpenWithOwner). Absent when not registered.
+struct OpenWithState
+{
+    std::wstring exe;                     // the installed WICKit.exe the ProgID runs
+    std::vector<std::wstring> extensions; // extensions that got the value
+    std::vector<OwnedKeyRef> ownedKeys;   // WICKit.Image
+};
+
 // Icon pack: one ProgID (an owned key) per extension, plus the extension values written for it (saved
 // in `backups` under kIconsOwner). Absent when the pack is not registered.
 struct IconsState
@@ -133,6 +145,8 @@ struct InstallState
     std::optional<RuntimeState> runtime; // absent: modules registered from a package folder
     std::optional<IconsState> icons;     // absent: icon pack not registered
     std::optional<MenuState> menu;       // absent: context menu not registered
+    std::optional<OpenWithState> openWith; // absent: "Open with" entry not registered
+    bool openWithOff = false;            // the user turned the entry off: not registered again by default
 
     [[nodiscard]] const ModuleState* module(std::string_view id) const noexcept;
 
@@ -200,11 +214,18 @@ class Installer
     HRESULT applyMenu(const registration::ModulePlan& plan) noexcept;
     // Deletes the verbs and the parents created for them. S_FALSE when the menu is not registered.
     HRESULT removeMenu() noexcept;
+    // Brings the "Open with" entry to `plan` (module kOpenWithOwner, see core/openwith.h): values of extensions no
+    // longer listed are restored, the ProgID is rewritten, new values written with backup. An empty plan removes it.
+    HRESULT applyOpenWith(const registration::ModulePlan& plan) noexcept;
+    // Undoes the entry. S_FALSE when it is not registered.
+    HRESULT removeOpenWith() noexcept;
+    // Remembers that the user turned the "Open with" entry off (not registered again by default). Saves when changed.
+    HRESULT setOpenWithOff(bool off) noexcept;
     // Nothing left to undo: install.json can be deleted.
     [[nodiscard]] bool empty() const noexcept
     {
         return m_state.modules.empty() && m_state.createdKeys.empty() && !m_state.runtime && !m_state.icons &&
-               !m_state.menu;
+               !m_state.menu && !m_state.openWith;
     }
 
     // Compares the registry with the state: missing owned keys, extension values changed by others.

@@ -43,6 +43,10 @@ if(TARGET img_legacy)
         COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_SOURCE_DIR}/e2e/test_context_menu.py
                 $<TARGET_FILE:wickit> $<TARGET_FILE:wickitconvert> $<TARGET_FILE:img_legacy>
                 ${PROJECT_SOURCE_DIR}/formats.toml ${CMAKE_CURRENT_BINARY_DIR}/menu_work)
+    add_test(NAME open_with.e2e
+        COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_SOURCE_DIR}/e2e/test_open_with.py
+                $<TARGET_FILE:wickit> $<TARGET_FILE:img_legacy> ${PROJECT_SOURCE_DIR}/formats.toml
+                ${CMAKE_CURRENT_BINARY_DIR}/open_with_work)
     add_test(NAME convert.e2e
         COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_SOURCE_DIR}/e2e/test_convert.py
                 $<TARGET_FILE:wickit> $<TARGET_FILE:img_legacy> ${PROJECT_SOURCE_DIR}/formats.toml

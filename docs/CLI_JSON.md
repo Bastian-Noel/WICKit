@@ -90,6 +90,8 @@ Précisions sur l'implémentation :
   `excluded` : extensions que l'utilisateur écarte du pack (`--icons-exclude`) ; `replaced` : extensions dont l'icône d'un programme a été remplacée par la nôtre, sur demande
   (`--replace-icons`) ; `replace` : `{ "all": bool, "extensions": [...] }`, la demande enregistrée.
 - `context_menu` (2026-12-12) : `{ "enabled", "extensions": [...], "exe" }`, menu « Convertir en PNG / JPEG » (§6.5).
+- `open_with` (2026-12-12) : `{ "enabled", "available", "turned_off", "extensions": [...], "exe" }`, entrée « Ouvrir avec » (§6.7) ;
+  `available` : mode Installer (l'app est copiée), `turned_off` : retirée par l'utilisateur (pas réactivée par `install`).
 
 ## `wickit doctor --json`
 
@@ -135,6 +137,10 @@ Chacune écrit :
 - `wickit install --context-menu --json` : enregistre les verbes « Convertir en PNG / JPEG » pour les extensions
   installées (champ `context_menu` : `extensions`, `exe`). Erreur `converter_not_found` : pas de `tools\wickitconvert.exe`.
   `wickit uninstall --context-menu --json` : les retire seulement.
+- `wickit install --open-with --json` : ajoute WICKit à « Ouvrir avec » pour les extensions d'image installées (champ `open_with` :
+  `extensions`, `exe`). Mode Installer seulement, et activé par défaut par tout `install` dans ce mode tant qu'il n'a pas été
+  retiré. Erreurs : `open_with_portable` (mode Portable), `app_not_found` (pas de `WICKit.exe` dans le runtime).
+  `wickit uninstall --open-with --json` : le retire seulement et le mémorise (`turned_off`).
 - `wickit uninstall --icons --json` : retire seulement le pack d'icônes (modules et runtime restent) et rétablit
   les valeurs d'origine, icônes remplacées comprises ; sans effet (`ok`) s'il n'est pas enregistré.
 - `wickit uninstall --modules web --json` / `wickit uninstall --all --json`. Sans `--modules` ni `--all` :

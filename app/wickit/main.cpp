@@ -60,6 +60,7 @@
 #include "wickit/core/icons.h"
 #include "wickit/core/installer.h"
 #include "wickit/core/menu.h"
+#include "wickit/core/openwith.h"
 #include "wickit/core/orientation.h"
 #include "wickit/core/registration.h"
 #include "wickit/core/self_registration.h"
@@ -144,8 +145,8 @@ void usage()
     err(L"usage: wickit list      [--json]\n"
         L"       wickit status    [--json] [--samples DIR]\n"
         L"       wickit doctor    [--json]\n"
-        L"       wickit install   [--modules a,b] [--ext +.x,-.y] [--icons [--replace-icons[=all|none|.psd,.ai]] [--icons-exclude[=none|.pcx,.tga]]] [--context-menu] [--dry-run] [--json]\n"
-        L"       wickit uninstall [--modules a,b | --all | --icons | --context-menu] [--restart-explorer] [--json]\n"
+        L"       wickit install   [--modules a,b] [--ext +.x,-.y] [--icons [--replace-icons[=all|none|.psd,.ai]] [--icons-exclude[=none|.pcx,.tga]]] [--context-menu] [--open-with] [--dry-run] [--json]\n"
+        L"       wickit uninstall [--modules a,b | --all | --icons | --context-menu | --open-with] [--restart-explorer] [--json]\n"
         L"       wickit runtime install --from PACKAGE [--runtime-dir DIR] [--json]\n"
         L"       wickit convert FILE... --to png|jpeg [--out DIR] [--quality 1-100] [--json]\n"
         L"       wickit rotate FILE... --left|--right|--180|--flip-h|--flip-v [--dry-run] [--json]\n"
@@ -294,6 +295,7 @@ struct Options
     bool orphans = false; // uninstall --orphans
     bool icons = false;   // install --icons / uninstall --icons: the icon pack (docs/WINDOWS_INTEGRATION.md §6.4)
     bool contextMenu = false; // install / uninstall --context-menu: Explorer verbs "Convert to PNG / JPEG"
+    bool openWith = false;    // install / uninstall --open-with: WICKit in the Explorer "Open with" list (Installer mode)
     std::optional<wickit::orientation::Op> rotateOp;       // rotate --left|--right|--180|--flip-h|--flip-v
     std::optional<wickit::cli::ConvertTarget> convertTo;   // convert --to png|jpeg
     std::optional<fs::path> convertOut;                  // convert --out DIR
@@ -369,6 +371,10 @@ std::wstring parse(int argc, wchar_t** argv, Options& o)
         else if (a == L"--context-menu")
         {
             o.contextMenu = true;
+        }
+        else if (a == L"--open-with")
+        {
+            o.openWith = true;
         }
         else if (a == L"--left" || a == L"--right" || a == L"--180" || a == L"--flip-h" || a == L"--flip-v")
         {
@@ -1162,6 +1168,87 @@ bool syncMenu(const Context& c, installer::Installer& inst, bool enable, bool dr
     return true;
 }
 
+// Brings the "Open with" entry (docs/WINDOWS_INTEGRATION.md §6.7) in line with the image extensions of the installed
+// modules. `enable`: register it (default in Installer mode, `install --open-with` forces it); otherwise only an entry
+// already registered is recomputed. Never registered in Portable mode (the path of the exe is not stable).
+// `explicitAsk`: the user asked for it, so a missing WICKit.exe or Portable mode is an error, not a silent skip.
+// Writes the result under r.extra["open_with"]. Returns false (and fills r) on failure.
+bool syncOpenWith(const Context& c, installer::Installer& inst, bool enable, bool explicitAsk, bool dryRun, Result& r)
+{
+    const auto& st = inst.state();
+    if (!enable && !st.openWith)
+    {
+        return true;
+    }
+    const bool installerMode = st.runtime && st.runtime->mode == L"installer";
+    if (!installerMode)
+    {
+        if (explicitAsk)
+        {
+            r = failed("open_with_portable",
+                       L"« Ouvrir avec » n'est disponible qu'en mode Installer (l'application doit être copiée dans Program Files).");
+            return false;
+        }
+        if (st.openWith && !dryRun)
+        {
+            if (const HRESULT hr = inst.removeOpenWith(); FAILED(hr))
+            {
+                r = fromHresult(hr, L"retrait de « Ouvrir avec »");
+                return false;
+            }
+        }
+        return true;
+    }
+    const fs::path exe = fs::path(st.runtime->path) / L"WICKit.exe";
+    std::error_code ec;
+    if (!fs::is_regular_file(exe, ec))
+    {
+        if (explicitAsk)
+        {
+            r = failed("app_not_found", L"WICKit.exe introuvable : " + exe.wstring());
+            return false;
+        }
+        return true;
+    }
+    std::set<std::wstring> exts;
+    for (const auto& m : st.modules)
+    {
+        for (const auto& e : m.extensions)
+        {
+            if (openwith::isImageExtension(e))
+            {
+                exts.insert(e);
+            }
+        }
+    }
+    const std::vector<std::wstring> list(exts.begin(), exts.end());
+    registration::ModulePlan plan;
+    if (const HRESULT hr = openwith::planOpenWith(exe, list, plan); FAILED(hr))
+    {
+        r = fromHresult(hr, L"plan de « Ouvrir avec »");
+        return false;
+    }
+    if (!dryRun)
+    {
+        if (const HRESULT hr = inst.applyOpenWith(plan); FAILED(hr))
+        {
+            printWarnings(inst, r);
+            r = fromHresult(hr, L"enregistrement de « Ouvrir avec »");
+            r.message += L" (état gardé dans install.json : `wickit uninstall --open-with` l'annule)";
+            return false;
+        }
+        printWarnings(inst, r);
+    }
+    json ext = json::array();
+    for (const auto& e : plan.extensions)
+    {
+        ext.push_back(toUtf8(e.extension));
+        out(L"open   " + e.extension + L" -> " + std::wstring(openwith::kProgId));
+    }
+    r.extra["open_with"] = json{{"extensions", ext}, {"exe", jstr(exe.wstring())}};
+    return true;
+}
+
 int cmdInstall(const Options& o, const Context& c)
 {
     // Arguments first (exit 2), then elevation, then the state.
@@ -1262,6 +1349,22 @@ int cmdInstall(const Options& o, const Context& c)
     if (!syncMenu(c, inst, o.contextMenu, o.dryRun, r))
     {
         return finish(r);
+    }
+    {
+        // Default in Installer mode, unless the user turned it off; --open-with turns it on again.
+        const bool installerMode = inst.state().runtime && inst.state().runtime->mode == L"installer";
+        if (o.openWith && !o.dryRun)
+        {
+            if (const HRESULT hr = inst.setOpenWithOff(false); FAILED(hr))
+            {
+                return finish(fromHresult(hr, L"état de « Ouvrir avec »"));
+            }
+        }
+        const bool enable = o.openWith || (installerMode && !inst.state().openWithOff);
+        if (!syncOpenWith(c, inst, enable, o.openWith, o.dryRun, r))
+        {
+            return finish(r);
+        }
     }
     if (o.dryRun)
     {
@@ -1463,6 +1566,37 @@ int cmdUninstall(const Options& o, const Context& c, int argc, wchar_t** argv)
     {
         return finish(r);
     }
+    if (o.openWith)
+    {
+        // Only the "Open with" entry goes: modules, icons, menu and runtime stay. Not registered again by default.
+        Result rw;
+        const HRESULT hr = inst.removeOpenWith();
+        if (FAILED(hr))
+        {
+            printWarnings(inst, rw);
+            return finish(fromHresult(hr, L"retrait de « Ouvrir avec »"));
+        }
+        printWarnings(inst, rw);
+        if (inst.state().runtime || !inst.state().modules.empty())
+        {
+            if (const HRESULT hs = inst.setOpenWithOff(true); FAILED(hs))
+            {
+                return finish(fromHresult(hs, L"état de « Ouvrir avec »"));
+            }
+        }
+        if (inst.empty())
+        {
+            std::error_code ec;
+            fs::remove(c.stateFile, ec);
+        }
+        if (c.root.isSystem())
+        {
+            registration::notifyShell();
+        }
+        out(hr == S_FALSE ? L"open with: nothing to remove" : L"open with removed");
+        rw.message = hr == S_FALSE ? L"« Ouvrir avec » n'était pas installé." : L"« Ouvrir avec » retiré.";
+        return finish(rw);
+    }
     if (o.contextMenu && !o.icons)
     {
         // Only the context menu goes: modules, icons and runtime stay.
@@ -1542,6 +1676,11 @@ int cmdUninstall(const Options& o, const Context& c, int argc, wchar_t** argv)
     // Icons and context menu follow the modules: all gone with the last one, else recomputed for the extensions left.
     if (o.modules.empty())
     {
+        if (const HRESULT hr = inst.removeOpenWith(); FAILED(hr))
+        {
+            printWarnings(inst, r);
+            return finish(fromHresult(hr, L"retrait de « Ouvrir avec »"));
+        }
         if (const HRESULT hr = inst.removeMenu(); FAILED(hr))
         {
             return finish(fromHresult(hr, L"retrait du menu contextuel"));
@@ -1553,7 +1692,8 @@ int cmdUninstall(const Options& o, const Context& c, int argc, wchar_t** argv)
         }
         printWarnings(inst, r);
     }
-    else if (Result ri; !syncIcons(c, inst, false, false, ri) || !syncMenu(c, inst, false, false, ri))
+    else if (Result ri; !syncIcons(c, inst, false, false, ri) || !syncMenu(c, inst, false, false, ri) ||
+                         !syncOpenWith(c, inst, false, false, false, ri))
     {
         return finish(ri);
     }
@@ -1859,6 +1999,7 @@ int cmdRuntimeInstall(const Options& o, const Context& ctx)
     std::vector<std::string> moved;
     bool iconsMoved = false; // the icon pack of the other folder moves too, with its replacement request
     bool menuMoved = false;  // and the context menu
+    bool openWithMoved = false; // and the "Open with" entry
     installer::IconReplaceRequest movedReplace;
     for (const auto& file : others)
     {
@@ -1873,6 +2014,14 @@ int cmdRuntimeInstall(const Options& o, const Context& ctx)
         }
         // The icon pack goes first: the keys it shares with the modules are then freed in the right order, and
         // the pack is registered again from the runtime folder below.
+        if (old.state().openWith)
+        {
+            if (const HRESULT hr = old.removeOpenWith(); FAILED(hr))
+            {
+                return finish(fromHresult(hr, L"retrait de l'ancien « Ouvrir avec »"));
+            }
+            openWithMoved = true;
+        }
         if (old.state().menu)
         {
             if (const HRESULT hr = old.removeMenu(); FAILED(hr))
@@ -1952,6 +2101,12 @@ int cmdRuntimeInstall(const Options& o, const Context& ctx)
     if (Result rm; !syncMenu(c, inst, menuMoved, false, rm))
     {
         return finish(rm);
+    }
+    // "Open with": default in Installer mode (unless turned off), follows the runtime and its app.
+    if (Result rw; !syncOpenWith(c, inst, openWithMoved || (installerMode && !inst.state().openWithOff && !inst.state().modules.empty()),
+                                 false, false, rw))
+    {
+        return finish(rw);
     }
     printWarnings(inst, r);
     r.changed = diff(before, installedExtensions(inst.state()));
@@ -2436,6 +2591,22 @@ int cmdStatus(const Options& o, const Context& c)
             }
         }
         j["context_menu"] = std::move(cm);
+    }
+    {
+        json ow{{"enabled", state.openWith.has_value()},
+                {"turned_off", state.openWithOff},
+                {"available", state.runtime && state.runtime->mode == L"installer"},
+                {"extensions", json::array()},
+                {"exe", nullptr}};
+        if (state.openWith)
+        {
+            ow["exe"] = jstr(state.openWith->exe);
+            for (const auto& e : state.openWith->extensions)
+            {
+                ow["extensions"].push_back(toUtf8(e));
+            }
+        }
+        j["open_with"] = std::move(ow);
     }
     if (g_json)
     {
