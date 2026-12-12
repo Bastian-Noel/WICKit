@@ -9,8 +9,8 @@ attack surface that parses **untrusted input**.
 
 ## Reporting a vulnerability
 
-**Do not open a public issue.** Use GitHub's private reporting: the repository's **Security** tab › **Report a
-vulnerability**. If that is unavailable, contact a maintainer privately through the address on their GitHub profile.
+**Do not put any detail of a vulnerability in a public issue.** Open an issue titled **"Security contact request"**,
+with no technical detail: the maintainer replies there with a private way to send the report.
 
 Please include: the affected format and module (`img_web`, `img_raw`…), the WICKit version, a minimal file that
 triggers the problem (or the fuzzer artifact), and what you observed (crash, hang, memory use, information leak).

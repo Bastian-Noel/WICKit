@@ -99,7 +99,7 @@ Nos DLL analysent automatiquement tout fichier affiché dans l'Explorateur.
 - Lecteurs de buffer à bornes vérifiées (`std::span`) pour tout parsing maison.
 - Aucune confiance dans les tailles annoncées par les en-têtes.
 - Ghostscript **uniquement hors processus**, avec `-dSAFER`, délai maximum et arrêt forcé.
-- Mise à jour régulière des bibliothèques (Dependabot ou script de vérification des versions).
+- Mise à jour régulière des bibliothèques (script de vérification des versions ; pas de Dependabot, choix de l'utilisateur).
 - Les ressources externes des SVG (fichiers, URL) sont ignorées.
 
 ---

@@ -67,7 +67,8 @@ Le zip n'étant pas dans l'exe, **son hash ne dépend pas de l'exe** :
 
 - Le dépôt est `Bastian-Noel/WICKit` (liens déjà renseignés dans `README.md`, `README.fr.md`, `CHANGELOG.md`,
   `.github/ISSUE_TEMPLATE/config.yml`).
-- Activer dans *Settings* : *Private vulnerability reporting*, *Dependabot alerts*, protection de `main` (CI obligatoire).
+- Dans *Settings* : protection de `main` (CI obligatoire). *Dependabot* et *Private vulnerability reporting* restent désactivés
+  (choix de l'utilisateur, 2026-12-12) ; les signalements de sécurité passent par `SECURITY.md`.
 - Si un décodeur change de licence ou qu'une dépendance est mise à jour : `docs/LICENSING.md`, puis
   `tools/collect-licenses.ps1`.
 
