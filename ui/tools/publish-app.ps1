@@ -68,10 +68,10 @@ if ($asan -and -not $AllowAsan) {
     throw "The package was built with AddressSanitizer ($($asan -join ', ')): use the release preset, or -AllowAsan for a local test."
 }
 
-# Version: the app's (ui\Directory.Build.props), which is also the CLI's.
-[xml]$props = Get-Content (Join-Path $Repo 'ui\Directory.Build.props')
-$version = @($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
-if (-not $version) { throw 'No <Version> in ui\Directory.Build.props' }
+# Version: project(VERSION) of the root CMakeLists.txt, the single source read by the app, the CLI and vcpkg.json.
+$cmake = Get-Content -Raw (Join-Path $Repo 'CMakeLists.txt')
+if ($cmake -notmatch 'project\(WICKit\s+VERSION\s+(\d+\.\d+\.\d+)') { throw 'No project(WICKit VERSION x.y.z) in CMakeLists.txt' }
+$version = $Matches[1]
 
 Write-Host "==> Package $version : $($files.Count) files from $Package"
 if (Test-Path $Work) { Remove-Item $Work -Recurse -Force }
