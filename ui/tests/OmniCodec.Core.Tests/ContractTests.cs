@@ -53,6 +53,23 @@ public class ContractTests
     """;
 
     [Fact]
+    public void Status_reports_replaced_icons_and_the_context_menu()
+    {
+        var r = CliJson.ParseStatus("{\"schema\": 1, \"icons\": {\"enabled\": true, \"replaced\": [\".psd\"], \"replace\": {\"all\": false, \"extensions\": [\".psd\"]}}, \"context_menu\": {\"enabled\": true, \"extensions\": [\".tga\"], \"exe\": \"C:\\\\x\\\\omniconvert.exe\"}}");
+        Assert.True(r.Success);
+        Assert.Equal([".psd"], r.Value!.Icons.Replaced);
+        Assert.False(r.Value.Icons.Replace.All);
+        Assert.Equal([".psd"], r.Value.Icons.Replace.Extensions);
+        Assert.True(r.Value.ContextMenu.Enabled);
+        Assert.Equal([".tga"], r.Value.ContextMenu.Extensions);
+        var old = CliJson.ParseStatus("{\"schema\": 1}");
+        Assert.False(old.Value!.ContextMenu.Enabled);
+        Assert.Empty(old.Value.Icons.Replaced);
+        Assert.Equal(["install", "--icons", "--replace-icons=.psd,.ai", "--json"], CliCommands.IconsInstallReplacing([".psd", ".ai"]).Args);
+        Assert.Equal(["install", "--icons", "--replace-icons", "--json"], CliCommands.IconsInstallReplacing().Args);
+    }
+
+    [Fact]
     public void Status_icons_section_lists_the_extensions_that_got_an_icon()
     {
         var r = CliJson.ParseStatus("{\"schema\": 1, \"icons\": {\"enabled\": true, \"extensions\": [\".psd\", \".tga\"], \"dir\": \"C:\\\\Icons\"}}");

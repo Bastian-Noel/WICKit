@@ -30,6 +30,42 @@ public sealed partial class SettingsPage : Page
         ShowCli();
         ShowAbout();
         ShowIcons();
+        ShowMenu();
+    }
+
+    private void ShowMenu()
+    {
+        var menu = _state.LastStatus?.Report?.ContextMenu;
+        _loading = true;
+        MenuSwitch.IsOn = menu?.Enabled ?? false;
+        MenuSwitch.IsEnabled = !_state.IsBusy && _state.LastStatus?.Report is not null;
+        _loading = false;
+        MenuText.Text = menu is { Enabled: true } ? $"{menu.Extensions.Count} type(s) de fichier ont le menu de conversion." : "";
+    }
+
+    private async void Menu_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var enable = MenuSwitch.IsOn;
+        MenuSwitch.IsEnabled = false;
+        MenuText.Text = enable ? "Ajout du menu…" : "Retrait du menu…";
+        var results = await _state.RunWriteAsync([enable ? CliCommands.MenuInstall : CliCommands.MenuRemove], null);
+        var (ok, _, text) = Messages.Summarize(results);
+        await _state.RefreshStatusAsync();
+        ShowMenu();
+        if (!ok) MenuText.Text = text;
+    }
+
+    private async void Replace_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var replace = ReplaceBox.IsChecked == true;
+        ReplaceBox.IsEnabled = false;
+        var results = await _state.RunWriteAsync([replace ? CliCommands.IconsInstallReplacing() : CliCommands.IconsStopReplacing], null);
+        var (ok, _, text) = Messages.Summarize(results);
+        await _state.RefreshStatusAsync();
+        ShowIcons();
+        if (!ok) ReplacedText.Text = text;
     }
 
     private void ShowIcons()
@@ -38,7 +74,12 @@ public sealed partial class SettingsPage : Page
         _loading = true;
         IconsSwitch.IsOn = icons?.Enabled ?? false;
         IconsSwitch.IsEnabled = !_state.IsBusy && _state.LastStatus?.Report is not null;
+        ReplaceBox.IsEnabled = !_state.IsBusy && icons is { Enabled: true };
+        ReplaceBox.IsChecked = icons is { Replace.All: true } or { Replaced.Count: > 0 };
         _loading = false;
+        ReplacedText.Text = icons is { Replaced.Count: > 0 }
+            ? "Icône remplacée pour : " + string.Join(", ", icons.Replaced) + "."
+            : ReplaceBox.IsChecked == true ? "Aucune icône existante à remplacer pour l'instant." : "";
         IconsText.Text = icons is { Enabled: true } ? $"{icons.Extensions.Count} type(s) de fichier ont une icône OmniCodec." : "";
     }
 

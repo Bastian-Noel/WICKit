@@ -86,7 +86,10 @@ Précisions sur l'implémentation :
 - Champs supplémentaires : `install_dir`, `root`, `wic_inventory` (énumération WIC réussie), par module `wic`,
   par extension `wic_choice_sample` (fichier utilisé, ou `null`).
 - `icons` (2026-12-12) : `enabled` vrai quand le pack d'icônes (WINDOWS_INTEGRATION §6.4) est enregistré ;
-  `extensions` : extensions qui ont une icône OmniCodec ; `dir` : dossier des `.ico` (`null` si non enregistré).
+  `extensions` : extensions qui ont une icône OmniCodec ; `dir` : dossier des `.ico` (`null` si non enregistré) ;
+  `replaced` : extensions dont l'icône d'un programme a été remplacée par la nôtre, sur demande
+  (`--replace-icons`) ; `replace` : `{ "all": bool, "extensions": [...] }`, la demande enregistrée.
+- `context_menu` (2026-12-12) : `{ "enabled", "extensions": [...], "exe" }`, menu « Convertir en PNG / JPEG » (§6.5).
 
 ## `omnicodec doctor --json`
 
@@ -117,10 +120,17 @@ Chacune écrit :
 - `omnicodec install --icons --json` : enregistre le pack d'icônes pour les extensions installées qui n'en ont
   aucune (jamais de remplacement d'une icône existante), puis `SHChangeNotify`. Champ en plus : `icons` =
   `{ "registered": [".psd", …], "skipped": [ { "ext": ".svg", "reason": "has_icon|associated|no_logo|missing_file",
-  "message": "texte français" } ] }`. Sans `--icons`, un pack déjà enregistré est seulement remis à jour
+  "message": "texte français" } ], "replaced": [ { "ext", "progId", "previous" } ], "notInstalled": [...] }`
+  (raisons en plus avec `--replace-icons` : `per_user`, `no_icon_key`). `--replace-icons[=all|none|.psd,.ai]` (avec
+  `--icons`, ou pack déjà enregistré ; extension inconnue : exit 2) remplace aussi l'icône qu'un programme fournit
+  déjà, en ne réécrivant que sa valeur `DefaultIcon` (jamais l'association ni `UserChoice`) ; défaut : rien ; sans
+  l'option le choix précédent est gardé ; `none` rend les icônes d'origine. Sans `--icons`, un pack déjà enregistré est seulement remis à jour
   (modules ajoutés ou retirés). Erreur `icons_not_found` : pas de dossier `icons\` à côté de `modules\`.
+- `omnicodec install --context-menu --json` : enregistre les verbes « Convertir en PNG / JPEG » pour les extensions
+  installées (champ `context_menu` : `extensions`, `exe`). Erreur `converter_not_found` : pas de `tools\omniconvert.exe`.
+  `omnicodec uninstall --context-menu --json` : les retire seulement.
 - `omnicodec uninstall --icons --json` : retire seulement le pack d'icônes (modules et runtime restent) et rétablit
-  les valeurs d'origine ; sans effet (`ok`) s'il n'est pas enregistré.
+  les valeurs d'origine, icônes remplacées comprises ; sans effet (`ok`) s'il n'est pas enregistré.
 - `omnicodec uninstall --modules web --json` / `omnicodec uninstall --all --json`. Sans `--modules` ni `--all` :
   tous les modules, le runtime reste. `--all` retire aussi l'entrée Applications et les fichiers du runtime.
   Champs en plus avec `--all` : `runtime_removed`, `files` (voir ci-dessous), `deleted_after_exit` (fichiers en
@@ -150,6 +160,17 @@ Autres codes d'erreur possibles : `access_denied`, `install_json_invalid`, `inst
 
 Avec `--json --progress`, la CLI peut écrire sur stderr des lignes `{"progress": 0.42, "step": "texte en
 français"}` (actuellement : `runtime install`, `uninstall` et `fetch`). Les autres lignes de stderr sont du texte libre.
+
+## `omnicodec convert` (2026-12-12, sans élévation)
+
+`omnicodec convert <fichier...> --to png|jpeg [--out dossier] [--quality 1-100] [--json]` (qualité JPEG, 90 par défaut ;
+dossier de sortie : celui du fichier). Réponse : `{ "schema": 1, "ok", "error", "message", "changed": [],
+"converted": [ { "input", "ok", "output", "width", "height", "icc": bool, "metadata": "kept|partial|none",
+"notes": [...] } ] }`. Notes : `16bit_to_8bit`, `hdr_clipped`, `alpha_flattened`, `orientation_applied`,
+`first_frame_only`, `icc_not_kept_hdr`, `metadata_not_supported_by_png`. Un fichier en échec : `ok: false`, `stage`
+(`decode`, `convert`, `encode`, `output`), `error` (HRESULT), `message` ; aucun fichier de sortie n'est laissé. Exit 0 si
+tout est converti ; 1 sinon (`error: "convert_failed"`, les autres fichiers sont quand même convertis) ; 2 arguments.
+Options d'essai : `--decoder-dll` + `--decoder-clsid` (décodeur d'un module non enregistré).
 
 ## Autres commandes
 

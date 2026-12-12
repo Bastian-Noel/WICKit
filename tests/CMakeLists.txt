@@ -37,6 +37,18 @@ if(TARGET img_legacy)
                 ${PROJECT_SOURCE_DIR}/assets/icons/ico ${CMAKE_CURRENT_BINARY_DIR}/icons_work)
 endif()
 
+# Explorer context menu verbs and `omnicodec convert` (test root and work folder only).
+if(TARGET img_legacy)
+    add_test(NAME menu.e2e
+        COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_SOURCE_DIR}/e2e/test_context_menu.py
+                $<TARGET_FILE:omnicodec> $<TARGET_FILE:omniconvert> $<TARGET_FILE:img_legacy>
+                ${PROJECT_SOURCE_DIR}/formats.toml ${CMAKE_CURRENT_BINARY_DIR}/menu_work)
+    add_test(NAME convert.e2e
+        COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_SOURCE_DIR}/e2e/test_convert.py
+                $<TARGET_FILE:omnicodec> $<TARGET_FILE:img_legacy> ${PROJECT_SOURCE_DIR}/formats.toml
+                ${CMAKE_CURRENT_BINARY_DIR}/convert_work)
+endif()
+
 add_executable(test_runtime unit/test_runtime.cpp)
 target_link_libraries(test_runtime PRIVATE omnicodec_cli omni::core)
 omni_target_defaults(test_runtime)

@@ -620,3 +620,20 @@ Alternatives écartées : simuler une réduction en décodant tout puis en moyen
 (sûreté de libheif non garantie) ; métadonnées via les champs de LibRaw (incomplètes : pas de GPS, d'XMP ni des balises brutes).
 Conséquences : la miniature d'un HEIC/AVIF reste rapide grâce à l'élément `thmb` ; sans lui, une grille coûte autant qu'avant.
 
+
+## 2026-12-12 — Remplacement d'icônes sur demande, menu « Convertir » et `omniconvert.exe`
+Contexte : l'utilisateur veut pouvoir imposer notre icône là où un programme (Adobe pour PSD) en fournit déjà une, et convertir
+en PNG/JPEG depuis l'Explorateur. Défaut inchangé : ne jamais remplacer.
+Décision :
+- Remplacement = réécriture de la valeur `DefaultIcon` du ProgID effectif (sauvegarde exacte, restauration seulement si la valeur
+  n'a pas changé), jamais de l'association ni de `UserChoice` (hachage protégé, non documenté). Demande gardée dans `install.json`
+  (`icons.replace`) pour que les changements de modules la réappliquent ; sans l'option le choix précédent reste.
+  Limites (icône partagée par ProgID, HKCU prioritaire, icônes de paquet) dans `WINDOWS_INTEGRATION.md` §6.4.
+- Menu : verbes statiques sous `SystemFileAssociations\<ext>\shell`, clés à nous supprimées en entier ; pas de gestionnaire COM
+  (`IExplorerCommand`) pour garder un enregistrement réversible sans DLL dans l'Explorateur.
+- Les verbes lancent `omniconvert.exe` (sous-système Windows, sans console) plutôt que `omnicodec.exe` (fenêtre console par fichier).
+- Conversion : encodeurs Windows ; HDR écrêté après courbe sRGB (pas de compression de tons) ; orientation Exif appliquée aux pixels ;
+  pas d'Exif en PNG (encodeur Windows) ; nom de sortie unique créé en exclusivité.
+Alternatives écartées : écrire `UserChoice` ou changer l'association (vole l'ouverture, impossible sans le hachage) ; encodeurs
+maison ; `IExplorerCommand` (menu Windows 11 moderne : DLL COM de plus dans l'Explorateur, enregistrement par package).
+Conséquences : sous Windows 11 les verbes statiques sont probablement dans l'ancien menu (à observer) ; sélection limitée à 15 fichiers.

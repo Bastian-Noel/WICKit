@@ -76,7 +76,79 @@ bool isPerceivedTypeIcon(const std::wstring& ext, const wchar_t* icon)
     return !generic.empty() && CompareStringOrdinal(generic.c_str(), -1, icon, -1, TRUE) == CSTR_EQUAL;
 }
 
+// ProgID the shell uses for `ext`. On the real machine the user's choice comes first (read only: UserChoice is
+// protected by a hash and is never written), then the merged default of HKCR; in a test root, the root's own default.
+std::wstring effectiveProgId(const reg::Root& root, const std::wstring& ext)
+{
+    if (root.isSystem())
+    {
+        wchar_t buffer[MAX_PATH] = {};
+        DWORD size = sizeof(buffer);
+        if (RegGetValueW(HKEY_CURRENT_USER,
+                         (L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\" + ext + L"\\UserChoice").c_str(),
+                         L"ProgId", RRF_RT_REG_SZ, nullptr, buffer, &size) == ERROR_SUCCESS &&
+            buffer[0] != L'\0')
+        {
+            return buffer;
+        }
+        return classesString(ext, nullptr);
+    }
+    return defaultValue(root, ext);
+}
+
 } // namespace
+
+IconSource iconSource(const reg::Root& root, std::wstring_view extension)
+{
+    const std::wstring ext(extension);
+    IconSource s;
+    s.progId = effectiveProgId(root, ext);
+    // CurVer: the ProgID Windows really uses when the name is versionless ("Foo" -> "Foo.1").
+    if (!s.progId.empty())
+    {
+        if (const std::wstring cur = defaultValue(root, s.progId + L"\\CurVer"); !cur.empty())
+        {
+            s.progId = cur;
+        }
+    }
+    for (const std::wstring& base : {s.progId, ext})
+    {
+        if (base.empty())
+        {
+            continue;
+        }
+        const std::wstring key = base + L"\\DefaultIcon";
+        const std::wstring icon = defaultValue(root, key);
+        if (icon.empty())
+        {
+            // Defined for the current user only: HKCR shows it, our machine-wide key does not hold it.
+            if (root.isSystem() && !classesString(key, nullptr).empty())
+            {
+                s.key = key;
+                s.verdict = Verdict::PerUser;
+                return s;
+            }
+            continue;
+        }
+        s.key = key;
+        s.icon = icon;
+        // A per-user override hides whatever is written machine-wide.
+        if (root.isSystem())
+        {
+            wchar_t buffer[MAX_PATH * 2] = {};
+            DWORD size = sizeof(buffer);
+            if (RegGetValueW(HKEY_CURRENT_USER, (L"Software\\Classes\\" + key).c_str(), nullptr, RRF_RT_REG_SZ, nullptr,
+                             buffer, &size) == ERROR_SUCCESS && buffer[0] != L'\0')
+            {
+                s.verdict = Verdict::PerUser;
+                return s;
+            }
+        }
+        s.verdict = Verdict::Provide;
+        return s;
+    }
+    return s;
+}
 
 std::wstring_view logoFor(const formats::Format& format, std::wstring_view extension) noexcept
 {
@@ -141,7 +213,8 @@ Verdict decide(const reg::Root& root, std::wstring_view extension, const std::fi
 }
 
 HRESULT planIcons(const reg::Root& root, const std::filesystem::path& iconsDir, std::span<const std::wstring> extensions,
-                  std::span<const std::wstring> keep, IconPlan& out) noexcept
+                  std::span<const std::wstring> keep, IconPlan& out, const installer::IconReplaceRequest& replace,
+                  std::span<const std::wstring> replacedKeep) noexcept
 try
 {
     RETURN_HR_IF(E_INVALIDARG, !iconsDir.is_absolute());
@@ -153,15 +226,35 @@ try
         const formats::Format* f = registration::findExtension(ext);
         RETURN_HR_IF(E_INVALIDARG, f == nullptr);
         const bool owned = std::ranges::find(keep, ext) != keep.end();
+        const std::wstring logo(logoFor(*f, ext));
+        if (std::ranges::find(replacedKeep, ext) != replacedKeep.end() && replace.wants(ext) && !logo.empty())
+        {
+            out.replacements.push_back(registration::ExtensionPlan{ext, std::string(f->id), {}}); // stays replaced
+            continue;
+        }
         if (!owned)
         {
             if (const Verdict v = decide(root, ext, iconsDir); v != Verdict::Provide)
             {
+                if (v == Verdict::HasIcon && replace.wants(ext))
+                {
+                    const IconSource src = iconSource(root, ext);
+                    if (src.verdict != Verdict::Provide)
+                    {
+                        out.skipped.push_back(Skipped{ext, src.verdict});
+                        continue;
+                    }
+                    registration::ExtensionPlan e{ext, std::string(f->id), {}};
+                    e.values.push_back(registration::ValueWrite{Hive::Classes, src.key, L"",
+                                                                Value::sz((iconsDir / (logo + L".ico")).wstring())});
+                    out.replacements.push_back(std::move(e));
+                    out.replaced.push_back(Replacement{ext, src.progId, src.icon});
+                    continue;
+                }
                 out.skipped.push_back(Skipped{ext, v});
                 continue;
             }
         }
-        const std::wstring logo(logoFor(*f, ext));
         if (logo.empty())
         {
             continue;

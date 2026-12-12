@@ -25,6 +25,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 add_subdirectory(core)
 add_subdirectory(app/omniprobe)
 add_subdirectory(app/omnicodec)
+add_subdirectory(app/omniconvert)
 
 foreach(module_dir IN LISTS OMNI_ENABLED_MODULES)
     add_subdirectory(${module_dir})

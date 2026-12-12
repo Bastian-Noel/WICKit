@@ -201,7 +201,37 @@ try
         {
             ic.ownedKeys.push_back(OwnedKeyRef{hiveFromJson(k.at("hive")), u2w(k.at("key"))});
         }
+        if (i.contains("replaced"))
+        {
+            for (const auto& e : i.at("replaced"))
+            {
+                ic.replaced.push_back(u2w(e));
+            }
+        }
+        if (i.contains("replace"))
+        {
+            ic.replace.all = i.at("replace").value("all", false);
+            for (const auto& e : i.at("replace").value("extensions", json::array()))
+            {
+                ic.replace.extensions.push_back(u2w(e));
+            }
+        }
         s.icons = std::move(ic);
+    }
+    if (j.contains("menu") && !j.at("menu").is_null())
+    {
+        const json& i = j.at("menu");
+        MenuState ms;
+        ms.exe = u2w(i.at("exe"));
+        for (const auto& e : i.at("extensions"))
+        {
+            ms.extensions.push_back(u2w(e));
+        }
+        for (const auto& k : i.at("ownedKeys"))
+        {
+            ms.ownedKeys.push_back(OwnedKeyRef{hiveFromJson(k.at("hive")), u2w(k.at("key"))});
+        }
+        s.menu = std::move(ms);
     }
     out = std::move(s);
     return S_OK;
@@ -291,7 +321,31 @@ try
         {
             i["ownedKeys"].push_back(json{{"hive", reg::hiveName(k.hive)}, {"key", w2u(k.key)}});
         }
+        i["replaced"] = json::array();
+        for (const auto& e : icons->replaced)
+        {
+            i["replaced"].push_back(w2u(e));
+        }
+        i["replace"] = json{{"all", icons->replace.all}, {"extensions", json::array()}};
+        for (const auto& e : icons->replace.extensions)
+        {
+            i["replace"]["extensions"].push_back(w2u(e));
+        }
         j["icons"] = std::move(i);
+    }
+
+    if (menu)
+    {
+        json i{{"exe", w2u(menu->exe)}, {"extensions", json::array()}, {"ownedKeys", json::array()}};
+        for (const auto& e : menu->extensions)
+        {
+            i["extensions"].push_back(w2u(e));
+        }
+        for (const auto& k : menu->ownedKeys)
+        {
+            i["ownedKeys"].push_back(json{{"hive", reg::hiveName(k.hive)}, {"key", w2u(k.key)}});
+        }
+        j["menu"] = std::move(i);
     }
 
     if (file.has_parent_path())
@@ -441,6 +495,13 @@ try
                 m_state.createdKeys.push_back(CreatedKey{std::string(module), ext.extension, v.hive, prefix});
             }
         }
+        if (module == kIconReplaceOwner &&
+            std::ranges::any_of(m_state.backups, [&](const BackupEntry& o) {
+                return o.hive == v.hive && o.key == v.key && o.name == v.name && o.written == v.value;
+            }))
+        {
+            continue; // the same ProgID already replaced for another extension: its backup holds the original
+        }
         BackupEntry b;
         b.module = std::string(module);
         b.extension = ext.extension;
@@ -451,10 +512,10 @@ try
         b.written = v.value;
         m_state.backups.push_back(std::move(b));
     }
-    if (module == kIconsOwner)
+    if (module == kIconsOwner || module == kIconReplaceOwner)
     {
         RETURN_HR_IF(E_UNEXPECTED, !m_state.icons);
-        m_state.icons->extensions.push_back(ext.extension);
+        (module == kIconsOwner ? m_state.icons->extensions : m_state.icons->replaced).push_back(ext.extension);
     }
     else
     {
@@ -513,9 +574,13 @@ try
             std::erase(m.extensions, std::wstring(extension));
         }
     }
-    if (module == kIconsOwner && m_state.icons)
+    if (m_state.icons && module == kIconsOwner)
     {
         std::erase(m_state.icons->extensions, std::wstring(extension));
+    }
+    if (m_state.icons && module == kIconReplaceOwner)
+    {
+        std::erase(m_state.icons->replaced, std::wstring(extension));
     }
     RETURN_IF_FAILED(m_state.save(m_file));
     return S_OK;
@@ -593,10 +658,11 @@ try
 }
 CATCH_RETURN()
 
-HRESULT Installer::applyIcons(const registration::ModulePlan& plan) noexcept
+HRESULT Installer::applyIcons(const registration::ModulePlan& plan, std::span<const registration::ExtensionPlan> replacements,
+                              const IconReplaceRequest& request) noexcept
 try
 {
-    if (plan.extensions.empty())
+    if (plan.extensions.empty() && replacements.empty())
     {
         return removeIcons();
     }
@@ -604,6 +670,16 @@ try
     {
         m_state.icons = IconsState{};
     }
+    // Replaced icons that are no longer wanted (or whose module is gone) come back first.
+    const std::vector<std::wstring> replacedBefore = m_state.icons->replaced;
+    for (const auto& e : replacedBefore)
+    {
+        if (!std::ranges::any_of(replacements, [&](const auto& p) { return p.extension == e; }))
+        {
+            RETURN_IF_FAILED(restoreExtension(kIconReplaceOwner, e));
+        }
+    }
+    m_state.icons->replace = request;
     // Extensions that lose their icon.
     const std::vector<std::wstring> installed = m_state.icons->extensions;
     for (const auto& e : installed)
@@ -640,6 +716,14 @@ try
             RETURN_IF_FAILED(writeExtension(kIconsOwner, ext));
         }
     }
+    for (const auto& ext : replacements)
+    {
+        const auto& have = m_state.icons->replaced;
+        if (std::ranges::find(have, ext.extension) == have.end())
+        {
+            RETURN_IF_FAILED(writeExtension(kIconReplaceOwner, ext));
+        }
+    }
     return S_OK;
 }
 CATCH_RETURN()
@@ -650,6 +734,11 @@ try
     if (!m_state.icons)
     {
         return S_FALSE;
+    }
+    const std::vector<std::wstring> replaced = m_state.icons->replaced;
+    for (const auto& e : replaced)
+    {
+        RETURN_IF_FAILED(restoreExtension(kIconReplaceOwner, e));
     }
     const std::vector<std::wstring> extensions = m_state.icons->extensions;
     for (const auto& e : extensions)
@@ -662,6 +751,83 @@ try
     }
     RETURN_IF_FAILED(pruneCreatedKeys([](const CreatedKey& c) { return c.module == kIconsOwner; }));
     m_state.icons.reset();
+    RETURN_IF_FAILED(m_state.save(m_file));
+    return S_OK;
+}
+CATCH_RETURN()
+
+HRESULT Installer::applyMenu(const registration::ModulePlan& plan) noexcept
+try
+{
+    if (plan.extensions.empty())
+    {
+        return removeMenu();
+    }
+    if (!m_state.menu)
+    {
+        m_state.menu = MenuState{};
+    }
+    // Verbs of extensions that lose them, and the previous ones (rewritten below).
+    for (const auto& k : m_state.menu->ownedKeys)
+    {
+        RETURN_IF_FAILED(reg::deleteTree(m_root, k.hive, k.key));
+    }
+    // Parents of the deleted verbs go too when empty; those still needed are recorded again just below.
+    RETURN_IF_FAILED(pruneCreatedKeys([](const CreatedKey& c) { return c.module == kMenuOwner; }));
+    // The parents we create (SystemFileAssociations\<ext>\shell...) are recorded before anything is written.
+    for (const auto& k : plan.ownedKeys)
+    {
+        const auto prefixes = keyPrefixes(k.key);
+        for (size_t i = 0; i + 1 < prefixes.size(); ++i)
+        {
+            bool exists = false;
+            RETURN_IF_FAILED(reg::keyExists(m_root, k.hive, prefixes[i], exists));
+            const bool known = std::ranges::any_of(m_state.createdKeys, [&](const CreatedKey& c) {
+                return c.hive == k.hive && c.key == prefixes[i];
+            });
+            if (!exists && !known)
+            {
+                m_state.createdKeys.push_back(CreatedKey{std::string(kMenuOwner), L"", k.hive, prefixes[i]});
+            }
+        }
+    }
+    m_state.menu->exe = plan.dllPath;
+    m_state.menu->extensions.clear();
+    m_state.menu->ownedKeys.clear();
+    for (const auto& e : plan.extensions)
+    {
+        m_state.menu->extensions.push_back(e.extension);
+    }
+    for (const auto& k : plan.ownedKeys)
+    {
+        m_state.menu->ownedKeys.push_back(OwnedKeyRef{k.hive, k.key});
+    }
+    RETURN_IF_FAILED(m_state.save(m_file));
+    for (const auto& k : plan.ownedKeys)
+    {
+        RETURN_IF_FAILED(reg::createKey(m_root, k.hive, k.key));
+        for (const auto& v : k.values)
+        {
+            RETURN_IF_FAILED(writeValue(v));
+        }
+    }
+    return S_OK;
+}
+CATCH_RETURN()
+
+HRESULT Installer::removeMenu() noexcept
+try
+{
+    if (!m_state.menu)
+    {
+        return S_FALSE;
+    }
+    for (const auto& k : m_state.menu->ownedKeys)
+    {
+        RETURN_IF_FAILED(reg::deleteTree(m_root, k.hive, k.key));
+    }
+    RETURN_IF_FAILED(pruneCreatedKeys([](const CreatedKey& c) { return c.module == kMenuOwner; }));
+    m_state.menu.reset();
     RETURN_IF_FAILED(m_state.save(m_file));
     return S_OK;
 }
@@ -764,6 +930,19 @@ try
     if (m_state.icons)
     {
         for (const auto& k : m_state.icons->ownedKeys)
+        {
+            bool exists = false;
+            RETURN_IF_FAILED(reg::keyExists(m_root, k.hive, k.key, exists));
+            if (!exists)
+            {
+                issues.push_back(Issue{L"key missing: " + m_root.describe(k.hive, k.key), "key_missing", Severity::Error,
+                                       L"", L"clé absente : " + m_root.describe(k.hive, k.key)});
+            }
+        }
+    }
+    if (m_state.menu)
+    {
+        for (const auto& k : m_state.menu->ownedKeys)
         {
             bool exists = false;
             RETURN_IF_FAILED(reg::keyExists(m_root, k.hive, k.key, exists));

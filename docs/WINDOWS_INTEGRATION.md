@@ -87,6 +87,42 @@ Règles :
   chemin des `.ico` suivant le runtime).
 - **Application** : logo de chaque format sur les cartes de la page Formats (PNG embarqués), réglage
   « Icônes pour les fichiers » dans Paramètres (appelle `install --icons` / `uninstall --icons`).
+- **Remplacer une icône existante (option, 2026-12-12)** : `install --icons --replace-icons[=all|none|.psd,.ai]`
+  (sans valeur : toutes les extensions ; `none` : on arrête ; sans l'option, le choix précédent reste, au départ rien).
+  Windows donne l'icône d'une extension par la valeur `DefaultIcon` du ProgID effectif (choix de l'utilisateur dans
+  `UserChoice`, sinon valeur par défaut de l'extension, `CurVer` suivi), à défaut `<ext>\DefaultIcon`. Pour ne changer
+  **que l'icône**, on réécrit cette valeur `DefaultIcon` (sauvegarde exacte puis restauration, comme une valeur
+  d'extension, propriétaire `@icons-replace` dans `install.json` : `icons.replaced`, `icons.replace`). On n'écrit
+  jamais `UserChoice` ni l'association : le programme qui ouvre les fichiers reste le même.
+  Limites : (1) l'icône est partagée par toutes les extensions du même ProgID ; (2) une icône définie dans
+  `HKCU\Software\Classes` (par utilisateur) l'emporte sur `HKLM` : l'extension est écartée (`per_user`) ; (3) un programme
+  dont l'icône vient de son paquet ou de son exécutable sans valeur `DefaultIcon` modifiable est écarté
+  (`no_icon_key`) ; (4) si le programme se met à jour et réécrit son `DefaultIcon`, notre icône disparaît et la
+  restauration laisse la valeur du programme (avertissement `value_changed`) ; (5) une extension « associée sans
+  icône » (`associated`) n'est pas concernée. Application : case « Remplacer aussi les icônes existantes » (Paramètres)
+  avec avertissement et liste des extensions remplacées.
+
+### 6.5 Menu contextuel « Convertir en PNG / JPEG » et commande `convert` (2026-12-12)
+
+- **Commande** : `omnicodec convert <fichier...> --to png|jpeg [--out dossier] [--quality 1-100] [--json]`
+  (`docs/CLI_JSON.md`). Décodage par WIC (donc par nos décodeurs une fois enregistrés), encodage par les encodeurs
+  PNG et JPEG de Windows, première image seulement. 8 bits : convertisseur WIC ; 16 bits entiers : arrondi
+  `(v×255+32767)/65535` ; HDR (half, float, point fixe, scRGB linéaire) : courbe sRGB puis écrêtage à 1,0 (pas de
+  compression de tons). Alpha conservé en PNG, composé sur blanc en JPEG. Profil ICC conservé (PNG `iCCP`, JPEG APP2) pour
+  les sources entières ; non conservé pour le HDR linéaire (les pixels sont réécrits en sRGB). Métadonnées : JPEG vers
+  JPEG, blocs Exif/XMP/IPTC recopiés ; autre source vers JPEG, arbre TIFF de nos décodeurs (`/ifd/...`) recopié vers
+  `/app1/ifd/...` ; **PNG : pas d'Exif** (l'encodeur de Windows ne l'accepte pas), seulement l'ICC. L'orientation Exif est
+  appliquée aux pixels (étiquette remise à 1). Jamais d'écrasement : `nom.png`, `nom (2).png`… créé en exclusivité.
+- **Verbes** : par extension de nos modules, `HKCR\SystemFileAssociations\<ext>\shell\OmniCodec.ConvertPng` et
+  `...ConvertJpeg` (`MUIVerb`, `Icon`, `command` = `"<runtime>\tools\omniconvert.exe" --to png "%1"`). `omniconvert.exe`
+  est un petit exécutable sans console (sinon une fenêtre apparaîtrait pour chaque fichier) ; il ne montre un message
+  que si un fichier échoue. Option explicite : `install --context-menu` / `uninstall --context-menu`, état
+  `install.json` `menu`, `status.context_menu`. Clés à nous supprimées en entier ; `SystemFileAssociations\<ext>` et
+  `shell` créés pour nous sont enregistrés et retirés quand ils sont vides. Suit les modules (comme les icônes) et le
+  runtime.
+- **Limites** : sélection multiple en modèle `Document` : au plus 15 fichiers à la fois (documenté par Microsoft) ;
+  l'emplacement `SystemFileAssociations\<ext>\shell` et le placement sous Windows 11 (« Afficher plus d'options »)
+  restent à observer (`docs/WINDOWS_REFERENCE.md`, `docs/MANUAL_TESTS.md`).
 
 ---
 

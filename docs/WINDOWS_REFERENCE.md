@@ -193,3 +193,23 @@ Sources (learn.microsoft.com, lues le 2026-12-12) :
 
 Choix : ProgID `OmniCodec.<ext>` (`DefaultIcon` = `.ico` complet, `FriendlyTypeName` = « <EXT> image »), valeur
 `OpenWithProgids\OmniCodec.<ext>` et, seulement si l'extension n'a aucune valeur par défaut, `HKCR\.ext` = ce ProgID.
+
+## Remplacement d'icône et menu contextuel « Convertir » (2026-12-12)
+
+Pages lues le 2026-12-12 (learn.microsoft.com/en-us/windows/win32/shell/) :
+
+- `how-to-assign-a-custom-icon-to-a-file-type` : `DefaultIcon` (REG_SZ, `"chemin,index"`) se crée sous `HKCR\.extension`
+  **ou** sous `HKCR\<ProgID>` ; la page ne dit pas lequel l'emporte si les deux existent ; elle demande `SHChangeNotify`
+  pour rafraîchir le cache d'icônes. Choix : on réécrit la valeur qui fournit déjà l'icône (celle du ProgID effectif en
+  premier, sinon celle de l'extension), jamais l'association.
+- `fa-file-types` : `HKCR` « est destiné à être lu, pas écrit » (on écrit `HKLM\SOFTWARE\Classes`) ;
+  `SHChangeNotify(SHCNE_ASSOCCHANGED)` après un changement d'association. La page ne mentionne pas `UserChoice` : sa
+  protection par hachage n'est pas documentée par Microsoft, donc **on ne l'écrit jamais**, on lit seulement
+  `...\Explorer\FileExts\<ext>\UserChoice\ProgId` pour savoir quel ProgID est utilisé.
+- `fa-verbs` et `context-menu-handlers` : verbes statiques = sous-clé `shell\<verbe>\command` sous le ProgID ;
+  `%1` = nom du fichier ; `MultiSelectModel` (`Single`, `Document`, `Player`), limite de **15 éléments** en modèle
+  `Document` (au-delà le verbe n'apparaît pas) ; `MUIVerb` documenté pour les menus en cascade (REG_SZ affiché comme nom).
+- **Non confirmé par ces pages** : `HKCR\SystemFileAssociations\.ext\shell\<verbe>` (emplacement par extension,
+  utilisé par Windows lui-même, à contrôler en test manuel), la valeur `Icon` d'un verbe, et le fait que Windows 11
+  range les verbes statiques sous « Afficher plus d'options » (page non trouvée). Ces trois points sont écrits dans
+  `docs/MANUAL_TESTS.md` comme à observer.

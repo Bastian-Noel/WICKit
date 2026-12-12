@@ -7,6 +7,7 @@ add_library(omni_core STATIC
     src/icons.cpp
     src/image.cpp
     src/installer.cpp
+    src/menu.cpp
     src/registration.cpp
     src/registry.cpp
     src/resize.cpp

@@ -8,10 +8,12 @@
 // install.json is saved before each registry write, so an interrupted install can be undone.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -82,6 +84,32 @@ inline constexpr std::string_view kRuntimeOwner = "@runtime";
 
 // Owner recorded in the backups and created keys of the icon pack (docs/WINDOWS_INTEGRATION.md §6.4).
 inline constexpr std::string_view kIconsOwner = "@icons";
+// Owner of the backups of icons we put in place of an icon a program already provides
+// (install --icons --replace-icons): the DefaultIcon value of that program's ProgID, saved and restored like any
+// extension value.
+inline constexpr std::string_view kIconReplaceOwner = "@icons-replace";
+
+// What the user asked to replace: every extension, or this list. Empty and not `all`: nothing (the default).
+struct IconReplaceRequest
+{
+    bool all = false;
+    std::vector<std::wstring> extensions;
+    [[nodiscard]] bool wants(std::wstring_view ext) const noexcept
+    {
+        return all || std::ranges::find(extensions, ext) != extensions.end();
+    }
+};
+
+// Owner recorded for the keys created for the Explorer context menu (docs/WINDOWS_INTEGRATION.md §6.5).
+inline constexpr std::string_view kMenuOwner = "@menu";
+
+// Context menu "Convert to PNG / JPEG": verbs are owned keys, deleted as a whole.
+struct MenuState
+{
+    std::wstring exe;                     // the converter the verbs run
+    std::vector<std::wstring> extensions; // extensions that got the verbs
+    std::vector<OwnedKeyRef> ownedKeys;   // ...\shell\OmniCodec.ConvertPng / ...ConvertJpeg
+};
 
 // Icon pack: one ProgID (an owned key) per extension, plus the extension values written for it (saved
 // in `backups` under kIconsOwner). Absent when the pack is not registered.
@@ -90,6 +118,8 @@ struct IconsState
     std::wstring dir;                      // folder of the .ico files the ProgIDs point to
     std::vector<std::wstring> extensions;  // extensions that got an icon
     std::vector<OwnedKeyRef> ownedKeys;    // OmniCodec.<ext>
+    std::vector<std::wstring> replaced;    // extensions whose existing icon we replaced (backups under kIconReplaceOwner)
+    IconReplaceRequest replace;            // what was asked, kept so later module changes apply it again
 };
 
 struct InstallState
@@ -100,6 +130,7 @@ struct InstallState
     std::vector<CreatedKey> createdKeys;
     std::optional<RuntimeState> runtime; // absent: modules registered from a package folder
     std::optional<IconsState> icons;     // absent: icon pack not registered
+    std::optional<MenuState> menu;       // absent: context menu not registered
 
     [[nodiscard]] const ModuleState* module(std::string_view id) const noexcept;
 
@@ -156,13 +187,22 @@ class Installer
     // Brings the icon pack to `plan` (module kIconsOwner, dllPath = the .ico folder, ownedKeys = ProgIDs,
     // extensions = values to write): extensions it no longer has are restored, ProgIDs rewritten, new
     // extensions written with backup. An empty plan removes the pack.
-    HRESULT applyIcons(const registration::ModulePlan& plan) noexcept;
+    // `replacements`: one entry per extension whose existing icon is replaced (values = the DefaultIcon to write,
+    // empty for one already replaced); those no longer listed get their icon back. `request` is recorded.
+    HRESULT applyIcons(const registration::ModulePlan& plan, std::span<const registration::ExtensionPlan> replacements = {},
+                       const IconReplaceRequest& request = {}) noexcept;
     // Undoes the icon pack. S_FALSE when it is not registered.
     HRESULT removeIcons() noexcept;
+    // Brings the context menu to `plan` (module kMenuOwner, see core/menu.h): verbs of extensions no longer listed
+    // are deleted, the others rewritten; parents created for them are recorded. An empty plan removes the menu.
+    HRESULT applyMenu(const registration::ModulePlan& plan) noexcept;
+    // Deletes the verbs and the parents created for them. S_FALSE when the menu is not registered.
+    HRESULT removeMenu() noexcept;
     // Nothing left to undo: install.json can be deleted.
     [[nodiscard]] bool empty() const noexcept
     {
-        return m_state.modules.empty() && m_state.createdKeys.empty() && !m_state.runtime && !m_state.icons;
+        return m_state.modules.empty() && m_state.createdKeys.empty() && !m_state.runtime && !m_state.icons &&
+               !m_state.menu;
     }
 
     // Compares the registry with the state: missing owned keys, extension values changed by others.

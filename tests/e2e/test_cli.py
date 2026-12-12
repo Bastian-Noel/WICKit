@@ -254,7 +254,9 @@ def main() -> int:
             expect(doc.get("schema") == 1 and "version" in doc, "status: schema, version")
             expect(doc["runtime"] == {"installed": False, "path": None, "version": None, "mode": None,
                                       "update_available": False, "running_from_runtime": False}, "status: no runtime")
-            expect(doc.get("icons") == {"enabled": False, "extensions": [], "dir": None}, "status: icons")
+            expect(doc.get("icons") == {"enabled": False, "extensions": [], "dir": None, "replaced": [],
+                                        "replace": {"all": False, "extensions": []}}, "status: icons")
+            expect(doc.get("context_menu") == {"enabled": False, "extensions": [], "exe": None}, "status: context_menu")
             legacy = next(m for m in doc["modules"] if m["id"] == "legacy")
             for f in ("id", "name", "dll", "present", "installed", "formats"):
                 expect(f in legacy, f"status module field {f}")

@@ -82,6 +82,23 @@ public static class CliCommands
     public static CliCommand IconsInstall { get; } =
         new(["install", "--icons", "--json"], true, "Icônes pour les fichiers");
 
+    /// <summary><c>install --icons --replace-icons</c>: also replaces the icons programs already provide (all, or the list).</summary>
+    public static CliCommand IconsInstallReplacing(IReadOnlyCollection<string>? extensions = null) =>
+        new(["install", "--icons", extensions is { Count: > 0 } ? "--replace-icons=" + string.Join(',', extensions) : "--replace-icons", "--json"],
+            true, "Remplacement des icônes existantes");
+
+    /// <summary><c>install --icons --replace-icons=none</c>: gives the programs' icons back, keeps ours where there was none.</summary>
+    public static CliCommand IconsStopReplacing { get; } =
+        new(["install", "--icons", "--replace-icons=none", "--json"], true, "Retour aux icônes d'origine");
+
+    /// <summary><c>install --context-menu</c>: "Convert to PNG / JPEG" in the Explorer menu of our extensions.</summary>
+    public static CliCommand MenuInstall { get; } =
+        new(["install", "--context-menu", "--json"], true, "Menu contextuel de conversion");
+
+    /// <summary><c>uninstall --context-menu</c>.</summary>
+    public static CliCommand MenuRemove { get; } =
+        new(["uninstall", "--context-menu", "--json"], true, "Retrait du menu contextuel");
+
     /// <summary><c>uninstall --icons</c>: removes the icon pack, nothing else.</summary>
     public static CliCommand IconsRemove { get; } =
         new(["uninstall", "--icons", "--json"], true, "Retrait des icônes");

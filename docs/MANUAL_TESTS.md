@@ -64,3 +64,11 @@ Pour chaque extension du module :
 - [ ] `omnicodec uninstall --icons` : les icônes génériques reviennent ; `.tga` retrouve son état d'origine (`reg query HKCR\.tga`).
 - [ ] `runtime install` après `install --icons` : les icônes restent (chemin dans `C:\Program Files\OmniCodec\icons`) ; `uninstall --all` : aucune clé `OmniCodec.*` ne reste.
 - [ ] App : réglage Paramètres › Icônes pour les fichiers (une seule demande UAC), page Formats avec les logos.
+
+## Remplacement d'icônes, menu « Convertir » (2026-12-12)
+
+- [ ] Avec Adobe (ou un autre programme) pour `.psd` : `omnicodec install --icons` laisse son icône ; `install --icons --replace-icons=.psd` affiche le logo OmniCodec, le double-clic ouvre toujours le même programme (`UserChoice` inchangé), `status` liste `.psd` dans `icons.replaced`. `--replace-icons=none` ou `uninstall --icons` : l'icône du programme revient (`reg query HKCR\<ProgID>\DefaultIcon`).
+- [ ] Une icône choisie pour l'utilisateur seul (`HKCU\Software\Classes`) : l'extension est écartée (`per_user`) et le message l'explique.
+- [ ] Clic droit sur un fichier d'un format OmniCodec après `install --context-menu` : « Convertir en PNG » et « Convertir en JPEG » apparaissent (Windows 11 : sous « Afficher plus d'options » ? à noter), la conversion ne montre aucune fenêtre console, le fichier `nom.png` apparaît à côté ; une seconde fois : `nom (2).png`. Sélection de 16 fichiers : le verbe disparaît (limite Microsoft de 15).
+- [ ] Une image 16 bits / HDR (EXR, HDR) convertie en PNG a un aspect correct (pas trop sombre ; les valeurs au-dessus du blanc sont écrêtées) ; un JPEG avec Exif garde marque et date ; un fichier à profil ICC garde son profil.
+- [ ] `uninstall --context-menu` : plus de verbe ; `reg query HKCR\SystemFileAssociations\.tga` ne trouve plus la clé si elle n'existait pas avant.

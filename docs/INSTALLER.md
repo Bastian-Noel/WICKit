@@ -119,7 +119,9 @@ l'exe sert **seulement** à installer ou mettre à jour.
 
 **Icônes (2026-12-12).** Le paquet, l'exe unique (`icons/` dans l'archive embarquée) et le runtime contiennent un
 dossier `icons\` (un `.ico` par logo, voir `WINDOWS_INTEGRATION.md` §6.4), copié et listé dans `runtime.files` comme
-le reste, donc retiré par `uninstall --all`. Paramètres › « Icônes pour les fichiers » appelle `install --icons` /
+le reste, donc retiré par `uninstall --all`. Paramètres › « Icônes pour les fichiers » (avec la case « Remplacer aussi les icônes existantes » : `install --icons
+--replace-icons` / `--replace-icons=none`, et le réglage « Menu Convertir en PNG / JPEG » : `install --context-menu` /
+`uninstall --context-menu` ; `tools\omniconvert.exe` est dans l'archive embarquée) appelle `install --icons` /
 `uninstall --icons` (élévation comme toute écriture) ; la page Formats affiche le logo de chaque carte et de chaque
 format (`FormatLogos`, PNG dans `Assets\Logos`).
 

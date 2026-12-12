@@ -63,6 +63,7 @@ function Uninstall-All([string]$label) {
     Check "$label uninstall: Apps entry gone" (-not (Test-Path $apps))
     Check "$label uninstall: no shortcut" (-not (Test-Path $lnk))
     Check "$label uninstall: no OmniCodec ProgID left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\OmniCodec.tga'))
+    Check "$label uninstall: no context menu verb left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga\shell\OmniCodec.ConvertPng'))
 }
 
 try {
@@ -113,6 +114,57 @@ try {
     Check 'icons: DefaultIcon points to a shipped .ico' ($iconFile -and (Test-Path $iconFile) -and $iconFile.StartsWith($pf)) "$iconValue"
     $s = Get-Status
     Check 'icons: status icons.enabled' ($s -and $s.icons.enabled) ''
+
+    # 3c. Context menu (WINDOWS_INTEGRATION 6.5): Convert to PNG / JPEG verbs on the extensions, run like Explorer
+    # does. The converted file is a PNG made from a BMP (Windows decodes it), so no OmniCodec decoder is needed.
+    $menu = & $cli install --context-menu --json 2>$null | Out-String
+    Set-Content (Join-Path $results 'menu-install.json') $menu
+    $menuDoc = $null; try { $menuDoc = $menu | ConvertFrom-Json } catch { }
+    Check 'menu: install --context-menu ok' ($menuDoc -and $menuDoc.ok) "$($menuDoc.message)"
+    $png = Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga\shell\OmniCodec.ConvertPng\command' -ErrorAction SilentlyContinue
+    $jpg = Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga\shell\OmniCodec.ConvertJpeg\command' -ErrorAction SilentlyContinue
+    Check 'menu: .tga has the PNG and JPEG verbs' ($png -and $jpg) ''
+    Check 'menu: the verbs run the installed converter' ($png -and $png.'(default)'.StartsWith('"' + (Join-Path $pf 'tools\omniconvert.exe') + '"')) "$($png.'(default)')"
+    Check 'menu: converter installed' (Test-Path (Join-Path $pf 'tools\omniconvert.exe'))
+    $sample = Join-Path $env:TEMP 'menu-sample.bmp'
+    $w = 4; $h = 3; $row = ($w * 3 + 3) -band (-bnot 3); $pix = New-Object byte[] ($row * $h)
+    for ($i = 0; $i -lt $pix.Length; $i++) { $pix[$i] = ($i * 7) % 256 }
+    $hdr = New-Object byte[] 54; $hdr[0] = 66; $hdr[1] = 77
+    [BitConverter]::GetBytes([int](54 + $pix.Length)).CopyTo($hdr, 2); [BitConverter]::GetBytes(54).CopyTo($hdr, 10)
+    [BitConverter]::GetBytes(40).CopyTo($hdr, 14); [BitConverter]::GetBytes($w).CopyTo($hdr, 18); [BitConverter]::GetBytes($h).CopyTo($hdr, 22)
+    $hdr[26] = 1; $hdr[28] = 24; [BitConverter]::GetBytes([int]$pix.Length).CopyTo($hdr, 34)
+    [IO.File]::WriteAllBytes($sample, $hdr + $pix)
+    if ($png) {
+        $cmd = $png.'(default)'.Replace('%1', $sample)
+        $p = Start-Process cmd.exe -ArgumentList '/c', "`"$cmd`"" -PassThru -Wait -WindowStyle Hidden
+        Check 'menu: the PNG verb converts a file' (Test-Path (Join-Path $env:TEMP 'menu-sample.png')) "exit=$($p.ExitCode)"
+    }
+    # 3d. --replace-icons: .tga gets a program's icon first (as a program would register it), then ours replaces it
+    # and uninstall --icons gives it back exactly.
+    # Step 3b already gave .pcx our own icon: take the pack off first, so the fake program below owns .pcx.
+    & $cli uninstall --icons --json 2>$null | Out-Null
+    $fake = 'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Classes\OmniCodecSandboxTest.pcx'
+    $pcx = 'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.pcx'
+    $pcxBefore = (Get-ItemProperty $pcx -ErrorAction SilentlyContinue).'(default)'
+    New-Item -Path "$fake\DefaultIcon" -Force | Out-Null
+    Set-ItemProperty -Path "$fake\DefaultIcon" -Name '(default)' -Value 'C:\Windows\System32\shell32.dll,3'
+    if (-not (Test-Path $pcx)) { New-Item -Path $pcx | Out-Null }  # -Force would recreate the key and drop our values
+    Set-ItemProperty -Path $pcx -Name '(default)' -Value 'OmniCodecSandboxTest.pcx'
+    & $cli install --icons --json 2>$null | Out-Null
+    $kept = (Get-ItemProperty "$fake\DefaultIcon").'(default)'
+    Check 'replace-icons: default keeps the program icon' ($kept -eq 'C:\Windows\System32\shell32.dll,3') "$kept"
+    $rep = & $cli install --icons --replace-icons=.pcx --json 2>$null | Out-String
+    Set-Content (Join-Path $results 'icons-replace.json') $rep
+    $now = (Get-ItemProperty "$fake\DefaultIcon").'(default)'
+    Check 'replace-icons: the program icon is replaced by ours' ($now -like "$pf\icons\pcx.ico") "$now"
+    Check 'replace-icons: the association is untouched' ((Get-ItemProperty $pcx).'(default)' -eq 'OmniCodecSandboxTest.pcx') ''
+    $s = Get-Status
+    Check 'replace-icons: status lists .pcx' ($s -and ($s.icons.replaced -contains '.pcx')) "$($s.icons.replaced)"
+    & $cli uninstall --icons --json 2>$null | Out-Null
+    $back = (Get-ItemProperty "$fake\DefaultIcon").'(default)'
+    Check 'replace-icons: uninstall --icons restores the program icon exactly' ($back -eq 'C:\Windows\System32\shell32.dll,3') "$back"
+    Remove-Item -Path $fake -Recurse -Force -ErrorAction SilentlyContinue
+    if ($null -eq $pcxBefore) { Remove-Item -Path $pcx -Recurse -Force -ErrorAction SilentlyContinue } else { Set-ItemProperty -Path $pcx -Name '(default)' -Value $pcxBefore }
 
     # 4. Running the downloaded exe again in silent Installer mode: idempotent.
     $code = Invoke-App @('--install', '--silent', '--modules', 'legacy')

@@ -14,6 +14,8 @@ public sealed class StatusReport
     public RuntimeInfo Runtime { get; set; } = new();
     public List<ModuleInfo> Modules { get; set; } = [];
     public IconsInfo Icons { get; set; } = new();
+    /// <summary>Explorer context menu "Convert to PNG / JPEG" (docs/WINDOWS_INTEGRATION.md §6.5).</summary>
+    public ContextMenuInfo ContextMenu { get; set; } = new();
     /// <summary>OmniCodec decoders registered outside the current installation (kind previous or orphan).</summary>
     public List<OtherInstall> OtherInstalls { get; set; } = [];
 }
@@ -97,6 +99,23 @@ public sealed class IconsInfo
     /// <summary>Extensions that got one of our icons.</summary>
     public List<string> Extensions { get; set; } = [];
     public string? Dir { get; set; }
+    /// <summary>Extensions whose existing icon (a program's) was replaced by ours, on request (docs §6.4).</summary>
+    public List<string> Replaced { get; set; } = [];
+    /// <summary>What was asked: every extension, or this list.</summary>
+    public IconsReplaceRequest Replace { get; set; } = new();
+}
+
+public sealed class IconsReplaceRequest
+{
+    public bool All { get; set; }
+    public List<string> Extensions { get; set; } = [];
+}
+
+public sealed class ContextMenuInfo
+{
+    public bool Enabled { get; set; }
+    public List<string> Extensions { get; set; } = [];
+    public string? Exe { get; set; }
 }
 
 public sealed class ModuleInfo

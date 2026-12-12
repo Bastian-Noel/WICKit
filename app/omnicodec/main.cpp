@@ -49,11 +49,13 @@
 #include <wil/resource.h>
 #include <wil/result.h>
 
+#include "convert.h"
 #include "fetch.h"
 #include "files.h"
 #include "omni/core/external_tools.h"
 #include "omni/core/icons.h"
 #include "omni/core/installer.h"
+#include "omni/core/menu.h"
 #include "omni/core/registration.h"
 #include "omni/core/self_registration.h"
 #include "omni/core/text.h"
@@ -137,9 +139,10 @@ void usage()
     err(L"usage: omnicodec list      [--json]\n"
         L"       omnicodec status    [--json] [--samples DIR]\n"
         L"       omnicodec doctor    [--json]\n"
-        L"       omnicodec install   [--modules a,b] [--ext +.x,-.y] [--icons] [--dry-run] [--json]\n"
-        L"       omnicodec uninstall [--modules a,b | --all | --icons] [--restart-explorer] [--json]\n"
+        L"       omnicodec install   [--modules a,b] [--ext +.x,-.y] [--icons [--replace-icons[=all|none|.psd,.ai]]] [--context-menu] [--dry-run] [--json]\n"
+        L"       omnicodec uninstall [--modules a,b | --all | --icons | --context-menu] [--restart-explorer] [--json]\n"
         L"       omnicodec runtime install --from PACKAGE [--runtime-dir DIR] [--json]\n"
+        L"       omnicodec convert FILE... --to png|jpeg [--out DIR] [--quality 1-100] [--json]\n"
         L"       omnicodec clear-cache [--restart-explorer] [--cache-dir DIR] [--json]\n"
         L"       omnicodec fetch --list | <sdk> [--file F] [--downloads DIR] [--timeout S] [--no-open]\n"
         L"options: --install-dir DIR  --modules-dir DIR  --test-root KEY (relative to HKCU)  --progress");
@@ -283,6 +286,13 @@ struct Options
     bool list = false;    // fetch --list
     bool orphans = false; // uninstall --orphans
     bool icons = false;   // install --icons / uninstall --icons: the icon pack (docs/WINDOWS_INTEGRATION.md §6.4)
+    bool contextMenu = false; // install / uninstall --context-menu: Explorer verbs "Convert to PNG / JPEG"
+    std::optional<omni::cli::ConvertTarget> convertTo;   // convert --to png|jpeg
+    std::optional<fs::path> convertOut;                  // convert --out DIR
+    int quality = 90;                                    // convert --quality 1..100
+    std::optional<fs::path> decoderDll;                  // convert --decoder-dll / --decoder-clsid (tests)
+    std::optional<GUID> decoderClsid;
+    std::optional<installer::IconReplaceRequest> replaceIcons; // install --icons --replace-icons[=all|none|.psd,.ai]
 };
 
 // Empty string on success, else the French reason.
@@ -346,6 +356,87 @@ std::wstring parse(int argc, wchar_t** argv, Options& o)
         else if (a == L"--icons")
         {
             o.icons = true;
+        }
+        else if (a == L"--context-menu")
+        {
+            o.contextMenu = true;
+        }
+        else if (a == L"--replace-icons" || a.starts_with(L"--replace-icons="))
+        {
+            // No value or "all": every extension; "none": stop replacing; else a list of extensions.
+            installer::IconReplaceRequest req;
+            const std::wstring value = a.size() > 16 ? lower(a.substr(16)) : L"all";
+            if (value == L"all")
+            {
+                req.all = true;
+            }
+            else if (value != L"none")
+            {
+                for (auto e : splitList(value))
+                {
+                    if (e.empty() || e[0] != L'.')
+                    {
+                        e.insert(0, 1, L'.');
+                    }
+                    if (registration::findExtension(e) == nullptr)
+                    {
+                        return L"--replace-icons : extension inconnue " + e;
+                    }
+                    req.extensions.push_back(e);
+                }
+            }
+            o.replaceIcons = std::move(req);
+        }
+        else if (a == L"--to" || a == L"--out" || a == L"--quality" || a == L"--decoder-dll" || a == L"--decoder-clsid")
+        {
+            const wchar_t* v = next();
+            if (v == nullptr || *v == L'\0')
+            {
+                return a + L" : valeur attendue";
+            }
+            const std::wstring value = lower(v);
+            if (a == L"--to")
+            {
+                if (value == L"png")
+                {
+                    o.convertTo = omni::cli::ConvertTarget::Png;
+                }
+                else if (value == L"jpeg" || value == L"jpg")
+                {
+                    o.convertTo = omni::cli::ConvertTarget::Jpeg;
+                }
+                else
+                {
+                    return L"--to : `png` ou `jpeg` attendu";
+                }
+            }
+            else if (a == L"--out")
+            {
+                o.convertOut = fs::absolute(v);
+            }
+            else if (a == L"--quality")
+            {
+                wchar_t* end = nullptr;
+                const long q = std::wcstol(v, &end, 10);
+                if (end == v || *end != L'\0' || q < 1 || q > 100)
+                {
+                    return L"--quality : entier de 1 à 100 attendu";
+                }
+                o.quality = static_cast<int>(q);
+            }
+            else if (a == L"--decoder-dll")
+            {
+                o.decoderDll = fs::absolute(v);
+            }
+            else
+            {
+                GUID g{};
+                if (FAILED(CLSIDFromString(v, &g)))
+                {
+                    return L"--decoder-clsid : GUID attendu ({xxxxxxxx-...})";
+                }
+                o.decoderClsid = g;
+            }
         }
         else if (a == L"--file" || a == L"--downloads" || a == L"--timeout")
         {
@@ -453,7 +544,7 @@ std::wstring parse(int argc, wchar_t** argv, Options& o)
             return L"argument inconnu : " + a;
         }
     }
-    if (!o.positional.empty() && o.command != L"fetch" && o.command != L"cleanup-after")
+    if (!o.positional.empty() && o.command != L"fetch" && o.command != L"cleanup-after" && o.command != L"convert")
     {
         return L"argument inattendu : " + o.positional.front();
     }
@@ -841,6 +932,10 @@ const wchar_t* verdictCode(icons::Verdict v)
 {
     switch (v)
     {
+    case icons::Verdict::PerUser:
+        return L"per_user";
+    case icons::Verdict::NoIconKey:
+        return L"no_icon_key";
     case icons::Verdict::HasIcon:
         return L"has_icon";
     case icons::Verdict::Associated:
@@ -858,6 +953,10 @@ std::wstring verdictFr(icons::Verdict v)
 {
     switch (v)
     {
+    case icons::Verdict::PerUser:
+        return L"icône définie pour l'utilisateur seulement : non remplaçable pour tout l'ordinateur";
+    case icons::Verdict::NoIconKey:
+        return L"le programme ne fournit pas de valeur DefaultIcon modifiable (icône liée à son paquet ou à l'exécutable)";
     case icons::Verdict::HasIcon:
         return L"Windows affiche déjà une icône";
     case icons::Verdict::Associated:
@@ -874,7 +973,8 @@ std::wstring verdictFr(icons::Verdict v)
 // Brings the icon pack in line with the extensions of the installed modules (registered when `enable`, or
 // already registered: a module change then adds or removes icons). Writes the result under r.extra["icons"].
 // With dryRun nothing is written. Returns false (and fills r) on failure.
-bool syncIcons(const Context& c, installer::Installer& inst, bool enable, bool dryRun, Result& r)
+bool syncIcons(const Context& c, installer::Installer& inst, bool enable, bool dryRun, Result& r,
+               const installer::IconReplaceRequest* requested = nullptr)
 {
     if (!enable && !inst.state().icons)
     {
@@ -901,8 +1001,13 @@ bool syncIcons(const Context& c, installer::Installer& inst, bool enable, bool d
     }
     std::ranges::sort(exts);
     const std::vector<std::wstring> keep = inst.state().icons ? inst.state().icons->extensions : std::vector<std::wstring>{};
+    const std::vector<std::wstring> replacedKeep =
+        inst.state().icons ? inst.state().icons->replaced : std::vector<std::wstring>{};
+    // Without --replace-icons the previous choice stays (a module change must not drop it); the default is none.
+    const installer::IconReplaceRequest replace =
+        requested != nullptr ? *requested : (inst.state().icons ? inst.state().icons->replace : installer::IconReplaceRequest{});
     icons::IconPlan plan;
-    if (const HRESULT hr = icons::planIcons(c.root, dir, exts, keep, plan); FAILED(hr))
+    if (const HRESULT hr = icons::planIcons(c.root, dir, exts, keep, plan, replace, replacedKeep); FAILED(hr))
     {
         r = fromHresult(hr, L"plan des icônes");
         return false;
@@ -913,6 +1018,12 @@ bool syncIcons(const Context& c, installer::Installer& inst, bool enable, bool d
         registered.push_back(toUtf8(e.extension));
         out(std::format(L"icon  {} -> {}", e.extension, icons::logoFor(*registration::findExtension(e.extension), e.extension)));
     }
+    json replaced = json::array();
+    for (const auto& e : plan.replaced)
+    {
+        out(std::format(L"icon  {} replaced (ProgID {}, was {})", e.extension, e.progId, e.previousIcon));
+        replaced.push_back(json{{"ext", toUtf8(e.extension)}, {"progId", toUtf8(e.progId)}, {"previous", toUtf8(e.previousIcon)}});
+    }
     json skipped = json::array();
     for (const auto& s : plan.skipped)
     {
@@ -922,7 +1033,7 @@ bool syncIcons(const Context& c, installer::Installer& inst, bool enable, bool d
     }
     if (!dryRun)
     {
-        if (const HRESULT hr = inst.applyIcons(plan.plan); FAILED(hr))
+        if (const HRESULT hr = inst.applyIcons(plan.plan, plan.replacements, replace); FAILED(hr))
         {
             printWarnings(inst, r);
             r = fromHresult(hr, L"enregistrement des icônes");
@@ -931,7 +1042,63 @@ bool syncIcons(const Context& c, installer::Installer& inst, bool enable, bool d
         }
         printWarnings(inst, r);
     }
-    r.extra["icons"] = json{{"registered", registered}, {"skipped", skipped}};
+    json notInstalled = json::array(); // asked to replace, but no installed module has the extension
+    for (const auto& e : replace.extensions)
+    {
+        if (!std::ranges::binary_search(exts, e))
+        {
+            notInstalled.push_back(toUtf8(e));
+        }
+    }
+    r.extra["icons"] =
+        json{{"registered", registered}, {"skipped", skipped}, {"replaced", replaced}, {"notInstalled", notInstalled}};
+    return true;
+}
+
+// Brings the Explorer context menu in line with the extensions of the installed modules (registered when `enable`, or
+// already registered). Writes the result under r.extra["context_menu"]. Returns false (and fills r) on failure.
+bool syncMenu(const Context& c, installer::Installer& inst, bool enable, bool dryRun, Result& r)
+{
+    if (!enable && !inst.state().menu)
+    {
+        return true;
+    }
+    const fs::path exe = c.installDir / L"tools" / L"omniconvert.exe";
+    std::error_code ec;
+    if (!fs::is_regular_file(exe, ec))
+    {
+        r = failed("converter_not_found", L"omniconvert.exe introuvable : " + exe.wstring());
+        return false;
+    }
+    std::set<std::wstring> exts;
+    for (const auto& m : inst.state().modules)
+    {
+        exts.insert(m.extensions.begin(), m.extensions.end());
+    }
+    const std::vector<std::wstring> list(exts.begin(), exts.end());
+    registration::ModulePlan plan;
+    const bool fr = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_FRENCH;
+    if (const HRESULT hr = menu::planMenu(exe, list, fr, plan); FAILED(hr))
+    {
+        r = fromHresult(hr, L"plan du menu contextuel");
+        return false;
+    }
+    if (!dryRun)
+    {
+        if (const HRESULT hr = inst.applyMenu(plan); FAILED(hr))
+        {
+            r = fromHresult(hr, L"enregistrement du menu contextuel");
+            r.message += L" (état gardé dans install.json : `omnicodec uninstall --context-menu` l'annule)";
+            return false;
+        }
+    }
+    json ext = json::array();
+    for (const auto& e : list)
+    {
+        ext.push_back(toUtf8(e));
+        out(L"menu  " + e + L" -> Convert to PNG / JPEG");
+    }
+    r.extra["context_menu"] = json{{"extensions", ext}, {"exe", jstr(exe.wstring())}};
     return true;
 }
 
@@ -979,6 +1146,11 @@ int cmdInstall(const Options& o, const Context& c)
         return finish(r);
     }
 
+    if (o.replaceIcons && !o.icons && !inst.state().icons)
+    {
+        return badArguments(L"--replace-icons s'utilise avec --icons (le pack d'icônes n'est pas installé)", "icons_required");
+    }
+
     // Target modules: explicit list, else installed modules (+ those of --ext), else every WIC module found.
     std::vector<std::string> targets = o.modules;
     if (o.modules.empty())
@@ -1021,7 +1193,11 @@ int cmdInstall(const Options& o, const Context& c)
     {
         return finish(r);
     }
-    if (!syncIcons(c, inst, o.icons, o.dryRun, r))
+    if (!syncIcons(c, inst, o.icons, o.dryRun, r, o.replaceIcons ? &*o.replaceIcons : nullptr))
+    {
+        return finish(r);
+    }
+    if (!syncMenu(c, inst, o.contextMenu, o.dryRun, r))
     {
         return finish(r);
     }
@@ -1225,10 +1401,39 @@ int cmdUninstall(const Options& o, const Context& c, int argc, wchar_t** argv)
     {
         return finish(r);
     }
+    if (o.contextMenu && !o.icons)
+    {
+        // Only the context menu goes: modules, icons and runtime stay.
+        Result rm;
+        const HRESULT hr = inst.removeMenu();
+        if (FAILED(hr))
+        {
+            return finish(fromHresult(hr, L"retrait du menu contextuel"));
+        }
+        if (inst.empty())
+        {
+            std::error_code ec;
+            fs::remove(c.stateFile, ec);
+        }
+        if (c.root.isSystem())
+        {
+            registration::notifyShell();
+        }
+        out(hr == S_FALSE ? L"context menu: nothing to remove" : L"context menu removed");
+        rm.message = hr == S_FALSE ? L"Le menu contextuel n'était pas installé." : L"Menu contextuel retiré.";
+        return finish(rm);
+    }
     if (o.icons)
     {
-        // Only the icon pack goes: modules and runtime stay.
+        // Only the icon pack goes: modules and runtime stay (and the context menu, unless asked too).
         Result ri;
+        if (o.contextMenu)
+        {
+            if (const HRESULT hr = inst.removeMenu(); FAILED(hr))
+            {
+                return finish(fromHresult(hr, L"retrait du menu contextuel"));
+            }
+        }
         const HRESULT hr = inst.removeIcons();
         printWarnings(inst, ri);
         if (FAILED(hr))
@@ -1272,9 +1477,13 @@ int cmdUninstall(const Options& o, const Context& c, int argc, wchar_t** argv)
     }
     printWarnings(inst, r);
     r.changed = diff(before, installedExtensions(inst.state()));
-    // Icons follow the modules: all gone with the last one, else recomputed for the extensions left.
+    // Icons and context menu follow the modules: all gone with the last one, else recomputed for the extensions left.
     if (o.modules.empty())
     {
+        if (const HRESULT hr = inst.removeMenu(); FAILED(hr))
+        {
+            return finish(fromHresult(hr, L"retrait du menu contextuel"));
+        }
         if (const HRESULT hr = inst.removeIcons(); FAILED(hr))
         {
             printWarnings(inst, r);
@@ -1282,7 +1491,7 @@ int cmdUninstall(const Options& o, const Context& c, int argc, wchar_t** argv)
         }
         printWarnings(inst, r);
     }
-    else if (Result ri; !syncIcons(c, inst, false, false, ri))
+    else if (Result ri; !syncIcons(c, inst, false, false, ri) || !syncMenu(c, inst, false, false, ri))
     {
         return finish(ri);
     }
@@ -1586,7 +1795,9 @@ int cmdRuntimeInstall(const Options& o, const Context& ctx)
     const std::set<std::wstring> before = installedExtensions(inst.state());
     std::vector<fs::path> others{package / L"install.json", exeBasedInstallDir(c.exeDir) / L"install.json"};
     std::vector<std::string> moved;
-    bool iconsMoved = false; // the icon pack of the other folder moves too
+    bool iconsMoved = false; // the icon pack of the other folder moves too, with its replacement request
+    bool menuMoved = false;  // and the context menu
+    installer::IconReplaceRequest movedReplace;
     for (const auto& file : others)
     {
         if (fs::equivalent(file, c.stateFile, ec) || !fs::exists(file, ec))
@@ -1600,8 +1811,17 @@ int cmdRuntimeInstall(const Options& o, const Context& ctx)
         }
         // The icon pack goes first: the keys it shares with the modules are then freed in the right order, and
         // the pack is registered again from the runtime folder below.
+        if (old.state().menu)
+        {
+            if (const HRESULT hr = old.removeMenu(); FAILED(hr))
+            {
+                return finish(fromHresult(hr, L"retrait de l'ancien menu contextuel"));
+            }
+            menuMoved = true;
+        }
         if (old.state().icons)
         {
+            movedReplace = old.state().icons->replace;
             if (const HRESULT hr = old.removeIcons(); FAILED(hr))
             {
                 return finish(fromHresult(hr, L"retrait des anciennes icônes"));
@@ -1663,9 +1883,13 @@ int cmdRuntimeInstall(const Options& o, const Context& ctx)
         }
     }
     // The icon pack, if registered, now points to the copies in the runtime folder.
-    if (Result ri; !syncIcons(c, inst, iconsMoved, false, ri))
+    if (Result ri; !syncIcons(c, inst, iconsMoved, false, ri, iconsMoved ? &movedReplace : nullptr))
     {
         return finish(ri);
+    }
+    if (Result rm; !syncMenu(c, inst, menuMoved, false, rm))
+    {
+        return finish(rm);
     }
     printWarnings(inst, r);
     r.changed = diff(before, installedExtensions(inst.state()));
@@ -2111,16 +2335,38 @@ int cmdStatus(const Options& o, const Context& c)
         j["modules"].push_back(std::move(jm));
     }
     {
-        json ic{{"enabled", state.icons.has_value()}, {"extensions", json::array()}, {"dir", nullptr}};
+        json ic{{"enabled", state.icons.has_value()}, {"extensions", json::array()}, {"dir", nullptr},
+                {"replaced", json::array()}, {"replace", json{{"all", false}, {"extensions", json::array()}}}};
         if (state.icons)
         {
             ic["dir"] = jstr(state.icons->dir);
+            for (const auto& e : state.icons->replaced)
+            {
+                ic["replaced"].push_back(toUtf8(e));
+            }
+            ic["replace"]["all"] = state.icons->replace.all;
+            for (const auto& e : state.icons->replace.extensions)
+            {
+                ic["replace"]["extensions"].push_back(toUtf8(e));
+            }
             for (const auto& e : state.icons->extensions)
             {
                 ic["extensions"].push_back(toUtf8(e));
             }
         }
         j["icons"] = std::move(ic);
+    }
+    {
+        json cm{{"enabled", state.menu.has_value()}, {"extensions", json::array()}, {"exe", nullptr}};
+        if (state.menu)
+        {
+            cm["exe"] = jstr(state.menu->exe);
+            for (const auto& e : state.menu->extensions)
+            {
+                cm["extensions"].push_back(toUtf8(e));
+            }
+        }
+        j["context_menu"] = std::move(cm);
     }
     if (g_json)
     {
@@ -2577,6 +2823,89 @@ int cmdClearCache(const Options& o)
     return finish(r);
 }
 
+// ---------------------------------------------------------------------------------------------
+// convert (docs/CLI_JSON.md "convert")
+
+int cmdConvert(const Options& o)
+{
+    if (!o.convertTo)
+    {
+        return badArguments(L"convert : --to png|jpeg est obligatoire");
+    }
+    if (o.positional.empty())
+    {
+        return badArguments(L"convert : au moins un fichier est attendu");
+    }
+    if (o.decoderDll && !o.decoderClsid)
+    {
+        return badArguments(L"--decoder-dll s'utilise avec --decoder-clsid");
+    }
+    const auto com = wil::CoInitializeEx(COINIT_MULTITHREADED);
+    wil::com_ptr<IWICImagingFactory> factory;
+    if (const HRESULT hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
+        FAILED(hr))
+    {
+        return finish(fromHresult(hr, L"initialisation de WIC"));
+    }
+    omni::cli::ConvertOptions co;
+    co.target = *o.convertTo;
+    co.outDir = o.convertOut;
+    co.quality = o.quality;
+    co.decoderDll = o.decoderDll.value_or(fs::path{});
+    co.decoderClsid = o.decoderClsid;
+
+    Result r;
+    json results = json::array();
+    size_t okCount = 0;
+    const size_t total = o.positional.size();
+    for (size_t i = 0; i < total; ++i)
+    {
+        const fs::path input = fs::absolute(o.positional[i]);
+        progress(static_cast<double>(i) / static_cast<double>(total), L"Conversion de " + input.filename().wstring());
+        omni::cli::ConvertReport rep;
+        const HRESULT hr = omni::cli::convertFile(factory.get(), input, co, rep);
+        json item{{"input", toUtf8(input.wstring())}, {"ok", SUCCEEDED(hr)}};
+        if (SUCCEEDED(hr))
+        {
+            ++okCount;
+            item["output"] = toUtf8(rep.output.wstring());
+            item["width"] = rep.width;
+            item["height"] = rep.height;
+            item["icc"] = rep.iccKept;
+            item["metadata"] = toUtf8(rep.metadata);
+            json notes = json::array();
+            for (const auto& n : rep.notes)
+            {
+                notes.push_back(toUtf8(n));
+            }
+            item["notes"] = std::move(notes);
+            out(std::format(L"{} -> {}", input.wstring(), rep.output.wstring()));
+        }
+        else
+        {
+            item["output"] = nullptr;
+            item["stage"] = toUtf8(rep.stage);
+            item["error"] = hresultToString(hr);
+            item["message"] = toUtf8(std::format(L"{} : échec ({}) à l'étape « {} »", input.filename().wstring(),
+                                                 toUtf16(hresultToString(hr)), rep.stage));
+            err(std::format(L"error: {}: {} ({})", input.wstring(), toUtf16(hresultToString(hr)), rep.stage));
+        }
+        results.push_back(std::move(item));
+    }
+    r.extra["converted"] = std::move(results);
+    if (okCount == total)
+    {
+        r.message = std::format(L"{} fichier(s) converti(s).", total);
+    }
+    else
+    {
+        r.ok = false;
+        r.error = "convert_failed";
+        r.message = std::format(L"{} fichier(s) sur {} converti(s).", okCount, total);
+    }
+    return finish(r);
+}
+
 } // namespace
 
 int wmain(int argc, wchar_t** argv)
@@ -2605,6 +2934,10 @@ try
     if (o.command == L"cleanup-after")
     {
         return cmdCleanupAfter(o);
+    }
+    if (o.command == L"convert")
+    {
+        return cmdConvert(o);
     }
     if (o.command == L"clear-cache")
     {

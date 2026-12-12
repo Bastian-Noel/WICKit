@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     1. Takes the C++ package built by tools\build.ps1 (<BuildRoot>\<preset>\package: tools\, modules\).
-       Kept: tools\omnicodec.exe and every file of modules\ (omniprobe.exe, a development tool, is left out).
+       Kept: tools\omnicodec.exe, tools\omniconvert.exe and every file of modules\ (omniprobe.exe, a development tool, is left out).
     2. Writes package.zip and package.json (version of the app, SHA-256 of every file) in the work folder.
     3. dotnet publish of OmniCodec.App as one self-contained exe, with both files embedded
        (OmniCodec.Core.EmbeddedPackage reads, extracts and checks them).
@@ -52,6 +52,8 @@ if (-not (Test-Path $cli) -or -not (Test-Path $modules)) { throw "Not a package 
 # Files of the embedded package, by their path in the zip.
 $files = [ordered]@{ 'tools/omnicodec.exe' = $cli }
 $toolsDir = Join-Path $Package 'tools'
+$convert = Join-Path $toolsDir 'omniconvert.exe' # windowless converter run by the Explorer context menu (§6.5)
+if (Test-Path $convert) { $files['tools/omniconvert.exe'] = $convert }
 foreach ($f in Get-ChildItem $toolsDir -File -Filter '*.dll') { $files["tools/$($f.Name)"] = $f.FullName } # e.g. the ASan runtime
 foreach ($f in Get-ChildItem $modules -File -Recurse) {
     $rel = $f.FullName.Substring($modules.Length + 1).Replace('\', '/')

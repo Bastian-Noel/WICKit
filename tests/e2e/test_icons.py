@@ -9,7 +9,11 @@ root (HKCU\\Software\\OmniCodecTest-icons-<pid>) and <work>; nothing on the mach
   3. running it again changes nothing; status --json icons;
   4. uninstall --icons: the pack is gone, the modules stay; the pre-existing values are back;
   5. install --icons, then runtime install --from: icons copied, DefaultIcon follows the runtime folder;
-  6. uninstall --all from the runtime: the registry tree is identical to the snapshot taken before everything.
+  6. uninstall --all from the runtime: the registry tree is identical to the snapshot taken before everything;
+  7. --replace-icons (docs/WINDOWS_INTEGRATION.md §6.4): the icon a program already provides is replaced only when asked
+     (by extension, or for all), the association is never changed, status.icons.replaced lists it, and the original
+     icon comes back exactly (replace=none, uninstall --icons, uninstall --all, a value changed by another program is
+     left alone); the request survives `runtime install`.
 
 Usage: python -I test_icons.py <omnicodec.exe> <img_legacy.dll> <formats.toml> <ico dir> <work dir>
 """
@@ -255,6 +259,80 @@ def main() -> int:
         # The runtime entry lives under Software\Microsoft\...\Uninstall; compare what was there at the start.
         expect(same(after, before, "after uninstall --all"), "uninstall --all: registry identical to the snapshot")
         _ = snap_runtime_before
+
+        # 7. --replace-icons. .pcx: PCXFile gives the icon; .pgm: the icon sits on the extension key itself.
+        set_value(CLASSES + r"\.pgm\DefaultIcon", "", r"C:\Windows\system32\shell32.dll,2")
+        base = snapshot(ROOT)
+        pcx_original = (r"C:\Windows\system32\shell32.dll,1", winreg.REG_SZ)
+        expect(get_value(CLASSES + r"\PCXFile\DefaultIcon") == pcx_original, "7: PCXFile icon at the start")
+
+        # No --icons and no pack: refused, exit 2.
+        run(pkg_exe, "install", "--modules", "legacy", "--replace-icons", code=2)
+        expect(snapshot(ROOT) == base, "7: --replace-icons without --icons changes nothing")
+        run(pkg_exe, "install", "--modules", "legacy", "--replace-icons=.nope", "--icons", code=2)
+
+        # Default: not replaced.
+        doc = run(pkg_exe, "install", "--modules", "legacy", "--icons")
+        expect(get_value(CLASSES + r"\PCXFile\DefaultIcon") == pcx_original, "7: icon kept without --replace-icons")
+        expect((doc or {}).get("icons", {}).get("replaced") == [], "7: nothing replaced by default")
+
+        # By extension.
+        doc = run(pkg_exe, "install", "--icons", "--replace-icons=.pcx")
+        ours = str(package / "icons" / "pcx.ico")
+        got = get_value(CLASSES + r"\PCXFile\DefaultIcon")
+        expect(got is not None and Path(got[0]) == Path(ours), f"7: PCXFile\\DefaultIcon -> our pcx.ico ({got})")
+        expect(get_value(CLASSES + r"\.pcx") == ("PCXFile", winreg.REG_SZ), "7: .pcx association untouched")
+        expect(not key_exists(CLASSES + r"\OmniCodec.pcx"), "7: no ProgID of ours for .pcx (only the icon changes)")
+        expect(get_value(CLASSES + r"\.pgm\DefaultIcon") == (r"C:\Windows\system32\shell32.dll,2", winreg.REG_SZ),
+               "7: .pgm not asked: untouched")
+        replaced = {r["ext"]: r for r in (doc or {}).get("icons", {}).get("replaced", [])}
+        expect(set(replaced) == {".pcx"} and replaced[".pcx"]["progId"] == "PCXFile", f"7: reported replaced ({replaced})")
+        expect(replaced.get(".pcx", {}).get("previous") == pcx_original[0], "7: previous icon reported")
+        doc = run(pkg_exe, "status")
+        ic = (doc or {}).get("icons", {})
+        expect(ic.get("replaced") == [".pcx"] and ic.get("replace", {}).get("extensions") == [".pcx"],
+               f"7: status.icons.replaced ({ic})")
+        doc = run(pkg_exe, "doctor")
+        expect(doc is not None and not any(i["severity"] == "error" for i in doc.get("issues", [])), "7: doctor: no error")
+        snap = snapshot(ROOT)
+        run(pkg_exe, "install", "--icons", "--replace-icons=.pcx")
+        expect(snapshot(ROOT) == snap, "7: again: registry unchanged")
+        run(pkg_exe, "install", "--icons")  # no --replace-icons: the previous choice stays
+        expect(snapshot(ROOT) == snap, "7: without --replace-icons the previous choice stays")
+
+        # Narrowing the request gives the icon back; widening replaces the extension-level icon too.
+        run(pkg_exe, "install", "--icons", "--replace-icons=none")
+        expect(get_value(CLASSES + r"\PCXFile\DefaultIcon") == pcx_original, "7: replace=none restores PCXFile icon")
+        doc = run(pkg_exe, "install", "--icons", "--replace-icons")
+        expect(doc is not None and doc.get("icons", {}).get("replaced") is not None, "7: replace all")
+        got = get_value(CLASSES + r"\.pgm\DefaultIcon")
+        expect(got is not None and Path(got[0]) == package / "icons" / f"{logos['.pgm']}.ico",
+               f"7: .pgm\\DefaultIcon (icon on the extension key) replaced ({got})")
+        skipped = {s["ext"]: s["reason"] for s in (doc or {}).get("icons", {}).get("skipped", [])}
+        expect(skipped.get(".xpm") == "associated", "7: .xpm (program without icon) still skipped even with replace all")
+        doc = run(pkg_exe, "status")
+        expect(set((doc or {}).get("icons", {}).get("replaced", [])) == {".pcx", ".pgm"}, "7: status: .pcx and .pgm replaced")
+        expect((doc or {}).get("icons", {}).get("replace", {}).get("all") is True, "7: status: replace all")
+
+        # The request follows a runtime install.
+        run(pkg_exe, "runtime", "install", "--from", str(package), "--runtime-dir", str(rt))
+        got = get_value(CLASSES + r"\PCXFile\DefaultIcon")
+        expect(got is not None and Path(got[0]) == rt / "icons" / "pcx.ico", f"7: runtime install: icon moves ({got})")
+        rt_exe = rt / "tools" / exe.name
+        doc = run(rt_exe, "status")
+        expect(set((doc or {}).get("icons", {}).get("replaced", [])) == {".pcx", ".pgm"}, "7: runtime: still replaced")
+
+        # Another program changes the icon afterwards: uninstall --icons leaves it (and says so).
+        set_value(CLASSES + r"\.pgm\DefaultIcon", "", r"C:\other\app.exe,0")
+        doc = run(rt_exe, "uninstall", "--icons")
+        expect(get_value(CLASSES + r"\PCXFile\DefaultIcon") == pcx_original, "7: uninstall --icons: PCXFile icon restored exactly")
+        expect(get_value(CLASSES + r"\.pgm\DefaultIcon") == (r"C:\other\app.exe,0", winreg.REG_SZ),
+               "7: a value changed by another program is left")
+        expect(any(w.get("code") == "value_changed" for w in (doc or {}).get("warnings", [])),
+               "7: the changed value is reported (value_changed)")
+        set_value(CLASSES + r"\.pgm\DefaultIcon", "", r"C:\Windows\system32\shell32.dll,2")
+        run(rt_exe, "uninstall", "--all")
+        expect(same(snapshot(ROOT), base, "after replace uninstall"), "7: uninstall --all: registry identical to the start")
     finally:
         delete_tree(ROOT)
 

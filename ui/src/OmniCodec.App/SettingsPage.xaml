@@ -42,6 +42,25 @@
                                   AutomationProperties.Name="Icônes pour les fichiers" />
                     <TextBlock x:Name="IconsText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <CheckBox x:Name="ReplaceBox" Content="Remplacer aussi les icônes existantes" Checked="Replace_Changed" Unchecked="Replace_Changed"
+                              AutomationProperties.Name="Remplacer aussi les icônes existantes" />
+                    <InfoBar IsOpen="True" IsClosable="False" Severity="Warning" x:Name="ReplaceWarning" IsTabStop="False"
+                             Message="Impose le logo OmniCodec à la place de l'icône qu'un programme fournit déjà (Adobe pour les PSD, par exemple). Seule l'icône change : le programme qui ouvre les fichiers reste le même. Une icône définie pour un seul utilisateur, ou liée à un paquet Windows, ne peut pas être remplacée. Décocher, ou désactiver les icônes, rétablit l'icône d'origine." />
+                    <TextBlock x:Name="ReplacedText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True" />
+                </StackPanel>
+            </Border>
+
+            <!-- Context menu -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Menu « Convertir en PNG / JPEG »" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="Ajoute au clic droit des fichiers des formats activés « Convertir en PNG » et « Convertir en JPEG ». Le fichier d'origine n'est jamais modifié ni écrasé. Sous Windows 11, ces entrées sont dans « Afficher d'autres options »." />
+                    <ToggleSwitch x:Name="MenuSwitch" OnContent="Activé" OffContent="Désactivé" Toggled="Menu_Toggled"
+                                  AutomationProperties.Name="Menu Convertir en PNG / JPEG" />
+                    <TextBlock x:Name="MenuText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </Border>
 
