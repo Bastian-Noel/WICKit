@@ -118,7 +118,7 @@ def main() -> int:
         # 2. Default selection: SVG skipped only if the decoder Windows picks for an SVG works.
         res = subprocess.run([str(probe), str(samples / "shapes.svg")], capture_output=True, text=True,
                              encoding="utf-8", timeout=60)
-        taken = res.returncode == 0
+        taken = res.returncode == 0 and "WICKit contributors" not in res.stdout  # WICKit's own decoders (installed on this machine) do not count
         print(f"note: SVG decoded by another WIC component: {taken}")
         res = run("install", "--modules", "vector", "--dry-run")
         announced = "default: .svg not selected" in res.stdout

@@ -67,7 +67,7 @@ def delete_tree(path: str) -> None:
 def windows_decodes(probe: Path, sample: Path) -> bool:
     """True when the decoder Windows picks for `sample` works (img_layers is not registered here)."""
     res = subprocess.run([str(probe), str(sample)], capture_output=True, text=True, encoding="utf-8", timeout=60)
-    return res.returncode == 0
+    return res.returncode == 0 and "WICKit contributors" not in res.stdout  # WICKit's own decoders (installed on this machine) do not count
 
 
 def main() -> int:

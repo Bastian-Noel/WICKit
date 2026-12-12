@@ -70,7 +70,7 @@ def windows_decodes(probe: Path, sample: Path) -> bool:
     Listing is not enough: Windows lists WebP and JPEG XL decoders that fail to start until
     their Store extension is installed."""
     res = subprocess.run([str(probe), str(sample)], capture_output=True, text=True, encoding="utf-8", timeout=60)
-    return res.returncode == 0
+    return res.returncode == 0 and "WICKit contributors" not in res.stdout  # WICKit's own decoders (installed on this machine) do not count
 
 
 def main() -> int:

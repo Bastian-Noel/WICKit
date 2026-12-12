@@ -97,7 +97,7 @@ def main() -> int:
             sample = next(c["name"] for c in manifest["cases"] if c["format"] == fid)
             probe_res = subprocess.run([str(probe), str(samples / sample)], capture_output=True, text=True,
                                        encoding="utf-8", timeout=60)
-            taken_by_windows[fid] = probe_res.returncode == 0
+            taken_by_windows[fid] = probe_res.returncode == 0 and "WICKit contributors" not in probe_res.stdout  # WICKit's own decoders (installed on this machine) do not count
             print(f"note: {fid} decoded by another component: {taken_by_windows[fid]}")
             for ext in fmts[fid]["extensions"]:
                 announced = f"default: {ext} not selected" in res.stdout
