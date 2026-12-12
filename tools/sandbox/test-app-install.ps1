@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Installs the single OmniCodec.exe (ui\tools\publish-app.ps1) in Windows Sandbox, silently, in Installer then
+    Installs the single WICKit.exe (ui\tools\publish-app.ps1) in Windows Sandbox, silently, in Installer then
     Portable mode, checks the result and uninstalls (docs/INSTALLER.md §10.1, CLAUDE.md §2 rule 6).
 
 .DESCRIPTION
@@ -9,7 +9,7 @@
     machine. Results go to <work>\builds\sandbox-results\app-<timestamp>.
 
 .PARAMETER Exe
-    Published exe. Default: <work>\builds\app\x64\OmniCodec.exe.
+    Published exe. Default: <work>\builds\app\x64\WICKit.exe.
 .PARAMETER TimeoutSeconds
     Maximum wait for the guest script. Default: 900.
 .PARAMETER KeepOpen
@@ -25,7 +25,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $work = Split-Path $Root -Parent
-if (-not $Exe) { $Exe = Join-Path $work 'builds\app\x64\OmniCodec.exe' }
+if (-not $Exe) { $Exe = Join-Path $work 'builds\app\x64\WICKit.exe' }
 if (-not (Test-Path $Exe)) { throw "exe not found: $Exe (run ui\tools\publish-app.ps1 first)" }
 # The guest needs a signed-in desktop (WinUI): a .wsb file with a LogonCommand gives one; `wsb start` does not
 # (wsb exec -r ExistingLogin then finds no session). -UseWsbCli keeps the CLI route.
@@ -41,14 +41,14 @@ $config = @"
 <Configuration>
   <Networking>Disable</Networking>
   <MappedFolders>
-    <MappedFolder><HostFolder>$(ConvertTo-XmlText (Split-Path $Exe -Parent))</HostFolder><SandboxFolder>C:\OmniCodec\app</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
-    <MappedFolder><HostFolder>$(ConvertTo-XmlText $PSScriptRoot)</HostFolder><SandboxFolder>C:\OmniCodec\scripts</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
-    <MappedFolder><HostFolder>$(ConvertTo-XmlText $results)</HostFolder><SandboxFolder>C:\OmniCodec\results</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>$(ConvertTo-XmlText (Split-Path $Exe -Parent))</HostFolder><SandboxFolder>C:\WICKit\app</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>$(ConvertTo-XmlText $PSScriptRoot)</HostFolder><SandboxFolder>C:\WICKit\scripts</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>$(ConvertTo-XmlText $results)</HostFolder><SandboxFolder>C:\WICKit\results</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
   </MappedFolders>
   LOGON_COMMAND
 </Configuration>
 "@
-$guest = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\OmniCodec\scripts\guest-app-install.ps1'
+$guest = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\WICKit\scripts\guest-app-install.ps1'
 $done = Join-Path $results 'done'
 
 if (-not $haveWsb) {

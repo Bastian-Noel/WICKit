@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- UI-independent logic of the app: CLI contract (docs/CLI_JSON.md), selection diff, CLI runner.
+       No WinUI dependency, so it is unit-tested without a window. -->
+  <PropertyGroup>
+    <TargetFramework>$(WickitTargetFramework)</TargetFramework>
+    <RootNamespace>WICKit.Core</RootNamespace>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WICKit.Core.Tests" />
+  </ItemGroup>
+</Project>

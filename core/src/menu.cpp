@@ -1,10 +1,10 @@
-#include "omni/core/menu.h"
+#include "wickit/core/menu.h"
 
 #include <wil/result.h>
 
-#include "omni/core/installer.h"
+#include "wickit/core/installer.h"
 
-namespace omni::menu
+namespace wickit::menu
 {
 
 std::wstring verbKey(std::wstring_view extension, std::wstring_view verb)
@@ -51,4 +51,4 @@ try
 }
 CATCH_RETURN()
 
-} // namespace omni::menu
+} // namespace wickit::menu

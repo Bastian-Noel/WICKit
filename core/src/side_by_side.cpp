@@ -1,8 +1,8 @@
-#include "omni/core/side_by_side.h"
+#include "wickit/core/side_by_side.h"
 
 #include <vector>
 
-namespace omni
+namespace wickit
 {
 
 std::wstring thisModuleFolder()
@@ -75,4 +75,4 @@ FARPROC WINAPI delayLoadHook(unsigned notify, PDelayLoadInfo info) noexcept
     return reinterpret_cast<FARPROC>(loadSideBySide(name));
 }
 
-} // namespace omni
+} // namespace wickit

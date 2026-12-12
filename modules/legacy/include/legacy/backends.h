@@ -3,9 +3,9 @@
 
 #include <memory>
 
-#include "omni/core/backend.h"
+#include "wickit/core/backend.h"
 
-namespace omni::legacy
+namespace wickit::legacy
 {
 
 // PBM, PGM, PPM (P1-P6, ASCII and binary) and PAM (P7), 1 to 16 bits per sample.
@@ -20,4 +20,4 @@ std::unique_ptr<Backend> createPcxBackend();
 // X PixMap version 3.
 std::unique_ptr<Backend> createXpmBackend();
 
-} // namespace omni::legacy
+} // namespace wickit::legacy

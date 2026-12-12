@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-    Launches OmniCodec.exe against the fake CLI, walks every page through UI Automation (by the
+    Launches WICKit.exe against the fake CLI, walks every page through UI Automation (by the
     accessible names) and saves small PNG screenshots, in the light and dark themes.
 
 .DESCRIPTION
     Development aid for docs/notes/ui-screenshots (Windows PowerShell 5.1: UIAutomationClient).
-    The fake omnicodec.exe must sit in <app>\tools (ui\build.ps1 -Screenshots does it). Nothing is elevated:
+    The fake wickit.exe must sit in <app>\tools (ui\build.ps1 -Screenshots does it). Nothing is elevated:
     the Apply dialog is opened and cancelled.
 #>
 param(
@@ -73,13 +73,13 @@ function Save-Shot($hwnd, [string]$file) {
 
 $fakeState = Join-Path (Split-Path $AppExe) 'tools\fake-state.json'
 foreach ($theme in $Themes) {
-    $settings = Join-Path $env:TEMP "omnicodec-ui-shots-$theme.json"
+    $settings = Join-Path $env:TEMP "wickit-ui-shots-$theme.json"
     $themeValue = if ($theme -eq 'dark') { 2 } else { 1 }
     Set-Content $settings "{ `"CliPath`": null, `"Theme`": $themeValue }" -Encoding UTF8
     # Same starting point for each theme: web + legacy installed, runtime not installed.
     Set-Content $fakeState '{"Runtime":false,"Modules":{"web":[".jxl",".flif"],"legacy":[".tga",".pcx"]}}' -Encoding ASCII
 
-    $env:OMNICODEC_APP_SETTINGS = $settings
+    $env:WICKIT_APP_SETTINGS = $settings
     $proc = Start-Process $AppExe -PassThru
     try {
         for ($i = 0; $i -lt 120 -and $proc.MainWindowHandle -eq 0; $i++) { Start-Sleep -Milliseconds 250; $proc.Refresh() }
@@ -118,6 +118,6 @@ foreach ($theme in $Themes) {
     finally {
         if (-not $proc.HasExited) { $proc.CloseMainWindow() | Out-Null; Start-Sleep -Milliseconds 800 }
         if (-not $proc.HasExited) { $proc.Kill() }
-        Remove-Item Env:\OMNICODEC_APP_SETTINGS -ErrorAction SilentlyContinue
+        Remove-Item Env:\WICKIT_APP_SETTINGS -ErrorAction SilentlyContinue
     }
 }

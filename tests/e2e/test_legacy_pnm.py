@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""End-to-end test of the PNM decoders of img_legacy.dll, loaded unregistered by omniprobe.
+"""End-to-end test of the PNM decoders of img_legacy.dll, loaded unregistered by wickitprobe.
 
-For every PNM variant, a file is generated with known samples; omniprobe decodes it through
+For every PNM variant, a file is generated with known samples; wickitprobe decodes it through
 the DLL (inproc mode, decoder CLSID read from formats.toml) and writes a PNG whose pixels are
 compared with the expected values (linear scaling to 8 or 16 bits, as the Netpbm specs define).
 Corrupt files must fail cleanly. Generated files also seed the fuzz corpus.
 
-Usage: python -I test_legacy_pnm.py <omniprobe.exe> <img_legacy.dll> <formats.toml> <work dir>
+Usage: python -I test_legacy_pnm.py <wickitprobe.exe> <img_legacy.dll> <formats.toml> <work dir>
 """
 
 from __future__ import annotations
@@ -139,7 +139,7 @@ def main() -> int:
         if out:
             args += ["--out", str(out)]
         res = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=60)
-        print(f"$ omniprobe {path.name} ({fmt}) -> exit {res.returncode}")
+        print(f"$ wickitprobe {path.name} ({fmt}) -> exit {res.returncode}")
         print(res.stdout + res.stderr)
         return res
 

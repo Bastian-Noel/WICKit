@@ -5,7 +5,7 @@
 
 struct heif_decoder_plugin;
 
-namespace omni::heif
+namespace wickit::heif
 {
 
 // Loads heif.dll next to the module, initializes libheif once per process and loads the decoder
@@ -18,4 +18,4 @@ HRESULT initLibrary() noexcept;
 // Valid after a successful initLibrary(); never unloaded.
 const heif_decoder_plugin* hevcDecoderPlugin() noexcept;
 
-} // namespace omni::heif
+} // namespace wickit::heif

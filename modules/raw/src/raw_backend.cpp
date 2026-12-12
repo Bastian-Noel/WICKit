@@ -30,13 +30,13 @@
 #include <wil/result_macros.h>
 
 #include "develop_params.h"
-#include "omni/core/embedded.h"
-#include "omni/core/exif.h"
+#include "wickit/core/embedded.h"
+#include "wickit/core/exif.h"
 #include "libraw_stream.h"
 #include "raw/backends.h"
 #include "raw/container_meta.h"
 
-namespace omni::raw
+namespace wickit::raw
 {
 namespace
 {
@@ -526,4 +526,4 @@ std::unique_ptr<Backend> createRawBackend(RawFamily family)
     return std::make_unique<RawBackend>(family);
 }
 
-} // namespace omni::raw
+} // namespace wickit::raw

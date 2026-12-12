@@ -1,6 +1,6 @@
 // JPEG 2000 backend (OpenJPEG 2.5, BSD-2): JP2 family container and raw codestream.
 //
-// - Input: OpenJPEG stream callbacks over omni::StreamReader (no copy of the file).
+// - Input: OpenJPEG stream callbacks over wickit::StreamReader (no copy of the file).
 // - open() reads the main header only (opj_read_header); decodeFrame() decodes in strict mode, so
 //   that a truncated codestream fails instead of returning a partial image (WIC cannot signal one).
 // - JP2 palettes (pclr), component mapping (cmap) and channel definitions (cdef) are applied by
@@ -31,7 +31,7 @@
 
 #include "pro/backends.h"
 
-namespace omni::pro
+namespace wickit::pro
 {
 namespace
 {
@@ -503,4 +503,4 @@ std::unique_ptr<Backend> createJ2kBackend()
     return createJpeg2000Backend(false, 0);
 }
 
-} // namespace omni::pro
+} // namespace wickit::pro

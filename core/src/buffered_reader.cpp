@@ -1,9 +1,9 @@
-#include "omni/core/buffered_reader.h"
+#include "wickit/core/buffered_reader.h"
 
 #include <algorithm>
 #include <cstring>
 
-namespace omni
+namespace wickit
 {
 
 bool BufferedReader::fill() noexcept
@@ -66,4 +66,4 @@ bool BufferedReader::read(std::span<std::byte> out) noexcept
     return true;
 }
 
-} // namespace omni
+} // namespace wickit

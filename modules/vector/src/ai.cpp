@@ -27,15 +27,15 @@
 
 #include <wil/result_macros.h>
 
-#include "omni/core/side_by_side.h"
+#include "wickit/core/side_by_side.h"
 #include "vector/backends.h"
 #include "vector/postscript.h"
 #include "vector/wic_image.h"
 
 // Resolves pdfium.dll next to the module only (core/side_by_side.h).
-extern "C" const PfnDliHook __pfnDliNotifyHook2 = omni::delayLoadHook;
+extern "C" const PfnDliHook __pfnDliNotifyHook2 = wickit::delayLoadHook;
 
-namespace omni::vector
+namespace wickit::vector
 {
 namespace
 {
@@ -243,4 +243,4 @@ std::unique_ptr<Backend> createAiBackend()
     return std::make_unique<AiBackend>();
 }
 
-} // namespace omni::vector
+} // namespace wickit::vector

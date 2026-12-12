@@ -32,7 +32,7 @@ Sans plugin HEVC (preset `release`, CLAUDE.md §3.3), `open()` échoue et `forma
   fichier coupé reste bien formé ; libavcodec masque alors la fin manquante. `BpgImage::checkTail`
   décode le dernier NAL une seconde fois avec 16 octets sentinelles ajoutés : une tranche complète
   ne lit rien après son bit d'arrêt, donc l'image est identique ; une tranche coupée donne une image
-  différente et le décodage échoue (`WINCODEC_ERR_BADIMAGE`, omniprobe code 2). Même principe que FLIF
+  différente et le décodage échoue (`WINCODEC_ERR_BADIMAGE`, wickitprobe code 2). Même principe que FLIF
   (`modules/web/src/flif.cpp`). Coût : décodage doublé jusqu'à l'unité d'accès finale.
 - En-têtes absurdes (dimensions, tailles ue7 non minimales, extensions hors du fichier), JUNK.
 
@@ -51,7 +51,7 @@ Commande : `tools/build.ps1 -Preset dev -Modules heif` (journal `journaux/bpg-bu
 Résultat : `100% tests passed, 0 tests failed out of 9`, ASan actif :
 `heif.e2e`, `heif.bpg.e2e` (pixels ≤ tolérance 2, fichiers tronqués à la moitié refusés avec code 2,
 fichiers corrompus, profondeur 14 bits refusée), `heif.avif.fuzz`, `heif.bpg.fuzz`, `heif.heic.fuzz`
-(20 s chacun), `core.unit`, `core.registration`, `formats.table`, `omniprobe.e2e`.
+(20 s chacun), `core.unit`, `core.registration`, `formats.table`, `wickitprobe.e2e`.
 Échantillons générés par `modules/heif/tests/make_bpg_samples.cpp` (encodeur de référence `bpgenc`).
 Aucun avertissement `/W4` dans le journal. Pas de build `release` ni de bac à sable.
 

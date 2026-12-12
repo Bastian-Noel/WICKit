@@ -13,7 +13,7 @@
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
-    namespace d = omni::vector::detail;
+    namespace d = wickit::vector::detail;
     const std::span bytes(reinterpret_cast<const std::byte*>(data), size);
     const std::string_view text(reinterpret_cast<const char*>(data), size);
 
@@ -23,7 +23,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     d::PsHeader header;
     if (SUCCEEDED(d::parsePsHeader(text, header)))
     {
-        omni::ImageBuffer preview;
+        wickit::ImageBuffer preview;
         if (SUCCEEDED(d::decodeEpsiPreview(text, header, preview)))
         {
             volatile std::byte sink{};

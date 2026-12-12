@@ -3,9 +3,9 @@
 
 #include <memory>
 
-#include "omni/core/backend.h"
+#include "wickit/core/backend.h"
 
-namespace omni::layers
+namespace wickit::layers
 {
 
 // Adobe Photoshop PSD and PSB: merged image data (raw or PackBits), bitmap, grayscale, indexed and RGB,
@@ -22,4 +22,4 @@ std::unique_ptr<Backend> createKraBackend();
 // 8/16/32-bit integer, half, float and double precisions, RGB, grayscale and indexed, ICC parasite.
 std::unique_ptr<Backend> createXcfBackend();
 
-} // namespace omni::layers
+} // namespace wickit::layers

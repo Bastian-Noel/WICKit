@@ -9,8 +9,8 @@ Une release **en brouillon, marquée préversion** (0.x) contient :
 
 | Fichier | Contenu |
 |---|---|
-| `OmniCodec.exe` | L'exe unique : application WinUI 3 + CLI + codecs du preset `release` (`ui/tools/publish-app.ps1`) |
-| `OmniCodec-runtime-<version>-x64.zip` | Le paquet runtime : `tools\`, `modules\`, `icons\`, `licenses\`, `LICENSE`, `THIRD_PARTY_NOTICES.md` |
+| `WICKit.exe` | L'exe unique : application WinUI 3 + CLI + codecs du preset `release` (`ui/tools/publish-app.ps1`) |
+| `WICKit-runtime-<version>-x64.zip` | Le paquet runtime : `tools\`, `modules\`, `icons\`, `licenses\`, `LICENSE`, `THIRD_PARTY_NOTICES.md` |
 | `exemples-<version>.zip` | Le pack de fichiers d'exemple de la page Aperçu (`tools/make-samples-pack.ps1`) ; son `.sha256` n'est pas joint, la somme est dans `SHA256SUMS` |
 | `SHA256SUMS` | Empreintes SHA-256 des fichiers ci-dessus (`<hash> *<nom>`) |
 
@@ -29,7 +29,7 @@ Le paquet public ne contient pas de décodeur HEVC logiciel (`docs/LICENSING.md`
 5. Valider le commit sur `main`, puis créer l'étiquette **identique à la version précédée de `v`** et la pousser :
 
    ```powershell
-   git tag -a v0.3.0 -m "OmniCodec 0.3.0"
+   git tag -a v0.3.0 -m "WICKit 0.3.0"
    git push origin v0.3.0
    ```
 
@@ -37,7 +37,7 @@ Le paquet public ne contient pas de décodeur HEVC logiciel (`docs/LICENSING.md`
 6. Le workflow compile le preset `release`, lance les tests rapides, rassemble les licences, publie l'exe, fabrique le
    pack d'exemples, calcule `SHA256SUMS` et crée la release **en brouillon**. Les mêmes fichiers sont aussi joints à
    l'exécution du workflow (artefact `release-assets`, 14 jours).
-7. Ouvrir le brouillon, relire les notes, **télécharger `OmniCodec.exe` et le tester** dans le Bac à sable
+7. Ouvrir le brouillon, relire les notes, **télécharger `WICKit.exe` et le tester** dans le Bac à sable
    (`tools\sandbox\test-app-install.ps1 -Exe <exe>`) : installation Portable et Installer, désinstallation.
    Puis cliquer *Publish release*.
 
@@ -47,11 +47,11 @@ aucune release n'est créée.
 ## Renseigner l'URL et le SHA-256 des exemples dans `Samples.cs`
 
 L'application télécharge elle-même le pack d'exemples : `SamplesStore.DownloadUrl` et `SamplesStore.DownloadSha256`
-(`ui/src/OmniCodec.Core/Samples.cs`) sont vides tant qu'aucun hébergement n'existe, et le bouton est alors grisé.
+(`ui/src/WICKit.Core/Samples.cs`) sont vides tant qu'aucun hébergement n'existe, et le bouton est alors grisé.
 Le zip n'étant pas dans l'exe, **son hash ne dépend pas de l'exe** :
 
 1. Après la première release publiée, relever l'adresse du fichier, de la forme
-   `https://github.com/<propriétaire>/OmniCodec/releases/download/v<version>/exemples-<version>.zip`, et son SHA-256
+   `https://github.com/<propriétaire>/WICKit/releases/download/v<version>/exemples-<version>.zip`, et son SHA-256
    (ligne `exemples-<version>.zip` de `SHA256SUMS`, ou `Get-FileHash`). L'application n'accepte que `https://` et un
    SHA-256 de 64 caractères hexadécimaux (`DownloadAvailable`).
 2. Mettre ces deux constantes dans `Samples.cs`, ajouter une entrée au CHANGELOG, publier la version suivante : le
@@ -65,8 +65,8 @@ Le zip n'étant pas dans l'exe, **son hash ne dépend pas de l'exe** :
 
 ## Après la publication
 
-- Remplacer `OWNER` par le propriétaire réel du dépôt dans `README.md`, `README.fr.md`, `CHANGELOG.md`,
-  `.github/ISSUE_TEMPLATE/config.yml` (recherche : `OWNER/OmniCodec`).
+- Le dépôt est `Bastian-Noel/WICKit` (liens déjà renseignés dans `README.md`, `README.fr.md`, `CHANGELOG.md`,
+  `.github/ISSUE_TEMPLATE/config.yml`).
 - Activer dans *Settings* : *Private vulnerability reporting*, *Dependabot alerts*, protection de `main` (CI obligatoire).
 - Si un décodeur change de licence ou qu'une dépendance est mise à jour : `docs/LICENSING.md`, puis
   `tools/collect-licenses.ps1`.

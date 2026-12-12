@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Registration of img_vector in a test root (HKCU\\Software\\OmniCodecTest-vector-<pid>): nothing written to HKLM.
+"""Registration of img_vector in a test root (HKCU\\Software\\WICKitTest-vector-<pid>): nothing written to HKLM.
 
 Checks what is specific to img_vector (the generic round trip is test_registration.py):
-  1. EPS needs Ghostscript (formats.toml requires_external): with OMNICODEC_GHOSTSCRIPT=none it is
+  1. EPS needs Ghostscript (formats.toml requires_external): with WICKIT_GHOSTSCRIPT=none it is
      refused with an explanation, not selected by default, and `doctor` says why; nothing is written;
   2. default selection: .svg/.svgz are selected unless another decoder Windows uses handles SVG;
      .ai is selected (pdfium.dll next to the DLL), .eps exactly when Ghostscript is found;
@@ -10,7 +10,7 @@ Checks what is specific to img_vector (the generic round trip is test_registrati
      (EPS only when Ghostscript is found, else installed without EPS);
   4. uninstall leaves the test root empty.
 
-Usage: python -I test_vector_registration.py <omnicodec.exe> <modules dir> <formats.toml> <omniprobe.exe>
+Usage: python -I test_vector_registration.py <wickit.exe> <modules dir> <formats.toml> <wickitprobe.exe>
        <vector.e2e samples dir> <work dir>
 """
 
@@ -24,7 +24,7 @@ import tomllib
 import winreg
 from pathlib import Path
 
-ROOT = rf"Software\OmniCodecTest-vector-{os.getpid()}"
+ROOT = rf"Software\WICKitTest-vector-{os.getpid()}"
 CLASSES = ROOT + r"\Classes"
 BGRA8 = "{6FDDC324-4E03-4BFE-B185-3D77768DC90F}"
 
@@ -72,13 +72,13 @@ def main() -> int:
         cmd = [str(exe), *args, "--test-root", ROOT, "--install-dir", str(work), "--modules-dir", str(modules_dir)]
         env = dict(os.environ)
         if no_gs:
-            env["OMNICODEC_GHOSTSCRIPT"] = "none"
+            env["WICKIT_GHOSTSCRIPT"] = "none"
         if gs is not None:
-            env["OMNICODEC_GHOSTSCRIPT"] = gs
+            env["WICKIT_GHOSTSCRIPT"] = gs
         res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=60, env=env)
-        print(f"$ omnicodec {' '.join(args)} -> exit {res.returncode}")
+        print(f"$ wickit {' '.join(args)} -> exit {res.returncode}")
         print(res.stdout + res.stderr)
-        expect(res.returncode == code, f"omnicodec {' '.join(args)}: exit {res.returncode}, expected {code}")
+        expect(res.returncode == code, f"wickit {' '.join(args)}: exit {res.returncode}, expected {code}")
         return res
 
     delete_tree(ROOT)
@@ -129,7 +129,7 @@ def main() -> int:
         run("install", "--modules", "vector", "--ext", exts)
         svg = fmts["svg"]
         key = CLASSES + r"\CLSID" + "\\" + svg["clsid"]
-        expect(value(key, "FriendlyName") == f"OmniCodec {svg['name']} Decoder", "svg: decoder key written")
+        expect(value(key, "FriendlyName") == f"WICKit {svg['name']} Decoder", "svg: decoder key written")
         expect(str(value(key, "FileExtensions") or "").lower() == ".svg,.svgz", "svg: FileExtensions = .svg,.svgz")
         expect(value(key, "SupportAnimation") == 0, "svg: SupportAnimation = 0")
         got = sorted(s.upper() for s in subkeys(key + r"\Formats") or [])
@@ -160,7 +160,7 @@ def main() -> int:
         run("uninstall")
         left = subkeys(CLASSES + r"\CLSID") or []
         expect(not any(fmts[f].get("clsid", "").lower() == k.lower() for f in fmts for k in left),
-               "no OmniCodec CLSID left")
+               "no WICKit CLSID left")
         expect(not (work / "install.json").exists(), "install.json removed")
     finally:
         delete_tree(ROOT)

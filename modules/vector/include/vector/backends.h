@@ -8,9 +8,9 @@
 #include <string_view>
 #include <vector>
 
-#include "omni/core/backend.h"
+#include "wickit/core/backend.h"
 
-namespace omni::vector
+namespace wickit::vector
 {
 
 // SVG and SVGZ (resvg C API, zlib for SVGZ). External files and URLs are never read.
@@ -121,4 +121,4 @@ struct PsHeader
 
 } // namespace detail
 
-} // namespace omni::vector
+} // namespace wickit::vector

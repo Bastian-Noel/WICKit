@@ -7,16 +7,16 @@
 #include <array>
 
 #include "vector/backends.h"
-#include "omni/core/com_module.h"
-#include "omni/core/self_registration.h"
-#include "omni/core/wic_decoder.h"
-#include "omni/formats_generated.h"
+#include "wickit/core/com_module.h"
+#include "wickit/core/self_registration.h"
+#include "wickit/core/wic_decoder.h"
+#include "wickit/formats_generated.h"
 
 namespace
 {
 
-using omni::DecoderDescription;
-namespace formats = omni::formats;
+using wickit::DecoderDescription;
+namespace formats = wickit::formats;
 
 constexpr const formats::Format& format(std::string_view id)
 {
@@ -24,14 +24,14 @@ constexpr const formats::Format& format(std::string_view id)
     return *formats::find(id);
 }
 
-constexpr DecoderDescription kSvg{&format("svg").clsid, &format("svg").container, &omni::vector::createSvgBackend};
-constexpr DecoderDescription kEps{&format("eps").clsid, &format("eps").container, &omni::vector::createEpsBackend};
-constexpr DecoderDescription kAi{&format("ai").clsid, &format("ai").container, &omni::vector::createAiBackend};
+constexpr DecoderDescription kSvg{&format("svg").clsid, &format("svg").container, &wickit::vector::createSvgBackend};
+constexpr DecoderDescription kEps{&format("eps").clsid, &format("eps").container, &wickit::vector::createEpsBackend};
+constexpr DecoderDescription kAi{&format("ai").clsid, &format("ai").container, &wickit::vector::createAiBackend};
 
 constexpr std::array kClasses{
-    omni::com::ClassEntry{kSvg.clsid, &omni::createDecoder<kSvg>},
-    omni::com::ClassEntry{kEps.clsid, &omni::createDecoder<kEps>},
-    omni::com::ClassEntry{kAi.clsid, &omni::createDecoder<kAi>},
+    wickit::com::ClassEntry{kSvg.clsid, &wickit::createDecoder<kSvg>},
+    wickit::com::ClassEntry{kEps.clsid, &wickit::createDecoder<kEps>},
+    wickit::com::ClassEntry{kAi.clsid, &wickit::createDecoder<kAi>},
 };
 
 } // namespace
@@ -47,12 +47,12 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) noexcept
 
 STDAPI DllGetClassObject(REFCLSID clsid, REFIID riid, void** object)
 {
-    return omni::com::getClassObject(kClasses, clsid, riid, object);
+    return wickit::com::getClassObject(kClasses, clsid, riid, object);
 }
 
 STDAPI DllCanUnloadNow()
 {
-    return omni::com::canUnloadNow();
+    return wickit::com::canUnloadNow();
 }
 
 HMODULE thisModule() noexcept
@@ -64,13 +64,13 @@ HMODULE thisModule() noexcept
 }
 
 // Writes the real machine (HKLM): used by the installer and regsvr32, never by the tests,
-// which go through `omnicodec install --test-root` (docs/DECISIONS.md).
+// which go through `wickit install --test-root` (docs/DECISIONS.md).
 STDAPI DllRegisterServer()
 {
-    return omni::registration::registerModule("vector", thisModule());
+    return wickit::registration::registerModule("vector", thisModule());
 }
 
 STDAPI DllUnregisterServer()
 {
-    return omni::registration::unregisterModule("vector", thisModule());
+    return wickit::registration::unregisterModule("vector", thisModule());
 }

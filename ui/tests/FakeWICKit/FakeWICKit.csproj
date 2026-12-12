@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Fake wickit.exe printing contract JSON (docs/CLI_JSON.md) for the app's tests and screenshots.
+       Never touches the registry. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(WickitTargetFramework)</TargetFramework>
+    <AssemblyName>wickit</AssemblyName>
+    <RootNamespace>FakeWICKit</RootNamespace>
+  </PropertyGroup>
+</Project>

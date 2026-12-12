@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <memory>
 
-#include "omni/core/backend.h"
+#include "wickit/core/backend.h"
 
-namespace omni::pro
+namespace wickit::pro
 {
 
 // Radiance HDR (RGBE / XYZE, flat, old and new RLE, 8 orientations): own parser.
@@ -30,4 +30,4 @@ std::unique_ptr<Backend> createJpeg2000Backend(bool container, uint32_t reduce);
 // Output: 32bpp BGRA for 8-bit, 64bpp RGBA above; code values as stored (no log -> linear).
 std::unique_ptr<Backend> createDpxBackend();
 
-} // namespace omni::pro
+} // namespace wickit::pro

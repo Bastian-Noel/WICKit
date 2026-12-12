@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to OmniCodec are documented here. The format follows
+All notable changes to WICKit are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/)
 (0.x: the command-line JSON contract and the registry layout may still change between minor versions).
 
@@ -22,12 +22,12 @@ and [`docs/PROGRESS.md`](docs/PROGRESS.md).
   none for Portable + Skip; it can be run again from the Status page.
 - Status page: dynamic Install / Update action showing the installed and the app version side by side; in Installer mode the
   update also replaces the installed app when the exe is newer. The Microsoft Store extensions section lists every known
-  extension (get it in the Store, uninstall, advice on HEVC/HEIF) and a "Uninstall all" for the image extensions OmniCodec replaces.
+  extension (get it in the Store, uninstall, advice on HEVC/HEIF) and a "Uninstall all" for the image extensions WICKit replaces.
 - Explorer properties for image formats: the Details tab, Preview Pane, tooltip and Extended Tiles property lists
   (`FullDetails`, `PreviewDetails`, `InfoTip`, `ExtendedTileInfo`) are registered with each image extension and restored
-  on uninstall; the values themselves come from Windows' photo property handler. `omnicodec props` shows what the Shell
+  on uninstall; the values themselves come from Windows' photo property handler. `wickit props` shows what the Shell
   property system reports for a file.
-- `omnicodec rotate`: lossless rotation and flips of TIFF-structured photos (NEF, ARW, DNG, PEF, TIFF...) by rewriting only the
+- `wickit rotate`: lossless rotation and flips of TIFF-structured photos (NEF, ARW, DNG, PEF, TIFF...) by rewriting only the
   EXIF orientation value, through a verified temporary copy and an atomic replace; other formats are refused, untouched.
 - GPL-3.0-or-later licensing: `LICENSE`, `docs/LICENSING.md` (dependency audit), `tools/collect-licenses.ps1`.
 - README (English and French), contributing guide, security policy, code of conduct, issue and pull request templates.
@@ -44,12 +44,12 @@ and [`docs/PROGRESS.md`](docs/PROGRESS.md).
 First version with the complete chain: decoders, command line, and the single-file application.
 
 ### Added
-- **Application**: `OmniCodec.exe`, a single self-contained WinUI 3 executable embedding the CLI and the codecs, with
+- **Application**: `WICKit.exe`, a single self-contained WinUI 3 executable embedding the CLI and the codecs, with
   Formats (search, Apply, per-family and per-extension choice), Status, External components (guided Ghostscript
   install), Preview (real Explorer view, optional sample pack) and Settings pages.
 - **Portable and Installer modes**, Start menu shortcut, entry in Settings › Apps, silent install
   (`--install --silent`), update and downgrade detection, rollback of files on failure.
-- **CLI** (`omnicodec.exe`): `list`, `status`, `doctor`, `install`, `uninstall` (`--all`, `--orphans`), `runtime install`,
+- **CLI** (`wickit.exe`): `list`, `status`, `doctor`, `install`, `uninstall` (`--all`, `--orphans`), `runtime install`,
   `clear-cache`, `fetch`, all with `--json` (contract in `docs/CLI_JSON.md`).
 - **Optional icon pack** for file types with no icon (`install --icons`).
 - **Metadata and fast thumbnails**: EXIF/XMP/IPTC for WebP, JPEG XL, HEIF/AVIF, RAW, PSD, EXR, JPEG 2000, DPX, TGA;
@@ -77,8 +77,8 @@ First version with the complete chain: decoders, command line, and the single-fi
 
 ### Milestones 0 and 1, 2026-12-09/10
 - Repository foundation: CMake and vcpkg presets (`dev`, `release`, `full`, `minimal`), `core` (bounded readers, generic
-  WIC decoder, registration with registry backup and restore), `omniprobe`, `formats.toml`.
+  WIC decoder, registration with registry backup and restore), `wickitprobe`, `formats.toml`.
 - Modules **legacy** (TGA, PCX, XPM, PBM/PGM/PPM/PAM) and **web** (WebP, JPEG XL, FLIF).
 
-[Unreleased]: https://github.com/OWNER/OmniCodec/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/OWNER/OmniCodec/releases/tag/v0.3.0
+[Unreleased]: https://github.com/Bastian-Noel/WICKit/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Bastian-Noel/WICKit/releases/tag/v0.3.0

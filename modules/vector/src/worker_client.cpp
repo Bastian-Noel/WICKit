@@ -8,10 +8,10 @@
 #include <wil/resource.h>
 #include <wil/result_macros.h>
 
-#include "omni/core/side_by_side.h"
+#include "wickit/core/side_by_side.h"
 #include "vector/worker_protocol.h"
 
-namespace omni::vector
+namespace wickit::vector
 {
 namespace
 {
@@ -214,4 +214,4 @@ try
 }
 CATCH_RETURN()
 
-} // namespace omni::vector
+} // namespace wickit::vector

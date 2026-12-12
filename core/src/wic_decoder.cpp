@@ -1,4 +1,4 @@
-#include "omni/core/wic_decoder.h"
+#include "wickit/core/wic_decoder.h"
 
 #include <shlwapi.h>
 #include <wincodec.h>
@@ -15,12 +15,12 @@
 #include <wrl/ftm.h>
 #include <wrl/implements.h>
 
-#include "omni/core/com_module.h"
-#include "omni/core/embedded.h"
-#include "omni/core/exif.h"
-#include "omni/core/resize.h"
+#include "wickit/core/com_module.h"
+#include "wickit/core/embedded.h"
+#include "wickit/core/exif.h"
+#include "wickit/core/resize.h"
 
-namespace omni
+namespace wickit
 {
 
 namespace
@@ -846,4 +846,4 @@ try
 }
 CATCH_RETURN()
 
-} // namespace omni
+} // namespace wickit

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Configure, build, test and package OmniCodec (CLAUDE.md §11.3).
+    Configure, build, test and package WICKit (CLAUDE.md §11.3).
 
 .DESCRIPTION
     - checks the prerequisites (Visual Studio C++ tools, CMake, Ninja, Git, Python; Rust only for the
@@ -40,7 +40,7 @@
     repository sits in a deep folder: MSVC refuses object paths longer than ~250 characters.
 .PARAMETER VcpkgBuildtrees
     Folder for vcpkg build trees (default: <work folder>\builds\vcpkg-buildtrees\<name> inside the work folder
-    of LISEZMOI.md, else %LOCALAPPDATA%\OmniCodec\vcpkg-bt from the preset).
+    of LISEZMOI.md, else %LOCALAPPDATA%\WICKit\vcpkg-bt from the preset).
     Give each copy of the repository its own folder when several builds run at the same time.
 .PARAMETER InstallMissing
     Install missing prerequisites with winget instead of only listing them.
@@ -201,7 +201,7 @@ if ($Arch -eq 'arm64') { $configure += '-DVCPKG_TARGET_TRIPLET=arm64-windows-sta
 if ($Modules) {
     foreach ($m in $AllModules) {
         $state = if ($Modules -contains $m) { 'ON' } else { 'OFF' }
-        $configure += "-DOMNI_MODULE_$($m.ToUpperInvariant())=$state"
+        $configure += "-DWICKIT_MODULE_$($m.ToUpperInvariant())=$state"
     }
 }
 if ($VcpkgBuildtrees) { $configure += "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=$VcpkgBuildtrees" }
@@ -214,13 +214,13 @@ if (-not $env:VCPKG_BINARY_SOURCES) {
     $env:VCPKG_BINARY_SOURCES = "clear;files,$cache,readwrite"
 }
 Write-Step "vcpkg binary cache: $env:VCPKG_BINARY_SOURCES"
-if ($WithHevc) { $configure += '-DOMNI_HEVC_SOFTWARE=ON' }
+if ($WithHevc) { $configure += '-DWICKIT_HEVC_SOFTWARE=ON' }
 if ($SkipTests) { $Tests = 'none' }
 if ($FuzzSeconds -eq 0) { $FuzzSeconds = if ($Tests -eq 'long') { 3600 } else { 20 } }
 # Always passed, so that a long run does not leave 3600 s in the cache for the next quick run. Ignored
 # (without a warning) by presets that build no test.
-$configure += "-DOMNI_FUZZ_SECONDS=$FuzzSeconds", '--no-warn-unused-cli'
-if ($WithEncoders) { $configure += '-DOMNI_ENCODERS=ON' }
+$configure += "-DWICKIT_FUZZ_SECONDS=$FuzzSeconds", '--no-warn-unused-cli'
+if ($WithEncoders) { $configure += '-DWICKIT_ENCODERS=ON' }
 
 Write-Step "Configuring ($Preset, $Arch)"
 Invoke-Checked 'cmake' $configure
@@ -235,7 +235,7 @@ if ($Tests -eq 'none' -or $Arch -eq 'arm64') {
         $ramGb = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB
         $Jobs = [Math]::Max(1, [Math]::Min([Environment]::ProcessorCount, [int][Math]::Floor($ramGb / 1.5)))
     }
-    # Labels set by cmake/OmniTesting.cmake: unit, e2e, registration, fuzz, and the module name.
+    # Labels set by cmake/WickitTesting.cmake: unit, e2e, registration, fuzz, and the module name.
     $selection = @(switch ($Tests) {
         'quick' { @('-LE', 'fuzz') }
         'full' { @() }

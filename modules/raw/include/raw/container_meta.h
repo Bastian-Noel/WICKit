@@ -11,10 +11,10 @@
 
 #include <windows.h>
 
-#include "omni/core/backend.h"
-#include "omni/core/stream_reader.h"
+#include "wickit/core/backend.h"
+#include "wickit/core/stream_reader.h"
 
-namespace omni::raw
+namespace wickit::raw
 {
 
 // S_OK: `out` holds an EXIF structure and/or an XMP packet (orientationApplied is set: the
@@ -22,4 +22,4 @@ namespace omni::raw
 // a CR3 nor a RAF container, or it carries no usable metadata.
 HRESULT readContainerMetadata(StreamReader& stream, Backend::Metadata& out) noexcept;
 
-} // namespace omni::raw
+} // namespace wickit::raw

@@ -29,11 +29,11 @@
 
 #include <wil/result_macros.h>
 
-#include "omni/core/byte_reader.h"
-#include "omni/core/exif.h"
+#include "wickit/core/byte_reader.h"
+#include "wickit/core/exif.h"
 #include "pro/backends.h"
 
-namespace omni::pro
+namespace wickit::pro
 {
 namespace
 {
@@ -356,4 +356,4 @@ std::unique_ptr<Backend> createDpxBackend()
     return std::make_unique<DpxBackend>();
 }
 
-} // namespace omni::pro
+} // namespace wickit::pro

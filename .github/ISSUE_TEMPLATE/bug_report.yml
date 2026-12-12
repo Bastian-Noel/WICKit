@@ -10,8 +10,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: OmniCodec version
-      description: Status page of the app, or `omnicodec.exe status --json`
+      label: WICKit version
+      description: Status page of the app, or `wickit.exe status --json`
       placeholder: "0.3.0"
     validations:
       required: true
@@ -26,7 +26,7 @@ body:
     id: mode
     attributes:
       label: Installation mode
-      options: [Installer, Portable, Built from source, Not installed (omniprobe)]
+      options: [Installer, Portable, Built from source, Not installed (wickitprobe)]
     validations:
       required: true
   - type: input
@@ -53,7 +53,7 @@ body:
     id: diag
     attributes:
       label: Diagnostics
-      description: Output of `omnicodec.exe doctor --json` (and `omniprobe file --out out.png` if you have it). Remove private paths.
+      description: Output of `wickit.exe doctor --json` (and `wickitprobe file --out out.png` if you have it). Remove private paths.
       render: json
   - type: textarea
     id: sample

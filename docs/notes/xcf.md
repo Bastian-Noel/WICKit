@@ -13,19 +13,19 @@ uniquement** (Debug + ASan + fuzzers) ; ni preset `release`, ni Bac à sable Win
 ### Résultats des tests (2026-12-10, preset `dev`, `build.ps1 -Preset dev -Modules layers`)
 
 Dernière exécution complète (`journaux/xcf-build-1.log`, 2026-12-10, preset `dev`) : 11 tests sur 12 verts ;
-`layers.xcf.kimageformats` a échoué parce que le clone de référence sous `%LOCALAPPDATA%\OmniCodec\reference`
+`layers.xcf.kimageformats` a échoué parce que le clone de référence sous `%LOCALAPPDATA%\WICKit\reference`
 disparaît pendant l'exécution (fichier PNG introuvable, pas un défaut du décodeur) ; relancé à la main sur
 `donnees/reference/kimageformats` : 27 fichiers, 0 échec. Détail :
 
 - `layers.xcf.e2e` : **vert** — 23 échantillons décodés et comparés au compositeur de référence du générateur,
-  67 fichiers refusés proprement (sortie 2 d'`omniprobe`). Aucun décodeur de Windows ne lit ces fichiers.
+  67 fichiers refusés proprement (sortie 2 d'`wickitprobe`). Aucun décodeur de Windows ne lit ces fichiers.
 - `layers.xcf.fuzz` : 20 s, corpus amorcé par `layers.xcf.e2e`, aucun plantage ni rapport ASan
   (~14 600 exécutions : le rendu en bandes flottantes est lent sous ASan + Debug).
 - `layers.xcf.kimageformats` : 27 fichiers ; 23 sans aucun pixel au-delà de 3 niveaux ; les 4 `fruktpilot`
   à précision entière perceptuelle à 4,35 % (voir « Écarts avec KImageFormats »). Ce test échouait aussi avant
   correction parce que `tests/e2e/pngread.py` ne lisait pas les PNG à palette (4 images de référence).
 - `layers.e2e`, `layers.psd/ora/kra.fuzz`, `layers.registration.e2e` (XCF compris), `core.unit`,
-  `core.registration`, `formats.table`, `omniprobe.e2e` : verts. Aucun avertissement /W4.
+  `core.registration`, `formats.table`, `wickitprobe.e2e` : verts. Aucun avertissement /W4.
 
 ### Bogues corrigés le 2026-12-10
 

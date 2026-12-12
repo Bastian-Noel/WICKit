@@ -1,6 +1,6 @@
 // OpenEXR backend (OpenEXR 3.x C++ API over the OpenEXRCore context).
 //
-// - Input: an Imf::IStream over omni::StreamReader (no copy of the file); the size is reported so
+// - Input: an Imf::IStream over wickit::StreamReader (no copy of the file); the size is reported so
 //   that the core checks chunk offsets against it.
 // - Limits per file through Imf::ContextInitializer (setMaxImageSize / setMaxTileSize): no
 //   process-wide OpenEXR setting is changed. OpenEXR is linked statically, so even its "global"
@@ -43,10 +43,10 @@
 
 #include <wil/result_macros.h>
 
-#include "omni/core/exif.h"
+#include "wickit/core/exif.h"
 #include "pro/backends.h"
 
-namespace omni::pro
+namespace wickit::pro
 {
 namespace
 {
@@ -515,4 +515,4 @@ std::unique_ptr<Backend> createExrBackend()
     return std::make_unique<ExrBackend>();
 }
 
-} // namespace omni::pro
+} // namespace wickit::pro

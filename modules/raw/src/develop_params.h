@@ -14,7 +14,7 @@
 
 #include <libraw.h>
 
-namespace omni::raw
+namespace wickit::raw
 {
 
 // LibRaw refuses raw buffers above this size (default 2048 MB): an Explorer thumbnail must
@@ -37,4 +37,4 @@ inline void applyDevelopParams(LibRaw& lr) noexcept
     lr.imgdata.rawparams.max_raw_memory_mb = kMaxRawMemoryMb;
 }
 
-} // namespace omni::raw
+} // namespace wickit::raw

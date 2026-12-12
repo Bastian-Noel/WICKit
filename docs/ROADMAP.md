@@ -6,11 +6,11 @@
 
 | Jalon | Contenu | Résultat attendu |
 |---|---|---|
-| **0** | Dépôt, CMake/vcpkg, presets, `core` minimal, `omniprobe`, `check_formats.py`, CI | Build vert, sonde fonctionnelle |
+| **0** | Dépôt, CMake/vcpkg, presets, `core` minimal, `wickitprobe`, `check_formats.py`, CI | Build vert, sonde fonctionnelle |
 | **1** | `img_legacy`, `img_web` ; enregistrement ; CLI install/uninstall/doctor | Chaîne complète validée, miniatures WebP/JXL |
 | **2** | `img_heif` (HEVC via FFmpeg d'abord), `img_raw`, `img_pro` | Couverture des besoins courants |
 | **3** | `video` ; application WinUI 3 portable (§10 : installation, état, aperçu), runtime dans Program Files + entrée Applications, `clear-cache`, pack d'icônes (§6.4) ; bundles de dépendances | Première version publiable |
-| **4** | Plugin HEVC Media Foundation, `img_layers`, `img_vector` + worker, `video_pro` ; récupération guidée des SDK propriétaires (`omnicodec fetch`) | Couverture complète |
+| **4** | Plugin HEVC Media Foundation, `img_layers`, `img_vector` + worker, `video_pro` ; récupération guidée des SDK propriétaires (`wickit fetch`) | Couverture complète |
 | **5** | Encodeurs WIC, HDR complet, animations, ARM64, fuzzing longue durée | Version aboutie |
 
 ---

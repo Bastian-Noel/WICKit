@@ -16,20 +16,20 @@ Dernière mise à jour : 2026-12-10. Travail en parallèle (DECISIONS 2026-12-10
 
 - Preset `dev` (Debug + ASan + fuzzers), `build.ps1 -Modules layers` : **9/9 tests verts**
   (`layers.e2e`, `layers.psd.fuzz`, `layers.ora.fuzz`, `layers.kra.fuzz`, `layers.registration.e2e`, `core.unit`,
-  `core.registration`, `formats.table`, `omniprobe.e2e`).
+  `core.registration`, `formats.table`, `wickitprobe.e2e`).
   - `layers.e2e` : 25 fichiers décodés (pixels comparés au manifeste), 75 fichiers refusés proprement (sortie 2) :
     22 générés (modes non pris en charge, bombes zip, PackBits corrompu…) + 2 troncatures par fichier valide + 3 fichiers de bruit.
   - Fuzzers : 20 s chacun, corpus amorcé par `layers.e2e` ; le harnais appelle aussi `Backend::thumbnail`.
 - Fuzz manuel de 10 min par backend (preset `dev`, ASan, corpus copié de `layers.e2e`) : PSD 6,5 M exécutions,
   ORA 3,2 M, KRA 3,5 M, **aucun plantage ni fuite**. Le critère « fuzz 1 h » de §14.4 reste à faire.
 - Preset `release` (`build.ps1 -Preset release -Modules layers`, /GL /LTCG /guard:cf) : **6/6 tests verts**
-  (`layers.e2e`, `layers.registration.e2e`, `core.unit`, `core.registration`, `formats.table`, `omniprobe.e2e` ;
+  (`layers.e2e`, `layers.registration.e2e`, `core.unit`, `core.registration`, `formats.table`, `wickitprobe.e2e` ;
   les fuzzers ne sont construits qu'en `dev`). Aucun avertissement à /W4.
 
 ### Décodeurs de Windows
 
-`omniprobe --list-decoders` (machine de développement) : **aucun** décodeur WIC pour `.psd`, `.psb`, `.ora`,
-`.kra`, `.xcf`. Le mode « system » d'`omniprobe` échoue sur tous les échantillons ; `install --dry-run` sélectionne
+`wickitprobe --list-decoders` (machine de développement) : **aucun** décodeur WIC pour `.psd`, `.psb`, `.ora`,
+`.kra`, `.xcf`. Le mode « system » d'`wickitprobe` échoue sur tous les échantillons ; `install --dry-run` sélectionne
 donc les quatre extensions implémentées par défaut.
 
 ## Ce qui est implémenté
@@ -119,7 +119,7 @@ compressé ~1000:1, IHDR 30 000 × 30 000).
 
 ## Changements dans `core/` et hors du module (à fusionner avec soin)
 
-1. **`core/include/omni/core/backend.h`** : nouvelle méthode virtuelle
+1. **`core/include/wickit/core/backend.h`** : nouvelle méthode virtuelle
    `Backend::thumbnail(StreamReader&, ImageBuffer&)`, par défaut `WINCODEC_ERR_CODECNOTHUMBNAIL` (additif : aucun
    backend existant ne change de comportement).
 2. **`core/src/wic_decoder.cpp`** : `IWICBitmapDecoder::GetThumbnail` et `IWICBitmapFrameDecode::GetThumbnail`
@@ -128,8 +128,8 @@ compressé ~1000:1, IHDR 30 000 × 30 000).
    **Risque de conflit** : d'autres modules (heif, raw…) ont pu ajouter leur propre mécanisme de miniature
    embarquée ; à unifier lors de la fusion.
 3. **`tests/fuzz/fuzz_backend.cpp`** : le harnais appelle aussi `Backend::thumbnail` (additif).
-4. **`app/omniprobe/main.cpp`** : correction d'un bogue — l'affichage des miniatures évaluait `thumb.get()` avant
-   `GetThumbnail(&thumb)` (ordre d'évaluation des arguments non spécifié, MSVC de droite à gauche) : `omniprobe`
+4. **`app/wickitprobe/main.cpp`** : correction d'un bogue — l'affichage des miniatures évaluait `thumb.get()` avant
+   `GetThumbnail(&thumb)` (ordre d'évaluation des arguments non spécifié, MSVC de droite à gauche) : `wickitprobe`
    affichait toujours « none (0x00000000) » même quand une miniature existait.
 5. **`formats.toml`** (entrées `layers` uniquement) : `pixel_formats` pour PSD (`bgra8`, `rgba16`, `rgbafloat`), ORA et
    KRA (`bgra8`, `rgba16`) ; XCF `implemented = false`. Aucun GUID modifié.
@@ -200,12 +200,12 @@ Conséquences : à reprendre avec lcms2 (`core` `Color`, `CLAUDE.md` §13) ; Lab
    (PNG de `stack.xml`, mode normal seulement) pour ces fichiers ?
 4. **Motifs WIC ORA/KRA** : le motif à la position 30 suppose un champ « extra » vide dans l'en-tête local de
    `mimetype` (exigé par la spécification ORA). Un fichier écrit avec un champ extra n'est pas proposé par WIC à notre
-   décodeur (il reste lisible avec `omniprobe --dll`). À vérifier sur des fichiers Krita/MyPaint/GIMP réels.
+   décodeur (il reste lisible avec `wickitprobe --dll`). À vérifier sur des fichiers Krita/MyPaint/GIMP réels.
 5. **PSD : Explorateur et miniature** : le fournisseur de miniatures photo de Windows appelle-t-il `GetThumbnail` de la
    frame (raccourci §7.2) ou décode-t-il toujours l'image complète ? Test manuel (`docs/MANUAL_TESTS.md`).
 6. **Profil ICC gris** des PSD en niveaux de gris : non exposé (sortie BGRA). Convertir le profil gris en profil RVB
    équivalent (comme KImageFormats) ou sortir en `8bppGray` / `16bppGray` (nouveaux formats de pixels dans `core`) ?
-7. **Miniatures** : seules les tailles sont vérifiées par les tests (`omniprobe` n'écrit pas les pixels des
+7. **Miniatures** : seules les tailles sont vérifiées par les tests (`wickitprobe` n'écrit pas les pixels des
    miniatures) ; l'inversion R/B de la ressource 1033 n'est donc pas vérifiée au pixel près.
 
 ## Tests manuels à prévoir (pour `docs/MANUAL_TESTS.md` à la fusion)

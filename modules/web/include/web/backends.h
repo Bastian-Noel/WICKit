@@ -3,9 +3,9 @@
 
 #include <memory>
 
-#include "omni/core/backend.h"
+#include "wickit/core/backend.h"
 
-namespace omni::web
+namespace wickit::web
 {
 
 // WebP (libwebp): lossy, lossless, alpha, animation (frames composited on the canvas), ICC.
@@ -17,4 +17,4 @@ std::unique_ptr<Backend> createJxlBackend();
 // FLIF (libflif_dec): 8/16-bit, gray, palette, alpha, animation, interlaced or not.
 std::unique_ptr<Backend> createFlifBackend();
 
-} // namespace omni::web
+} // namespace wickit::web

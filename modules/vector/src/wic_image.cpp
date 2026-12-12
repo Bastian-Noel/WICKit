@@ -5,7 +5,7 @@
 #include <wil/com.h>
 #include <wil/result_macros.h>
 
-namespace omni::vector
+namespace wickit::vector
 {
 
 namespace
@@ -67,4 +67,4 @@ try
 }
 CATCH_RETURN()
 
-} // namespace omni::vector
+} // namespace wickit::vector

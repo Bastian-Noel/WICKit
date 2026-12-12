@@ -35,10 +35,10 @@ int g_checks = 0;
         }                                                                                                              \
     } while (0)
 
-using omni::vector::detail::gunzip;
-using omni::vector::detail::nestingWithin;
-using omni::vector::detail::outputSize;
-using omni::vector::detail::rootIsSvg;
+using wickit::vector::detail::gunzip;
+using wickit::vector::detail::nestingWithin;
+using wickit::vector::detail::outputSize;
+using wickit::vector::detail::rootIsSvg;
 
 std::vector<std::byte> toBytes(std::string_view s)
 {
@@ -137,8 +137,8 @@ struct Decoded
 {
     HRESULT openHr = E_FAIL;
     HRESULT decodeHr = E_FAIL;
-    omni::ImageInfo info;
-    omni::ImageBuffer image;
+    wickit::ImageInfo info;
+    wickit::ImageBuffer image;
 
     // BGRA at (x, y).
     [[nodiscard]] const std::byte* at(uint32_t x, uint32_t y) const
@@ -173,12 +173,12 @@ Decoded decode(const std::vector<std::byte>& data)
     Decoded d;
     wil::com_ptr<IStream> stream;
     stream.attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(data.data()), static_cast<UINT>(data.size())));
-    omni::StreamReader reader;
+    wickit::StreamReader reader;
     if (FAILED(reader.init(stream.get())))
     {
         return d;
     }
-    auto backend = omni::vector::createSvgBackend();
+    auto backend = wickit::vector::createSvgBackend();
     d.openHr = backend->open(reader);
     if (FAILED(d.openHr))
     {

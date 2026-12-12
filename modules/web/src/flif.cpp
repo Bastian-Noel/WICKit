@@ -25,7 +25,7 @@
 
 #include "web/backends.h"
 
-namespace omni::web
+namespace wickit::web
 {
 namespace
 {
@@ -166,4 +166,4 @@ std::unique_ptr<Backend> createFlifBackend()
     return std::make_unique<FlifBackend>();
 }
 
-} // namespace omni::web
+} // namespace wickit::web

@@ -7,7 +7,7 @@ Notes de travail ; l'état de référence est dans `docs/INSTALLER.md` §10.5.
 - Contrat (`Contract.cs`, `CliRunner.cs`) : `runtime.update_available` / `running_from_runtime`, `other_installs[]`,
   `FetchList` / `SdkInfo` / `FetchResult`, `GetFetchListAsync`, `FetchAsync` (annulation = processus tué, résultat
   `Cancelled`), `UninstallOrphansAsync`, constructeurs de commandes `CliCommands` (mise à jour du runtime, retrait d'une
-  ancienne installation, orphelins). `FakeOmnicodec` répond à `fetch` et aux nouveaux champs ; tests dans `FetchTests.cs`.
+  ancienne installation, orphelins). `FakeWICKit` répond à `fetch` et aux nouveaux champs ; tests dans `FetchTests.cs`.
 - Page « Composants externes » (`ComponentsPage`, `SdkRow`) : liste, Télécharger (progression, Annuler), Choisir le
   fichier…, résumé fichier / signataire / SHA-256, ContentDialog de consentement. `InstallerLauncher` ne lance le fichier
   qu'après le clic, rehache le fichier (taille + SHA-256 de la CLI) et utilise ShellExecute, verbe `open`. Un fichier refusé
@@ -22,7 +22,7 @@ Notes de travail ; l'état de référence est dans `docs/INSTALLER.md` §10.5.
   le DPI et le recouvrement par les popups XAML (ContentDialog, InfoBar globale en bas, volet de navigation en mode compact)
   sont à contrôler visuellement. Aucun ContentDialog n'est ouvert pendant que la vue existe.
 - Le lancement réel d'un installateur signé (ShellExecute + UAC) et un vrai `fetch` contre la CLI réelle : testés seulement
-  avec `FakeOmnicodec` et un lanceur simulé.
+  avec `FakeWICKit` et un lanceur simulé.
 - Les bannières d'état n'ont pas été vues à l'écran (logique non extraite, pas de test unitaire dédié).
 - « Actualiser » repose sur `EBO_ALWAYSNAVIGATE` (nouvelle navigation vers le même dossier), pas sur `IShellView::Refresh`.
 
@@ -33,6 +33,6 @@ Source : Windows SDK 10.0.26100.0, `Include\10.0.26100.0\um\ShObjIdl.h` et `ShOb
   méthodes de l'interface COM suit le même en-tête. `FVM_THUMBNAIL` = 5, `FWF_NONE` = 0, `FOLDERSETTINGS {UINT ViewMode; UINT fFlags}`.
 
 ### Bug : l'app se relançait en boucle
-L'app s'appelle `OmniCodec.exe` ; `CliLocator` prenait `<dossier de l'app>\omnicodec.exe` (même fichier, Windows ignore la casse)
+L'app s'appelle `WICKit.exe` ; `CliLocator` prenait `<dossier de l'app>\wickit.exe` (même fichier, Windows ignore la casse)
 pour la CLI, donc chaque lecture d'état relançait l'app. Corrigé dans `CliLocator.Locate` (paramètre `selfPath`, par défaut
 `Environment.ProcessPath`, jamais renvoyé) avec un test dans `RunnerTests.cs`.

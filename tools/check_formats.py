@@ -32,7 +32,7 @@ KNOWN_EXTERNAL = {"ghostscript"}
 VALID_KINDS = {"picture", "video"}
 VALID_HANDLERS = {"wic", "shell"}
 VALID_PIXEL_FORMATS = {"bgra8", "rgba16", "rgbahalf", "rgbafloat"}
-OPTION_RE = re.compile(r"^OMNI_MODULE_[A-Z_]+$")
+OPTION_RE = re.compile(r"^WICKIT_MODULE_[A-Z_]+$")
 GUID_RE = re.compile(r"^\{[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\}$")
 
 

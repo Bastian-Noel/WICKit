@@ -7,7 +7,7 @@
 #include <limits>
 #include <span>
 
-namespace omni::raw
+namespace wickit::raw
 {
 
 StreamDatastream::StreamDatastream(StreamReader& stream)
@@ -210,4 +210,4 @@ int StreamDatastream::scanf_one(const char* format, void* value) noexcept
     return converted == 1 ? 1 : 0;
 }
 
-} // namespace omni::raw
+} // namespace wickit::raw

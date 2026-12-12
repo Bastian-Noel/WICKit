@@ -12,7 +12,7 @@
       "architecture": { "value": "x64", "strategy": "external" },
       "cacheVariables": {
         "VCPKG_TARGET_TRIPLET": "x64-windows-static",
-        "VCPKG_INSTALL_OPTIONS": "--x-buildtrees-root=$env{LOCALAPPDATA}/OmniCodec/vcpkg-bt",
+        "VCPKG_INSTALL_OPTIONS": "--x-buildtrees-root=$env{LOCALAPPDATA}/WICKit/vcpkg-bt",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
       },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
@@ -23,16 +23,16 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "OMNI_ASAN": "ON",
-        "OMNI_FUZZERS": "ON",
-        "OMNI_MODULE_LEGACY": "ON",
-        "OMNI_MODULE_WEB": "ON",
-        "OMNI_MODULE_HEIF": "ON",
-        "OMNI_MODULE_RAW": "ON",
-        "OMNI_MODULE_PRO": "ON",
-        "OMNI_MODULE_LAYERS": "ON",
-        "OMNI_MODULE_VECTOR": "ON",
-        "OMNI_HEVC_SOFTWARE": "ON"
+        "WICKIT_ASAN": "ON",
+        "WICKIT_FUZZERS": "ON",
+        "WICKIT_MODULE_LEGACY": "ON",
+        "WICKIT_MODULE_WEB": "ON",
+        "WICKIT_MODULE_HEIF": "ON",
+        "WICKIT_MODULE_RAW": "ON",
+        "WICKIT_MODULE_PRO": "ON",
+        "WICKIT_MODULE_LAYERS": "ON",
+        "WICKIT_MODULE_VECTOR": "ON",
+        "WICKIT_HEVC_SOFTWARE": "ON"
       }
     },
     {
@@ -41,17 +41,17 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "OMNI_MODULE_LEGACY": "ON",
-        "OMNI_MODULE_WEB": "ON",
-        "OMNI_MODULE_HEIF": "ON",
-        "OMNI_MODULE_RAW": "ON",
-        "OMNI_MODULE_PRO": "ON",
-        "OMNI_MODULE_LAYERS": "ON",
-        "OMNI_MODULE_VECTOR": "ON",
-        "OMNI_MODULE_VIDEO": "ON",
-        "OMNI_MODULE_VIDEO_PRO": "OFF",
-        "OMNI_HEVC_SOFTWARE": "OFF",
-        "OMNI_ENCODERS": "OFF"
+        "WICKIT_MODULE_LEGACY": "ON",
+        "WICKIT_MODULE_WEB": "ON",
+        "WICKIT_MODULE_HEIF": "ON",
+        "WICKIT_MODULE_RAW": "ON",
+        "WICKIT_MODULE_PRO": "ON",
+        "WICKIT_MODULE_LAYERS": "ON",
+        "WICKIT_MODULE_VECTOR": "ON",
+        "WICKIT_MODULE_VIDEO": "ON",
+        "WICKIT_MODULE_VIDEO_PRO": "OFF",
+        "WICKIT_HEVC_SOFTWARE": "OFF",
+        "WICKIT_ENCODERS": "OFF"
       }
     },
     {
@@ -59,9 +59,9 @@
       "displayName": "Full (everything, software HEVC and encoders)",
       "inherits": "release",
       "cacheVariables": {
-        "OMNI_MODULE_VIDEO_PRO": "ON",
-        "OMNI_HEVC_SOFTWARE": "ON",
-        "OMNI_ENCODERS": "ON"
+        "WICKIT_MODULE_VIDEO_PRO": "ON",
+        "WICKIT_HEVC_SOFTWARE": "ON",
+        "WICKIT_ENCODERS": "ON"
       }
     },
     {
@@ -70,8 +70,8 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "OMNI_MODULE_LEGACY": "ON",
-        "OMNI_MODULE_WEB": "ON"
+        "WICKIT_MODULE_LEGACY": "ON",
+        "WICKIT_MODULE_WEB": "ON"
       }
     }
   ],

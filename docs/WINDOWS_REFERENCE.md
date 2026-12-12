@@ -67,7 +67,7 @@ sur le système avant usage.
 Les décodeurs intégrés de `windowscodecs.dll` (BMP…) n'ont que `InProcServer32` dans le registre : WIC les
 connaît en interne. Deux décodeurs Microsoft sont enregistrés complètement, comme le serait un codec tiers :
 JPEG XL `{fc6ceece-aef5-4a23-96ec-5984ffb486d9}` et Raw `{41945702-8302-44A6-9445-AC98E8AFA086}`.
-**C'est le modèle suivi par OmniCodec.** Toutes les clés sont sous `HKLM\SOFTWARE\Classes` (vue de `HKCR`).
+**C'est le modèle suivi par WICKit.** Toutes les clés sont sous `HKLM\SOFTWARE\Classes` (vue de `HKCR`).
 
 ### `CLSID\{decoder}` (JPEG XL)
 
@@ -127,7 +127,7 @@ volet de détails, à évaluer au test manuel), `ImageOptionFlags` (non document
   `WINCODEC_ERR_COMPONENTINITIALIZEFAILURE` (0x88982F8B) : c'est le cas des deux dans le Bac à sable, et de JPEG XL
   sur la machine de développement. `IWICBitmapDecoderInfo::CreateInstance` permet de le savoir sans fichier.
 - Le décodeur WebP de Windows renvoie du `24bppBGR` pour un WebP sans alpha, et un contexte couleur EXIF
-  (espace 1) que l'encodeur PNG de WIC refuse ensuite à `WriteSource` (0x88982F0C) : omniprobe ne recopie
+  (espace 1) que l'encodeur PNG de WIC refuse ensuite à `WriteSource` (0x88982F0C) : wickitprobe ne recopie
   plus que les profils ICC.
 
 ## Entrée Paramètres › Applications (relevé du 2026-12-10, agent `cli`)
@@ -137,7 +137,7 @@ Sources : « Windows Installer Properties for the Uninstall Registry Key », « 
 (learn.microsoft.com, msi).
 
 - Clé : `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\<sous-clé>` (Windows Installer y met le code
-  produit ; la doc ne prescrit pas le nom pour un programme sans MSI). OmniCodec : sous-clé `OmniCodec`.
+  produit ; la doc ne prescrit pas le nom pour un programme sans MSI). WICKit : sous-clé `WICKit`.
 - Valeurs écrites (toutes nommées dans la page « Uninstall Registry Key ») : `DisplayName`, `DisplayVersion`,
   `Publisher`, `InstallLocation`, `UninstallString` (REG_SZ) ; `EstimatedSize` (REG_DWORD, **kilo-octets** :
   ARPSIZE « estimated size of the application in kilobytes ») ; `NoModify` (REG_DWORD 1 : nom donné par la page
@@ -146,7 +146,7 @@ Sources : « Windows Installer Properties for the Uninstall Registry Key », « 
 - Non écrites : `NoRepair` (le nom n'apparaît pas dans les pages Microsoft consultées, seulement la propriété
   ARPNOREPAIR) ; `DisplayIcon` (non documenté dans ces pages) ; `InstallDate`, `VersionMajor`/`VersionMinor`
   (format/type non documentés) ; `ModifyPath` (l'app est portable : pas de chemin stable).
-- `UninstallString` : `"C:\Program Files\OmniCodec\tools\omnicodec.exe" uninstall --all --elevate`.
+- `UninstallString` : `"C:\Program Files\WICKit\tools\wickit.exe" uninstall --all --elevate`.
 
 ## Nettoyage de disque : cache des miniatures (relevé du 2026-12-10, agent `cli`)
 
@@ -191,8 +191,8 @@ Sources (learn.microsoft.com, lues le 2026-12-12) :
   extensions étaient écartées.
 - Non documenté : `DefaultIcon` sous `HKCR\SystemFileAssociations\.ext` (aucune page lue ne le décrit) : **non utilisé**.
 
-Choix : ProgID `OmniCodec.<ext>` (`DefaultIcon` = `.ico` complet, `FriendlyTypeName` = « <EXT> image »), valeur
-`OpenWithProgids\OmniCodec.<ext>` et, seulement si l'extension n'a aucune valeur par défaut, `HKCR\.ext` = ce ProgID.
+Choix : ProgID `WICKit.<ext>` (`DefaultIcon` = `.ico` complet, `FriendlyTypeName` = « <EXT> image »), valeur
+`OpenWithProgids\WICKit.<ext>` et, seulement si l'extension n'a aucune valeur par défaut, `HKCR\.ext` = ce ProgID.
 
 ## Remplacement d'icône et menu contextuel « Convertir » (2026-12-12)
 

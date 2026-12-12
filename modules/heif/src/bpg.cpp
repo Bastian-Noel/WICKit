@@ -41,9 +41,9 @@
 
 #include "heif/backends.h"
 #include "library.h"
-#include "omni/core/byte_reader.h"
+#include "wickit/core/byte_reader.h"
 
-namespace omni::heif
+namespace wickit::heif
 {
 namespace
 {
@@ -1476,4 +1476,4 @@ std::unique_ptr<Backend> createBpgBackend()
     return std::make_unique<BpgBackend>();
 }
 
-} // namespace omni::heif
+} // namespace wickit::heif

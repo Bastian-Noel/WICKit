@@ -68,10 +68,10 @@ Règles :
   pour une extension qui a son propre logo (`.psb`). Les formats vidéo n'ont pas d'icône. Les `.ico` sont livrés dans
   le dossier `icons\` du paquet et du runtime (choix motivé dans `docs/DECISIONS.md`).
 - **Enregistrement** (option explicite : `install --icons`, retrait `uninstall --icons`), par extension installée :
-  - `HKCR\OmniCodec.<ext>` (clé à nous, supprimée en entier) : `(Par défaut)` et `FriendlyTypeName` = « <EXT> image » ;
+  - `HKCR\WICKit.<ext>` (clé à nous, supprimée en entier) : `(Par défaut)` et `FriendlyTypeName` = « <EXT> image » ;
     `DefaultIcon` = chemin complet du `.ico` ;
-  - `HKCR\.<ext>\OpenWithProgids` : valeur `OmniCodec.<ext>` (sauvegardée puis restaurée) ;
-  - `HKCR\.<ext>` `(Par défaut)` = `OmniCodec.<ext>` (sauvegardé puis restauré, comme les autres valeurs d'extension :
+  - `HKCR\.<ext>\OpenWithProgids` : valeur `WICKit.<ext>` (sauvegardée puis restaurée) ;
+  - `HKCR\.<ext>` `(Par défaut)` = `WICKit.<ext>` (sauvegardé puis restauré, comme les autres valeurs d'extension :
     la restauration n'a lieu que si la valeur n'a pas changé entre-temps). C'est cette valeur qui donne l'icône.
   - puis `SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL)`.
 - **Jamais remplacer une icône existante** : l'icône n'est fournie que si `AssocQueryStringW(ASSOCSTR_DEFAULTICON)`
@@ -108,7 +108,7 @@ Règles :
 
 ### 6.5 Menu contextuel « Convertir en PNG / JPEG » et commande `convert` (2026-12-12)
 
-- **Commande** : `omnicodec convert <fichier...> --to png|jpeg [--out dossier] [--quality 1-100] [--json]`
+- **Commande** : `wickit convert <fichier...> --to png|jpeg [--out dossier] [--quality 1-100] [--json]`
   (`docs/CLI_JSON.md`). Décodage par WIC (donc par nos décodeurs une fois enregistrés), encodage par les encodeurs
   PNG et JPEG de Windows, première image seulement. 8 bits : convertisseur WIC ; 16 bits entiers : arrondi
   `(v×255+32767)/65535` ; HDR (half, float, point fixe, scRGB linéaire) : courbe sRGB puis écrêtage à 1,0 (pas de
@@ -117,8 +117,8 @@ Règles :
   JPEG, blocs Exif/XMP/IPTC recopiés ; autre source vers JPEG, arbre TIFF de nos décodeurs (`/ifd/...`) recopié vers
   `/app1/ifd/...` ; **PNG : pas d'Exif** (l'encodeur de Windows ne l'accepte pas), seulement l'ICC. L'orientation Exif est
   appliquée aux pixels (étiquette remise à 1). Jamais d'écrasement : `nom.png`, `nom (2).png`… créé en exclusivité.
-- **Verbes** : par extension de nos modules, `HKCR\SystemFileAssociations\<ext>\shell\OmniCodec.ConvertPng` et
-  `...ConvertJpeg` (`MUIVerb`, `Icon`, `command` = `"<runtime>\tools\omniconvert.exe" --to png "%1"`). `omniconvert.exe`
+- **Verbes** : par extension de nos modules, `HKCR\SystemFileAssociations\<ext>\shell\WICKit.ConvertPng` et
+  `...ConvertJpeg` (`MUIVerb`, `Icon`, `command` = `"<runtime>\tools\wickitconvert.exe" --to png "%1"`). `wickitconvert.exe`
   est un petit exécutable sans console (sinon une fenêtre apparaîtrait pour chaque fichier) ; il ne montre un message
   que si un fichier échoue. Option explicite : `install --context-menu` / `uninstall --context-menu`, état
   `install.json` `menu`, `status.context_menu`. Clés à nous supprimées en entier ; `SystemFileAssociations\<ext>` et
@@ -145,11 +145,11 @@ Règles :
   séparée : elles suivent les formats, comme le gestionnaire photo (`docs/DECISIONS.md`).
 - **Recherche Windows** : l'indexation des propriétés passe par le même gestionnaire (via le filtre de propriétés du
   gestionnaire d'indexation) ; rien de spécifique à écrire. À confirmer en test manuel (`docs/MANUAL_TESTS.md`).
-- **Contrôle** : `omnicodec props <fichier>` lit les propriétés par le système de propriétés du Shell ; le Bac à sable
+- **Contrôle** : `wickit props <fichier>` lit les propriétés par le système de propriétés du Shell ; le Bac à sable
   vérifie un `.tga` d'exemple (dimensions, profondeur) et la liste enregistrée.
 - **Rotation** : Microsoft ne documente pas ce que fait la commande « Faire pivoter » de l'Explorateur (elle écrit
   vraisemblablement l'orientation par le gestionnaire de propriétés ou un encodeur WIC : non vérifié, voir
-  `docs/WINDOWS_REFERENCE.md`) ; nos formats n'ont pas d'encodeur WIC. On ne simule donc rien : `omnicodec rotate` (CLI, `docs/CLI_JSON.md`) change seulement la valeur d'orientation des fichiers à
+  `docs/WINDOWS_REFERENCE.md`) ; nos formats n'ont pas d'encodeur WIC. On ne simule donc rien : `wickit rotate` (CLI, `docs/CLI_JSON.md`) change seulement la valeur d'orientation des fichiers à
   structure TIFF classique (NEF, ARW, DNG, PEF, SRW, 3FR, TIFF…), jamais les pixels, par copie temporaire vérifiée puis
   `ReplaceFileW`. Refusé, sans toucher au fichier : JPEG XL (l'orientation est dans l'en-tête binaire du flux de
   code), HEIF et CR3 (boîtes ISO BMFF : ajouter `irot` déplace des offsets), RAF, CRW, ORF, RW2 (structure propre), et tout

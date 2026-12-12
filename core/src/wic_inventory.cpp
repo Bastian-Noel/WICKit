@@ -1,4 +1,4 @@
-#include "omni/core/wic_inventory.h"
+#include "wickit/core/wic_inventory.h"
 
 #include <wincodec.h>
 
@@ -8,10 +8,10 @@
 #include <wil/com.h>
 #include <wil/result_macros.h>
 
-#include "omni/core/registration.h"
-#include "omni/formats_generated.h"
+#include "wickit/core/registration.h"
+#include "wickit/formats_generated.h"
 
-namespace omni::registration
+namespace wickit::registration
 {
 namespace
 {
@@ -187,4 +187,4 @@ std::vector<std::wstring> defaultExtensionsForMachine(std::string_view module, s
     return exts;
 }
 
-} // namespace omni::registration
+} // namespace wickit::registration

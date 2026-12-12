@@ -1,11 +1,11 @@
-#include "omni/core/image.h"
+#include "wickit/core/image.h"
 
 #include <cstring>
 #include <limits>
 
 #include <wil/result.h>
 
-namespace omni
+namespace wickit
 {
 
 const GUID& toWicGuid(PixelFormat format) noexcept
@@ -110,4 +110,4 @@ HRESULT ImageBuffer::copyTo(const Rect& rect, uint32_t dstStride, std::span<std:
     return S_OK;
 }
 
-} // namespace omni
+} // namespace wickit

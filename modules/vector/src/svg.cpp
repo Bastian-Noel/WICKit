@@ -35,7 +35,7 @@
 
 #include "vector/backends.h"
 
-namespace omni::vector
+namespace wickit::vector
 {
 namespace
 {
@@ -607,4 +607,4 @@ std::unique_ptr<Backend> createSvgBackend()
     return std::make_unique<SvgBackend>();
 }
 
-} // namespace omni::vector
+} // namespace wickit::vector

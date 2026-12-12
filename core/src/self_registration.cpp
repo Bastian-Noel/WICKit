@@ -1,14 +1,14 @@
-#include "omni/core/self_registration.h"
+#include "wickit/core/self_registration.h"
 
 #include <shlobj.h>
 
 #include <wil/result.h>
 
-#include "omni/core/installer.h"
-#include "omni/core/registration.h"
-#include "omni/core/wic_inventory.h"
+#include "wickit/core/installer.h"
+#include "wickit/core/registration.h"
+#include "wickit/core/wic_inventory.h"
 
-namespace omni::registration
+namespace wickit::registration
 {
 
 std::filesystem::path modulePath(HMODULE module)
@@ -69,4 +69,4 @@ void notifyShell() noexcept
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 }
 
-} // namespace omni::registration
+} // namespace wickit::registration

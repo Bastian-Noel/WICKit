@@ -3,9 +3,9 @@
 
 #include <memory>
 
-#include "omni/core/backend.h"
+#include "wickit/core/backend.h"
 
-namespace omni::heif
+namespace wickit::heif
 {
 
 // HEIF family through libheif (heif.dll, loaded next to the module): AVIF via the dav1d plugin,
@@ -16,4 +16,4 @@ std::unique_ptr<Backend> createHeifBackend();
 // open() fails with WINCODEC_ERR_COMPONENTNOTFOUND when no such plugin is installed.
 std::unique_ptr<Backend> createBpgBackend();
 
-} // namespace omni::heif
+} // namespace wickit::heif

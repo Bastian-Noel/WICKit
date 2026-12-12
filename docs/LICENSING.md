@@ -7,13 +7,13 @@
 
 ## 1. Licence du projet
 
-Le code propre à OmniCodec (`core/`, `modules/`, `app/`, `ui/`, `tools/`, `tests/`, documentation) est publié sous
+Le code propre à WICKit (`core/`, `modules/`, `app/`, `ui/`, `tools/`, `tests/`, documentation) est publié sous
 **GNU General Public License version 3 ou ultérieure (GPL-3.0-or-later)**, texte dans [`LICENSE`](../LICENSE).
 Décision de l'utilisateur du projet, 2026-12-12 ; elle s'applique à tout fichier sans autre mention.
 
 Conséquences :
 
-- Toute personne qui redistribue un binaire OmniCodec doit pouvoir fournir le **code source correspondant**
+- Toute personne qui redistribue un binaire WICKit doit pouvoir fournir le **code source correspondant**
   (ce dépôt, à la version du binaire, y compris `ports/` et les correctifs) et conserver les mentions de licence.
 - Les bibliothèques tierces doivent avoir une licence **compatible avec la GPL-3.0** (tableau du § 3). Les licences
   permissives (MIT, BSD, Zlib, Apache-2.0) et la LGPL-2.1+/3.0 le sont.
@@ -26,7 +26,7 @@ Conséquences :
 
 | Paquet (preset) | Contenu | Distribuable ? |
 |---|---|---|
-| **`release`** (public) | `tools\omnicodec.exe`, `modules\img_legacy/web/heif/raw/pro/layers/vector.dll`, `heif.dll` + `heif-dav1d.dll`, `pdfium.dll`, `vector_worker.exe`, `icons\*.ico`, mentions de licence ; embarqué dans l'exe unique `OmniCodec.exe` (`ui\tools\publish-app.ps1`) | **Oui**, c'est le paquet publié |
+| **`release`** (public) | `tools\wickit.exe`, `modules\img_legacy/web/heif/raw/pro/layers/vector.dll`, `heif.dll` + `heif-dav1d.dll`, `pdfium.dll`, `vector_worker.exe`, `icons\*.ico`, mentions de licence ; embarqué dans l'exe unique `WICKit.exe` (`ui\tools\publish-app.ps1`) | **Oui**, c'est le paquet publié |
 | **`dev`** (Debug + ASan + fuzzers) | Comme `release`, plus `heif-ffmpegdec.dll`, le runtime ASan, les outils de test | **Non** : dépend des DLL Debug de Visual C++ et du runtime ASan, usage de développement |
 | **`full`** | `release` + `heif-ffmpegdec.dll` (décodeur HEVC logiciel : libavcodec en LGPL-2.1+), encodeurs WIC (jalon 5, non écrits), `video_pro` | **Non publié** : HEVC logiciel = brevets (§ 5) ; à compiler soi-même |
 
@@ -39,7 +39,7 @@ Ne sont **pas** des dépendances : Ghostscript (AGPL-3.0, installé par l'utilis
 
 ## 3. Dépendances
 
-« Lié » = code compilé dans une DLL OmniCodec ; « DLL séparée » = fichier distinct chargé par chemin complet.
+« Lié » = code compilé dans une DLL WICKit ; « DLL séparée » = fichier distinct chargé par chemin complet.
 Toutes les licences ci-dessous sont compatibles avec la GPL-3.0-or-later, sauf mention contraire dans la dernière colonne.
 
 | Composant | Version | Licence | Où | Compat. GPL-3.0 | Obligations principales |
@@ -66,8 +66,8 @@ Toutes les licences ci-dessous sont compatibles avec la GPL-3.0-or-later, sauf m
 | **LibRaw** | 0.22.3 | **LGPL-2.1 ou CDDL-1.0** (au choix) + BSD-3 (DCB/FBDD) + MIT (DNG SDK) | `img_raw.dll`, lié **statiquement** | **Oui avec l'option LGPL-2.1 ; NON avec CDDL-1.0** (§ 7, point 1) | Voir § 7 |
 | ↳ JasPer | vcpkg | JasPer License 2.0 (MIT-like) | `img_raw.dll` (lecture R3D de LibRaw) | Oui | Mention |
 | ↳ lecteur X3F (Roland Karlsson) | dans LibRaw | BSD-3-Clause | `img_raw.dll` | Oui | Mention |
-| Windows App SDK + WinUI 3 (`Microsoft.WindowsAppSDK` 2.7.2) | NuGet | **Termes de licence Microsoft (propriétaire)**, redistribuable avec l'application | `OmniCodec.exe` (exe unique, autonome) | **À trancher** (§ 7, point 2) | Joindre `license.txt` et `NOTICE.txt` du paquet |
-| .NET runtime (Microsoft.NETCore.App) | 10 | MIT | `OmniCodec.exe` | Oui | Mention (`THIRD-PARTY-NOTICES.TXT` du runtime) |
+| Windows App SDK + WinUI 3 (`Microsoft.WindowsAppSDK` 2.7.2) | NuGet | **Termes de licence Microsoft (propriétaire)**, redistribuable avec l'application | `WICKit.exe` (exe unique, autonome) | **À trancher** (§ 7, point 2) | Joindre `license.txt` et `NOTICE.txt` du paquet |
+| .NET runtime (Microsoft.NETCore.App) | 10 | MIT | `WICKit.exe` | Oui | Mention (`THIRD-PARTY-NOTICES.TXT` du runtime) |
 | xunit, Microsoft.NET.Test.Sdk | NuGet | Apache-2.0 ; MIT | tests seulement | Sans objet (non livrés) | — |
 | Logos des formats | — | **Provenance et droits non confirmés** | `assets/icons`, `Assets\Logos`, `icons\*.ico` | **À confirmer avant publication** (§ 7, point 3) | — |
 
@@ -99,10 +99,10 @@ cas limites) ; aucun de leurs fichiers n'est recopié. Si une revue de code déc
 
 ## 6. Ghostscript (EPS, AI PostScript)
 
-Ghostscript est sous **AGPL-3.0** (Artifex ; licence commerciale à part). OmniCodec ne l'embarque pas, ne le lie pas :
+Ghostscript est sous **AGPL-3.0** (Artifex ; licence commerciale à part). WICKit ne l'embarque pas, ne le lie pas :
 l'utilisateur l'installe (l'application ouvre la page de téléchargement officielle), puis `vector_worker.exe` le lance
 comme **programme séparé** (ligne de commande, `-dSAFER`, délai maximal, processus dans un job). Il s'agit d'une
-communication entre programmes indépendants, pas d'un travail combiné : l'AGPL ne s'étend pas à OmniCodec, et les deux
+communication entre programmes indépendants, pas d'un travail combiné : l'AGPL ne s'étend pas à WICKit, et les deux
 licences (GPL-3.0 et AGPL-3.0) seraient de toute façon compatibles (GPL-3.0 § 13). Ne jamais ajouter Ghostscript
 aux paquets sans en offrir la source correspondante, ni le lier à `img_vector.dll`.
 Version minimale exigée : 10.03.1 (CVE-2023-36664, CVE-2024-29510).
@@ -119,20 +119,20 @@ Version minimale exigée : 10.03.1 (CVE-2023-36664, CVE-2024-29510).
    redistribution avec l'application, mais ne sont pas une licence libre. La GPL-3.0 interdit d'imposer des conditions
    supplémentaires aux destinataires, sauf pour les « bibliothèques système » (définition de la GPL-3.0 § 1), ce que
    le Windows App SDK **autonome** (embarqué dans l'exe) n'est pas de manière évidente. Pratique courante et
-   recommandée : le détenteur des droits (l'auteur d'OmniCodec) ajoute, sous GPL-3.0 § 7, une **permission
-   supplémentaire** autorisant expressément de lier et de distribuer OmniCodec avec ces composants Microsoft. Texte
+   recommandée : le détenteur des droits (l'auteur d'WICKit) ajoute, sous GPL-3.0 § 7, une **permission
+   supplémentaire** autorisant expressément de lier et de distribuer WICKit avec ces composants Microsoft. Texte
    proposé, à placer dans un fichier `LICENSE-EXCEPTION.md` (non ajouté ici : c'est un choix de l'auteur) :
 
    > Additional permission under GNU GPL version 3 section 7. As a special exception, the copyright holders of
-   > OmniCodec give you permission to combine and to convey OmniCodec together with the Microsoft Windows App SDK,
+   > WICKit give you permission to combine and to convey WICKit together with the Microsoft Windows App SDK,
    > WinUI 3 and .NET runtime components it redistributes, whose licence terms are those supplied with those
    > components, and to convey the resulting combination, provided that you comply with the GNU GPL version 3 in
-   > all respects for OmniCodec itself and with those licence terms for the Microsoft components.
+   > all respects for WICKit itself and with those licence terms for the Microsoft components.
 
    Sans cette permission, le risque réel est faible (agrégation de fichiers distincts, composants non modifiés), mais
    il existe tant que l'exe unique les contient.
 3. **Logos (33 PNG fournis par l'utilisateur, 31 utilisés).** Les logos représentent des formats ou des produits de
-   tiers (WebP, AVIF, JPEG XL, PSD, AI, EPS, SVG, etc.) : leurs droits et marques ne sont pas ceux d'OmniCodec, et
+   tiers (WebP, AVIF, JPEG XL, PSD, AI, EPS, SVG, etc.) : leurs droits et marques ne sont pas ceux d'WICKit, et
    `THIRD_PARTY_NOTICES.md` signalait déjà que leur licence de redistribution reste à confirmer. À décider avant de rendre
    le dépôt public : confirmer l'origine et les droits (et la compatibilité avec la GPL : un logo sous « tous droits
    réservés » ne peut pas être publié dans un dépôt GPL sans accord), ou les remplacer par des icônes créées pour le

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""`omnicodec rotate` (docs/CLI_JSON.md "rotate") and `omnicodec props` on synthetic files in a work folder.
+"""`wickit rotate` (docs/CLI_JSON.md "rotate") and `wickit props` on synthetic files in a work folder.
 
 rotate changes only the Orientation value of TIFF-structured files:
   1. every operation on every starting orientation gives the expected EXIF value (little and big endian), exactly
@@ -12,7 +12,7 @@ rotate changes only the Orientation value of TIFF-structured files:
   5. bad arguments: exit 2.
 props reads the Windows Shell property system: a 24-bit BMP gives its dimensions and bit depth.
 
-Usage: python -I test_rotate.py <omnicodec.exe> <work dir>
+Usage: python -I test_rotate.py <wickit.exe> <work dir>
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ def make_tiff(big: bool, orientation: int, tag: bool = True, xmp: bool = False, 
 def run(exe: Path, *args: str, code: int | None = 0):
     res = subprocess.run([str(exe), *args], capture_output=True, text=True, encoding="utf-8", timeout=60)
     if code is not None:
-        expect(res.returncode == code, f"omnicodec {' '.join(args)}: exit {res.returncode}, expected {code}\n{res.stdout}{res.stderr}")
+        expect(res.returncode == code, f"wickit {' '.join(args)}: exit {res.returncode}, expected {code}\n{res.stdout}{res.stderr}")
     return res
 
 
@@ -177,7 +177,7 @@ def main() -> int:
     res = run(exe, "rotate", str(work / "missing.nef"), "--right", "--json", code=1)
     expect(json.loads(res.stdout)["rotated"][0]["error"] == "file_not_found", "missing file")
 
-    leftovers = [p.name for p in work.iterdir() if ".omnirot-" in p.name]
+    leftovers = [p.name for p in work.iterdir() if ".wickitrot-" in p.name]
     expect(not leftovers, f"no temporary file left: {leftovers}")
 
     # 5. Bad arguments.

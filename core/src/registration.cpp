@@ -1,5 +1,5 @@
-#include "omni/core/registration.h"
-#include "omni/core/external_tools.h"
+#include "wickit/core/registration.h"
+#include "wickit/core/external_tools.h"
 
 #include <algorithm>
 #include <cwctype>
@@ -8,10 +8,10 @@
 
 #include <wil/result.h>
 
-#include "omni/core/image.h"
-#include "omni/core/text.h"
+#include "wickit/core/image.h"
+#include "wickit/core/text.h"
 
-namespace omni::registration
+namespace wickit::registration
 {
 
 namespace
@@ -61,7 +61,7 @@ void addDecoderKeys(const formats::Format& f, std::wstring_view dllPath, std::sp
     using reg::Hive;
     using reg::Value;
     const std::wstring clsid = guidText(f.clsid);
-    const std::wstring friendly = L"OmniCodec " + std::wstring(f.name) + L" Decoder";
+    const std::wstring friendly = L"WICKit " + std::wstring(f.name) + L" Decoder";
 
     OwnedKey decoder{Hive::Classes, L"CLSID\\" + clsid, {}};
     const auto add = [&](std::wstring_view sub, std::wstring_view name, Value v) {
@@ -84,7 +84,7 @@ void addDecoderKeys(const formats::Format& f, std::wstring_view dllPath, std::sp
 
     add(L"", L"FriendlyName", Value::sz(friendly));
     add(L"", L"Description", Value::sz(friendly));
-    add(L"", L"Author", Value::sz(L"OmniCodec contributors"));
+    add(L"", L"Author", Value::sz(L"WICKit contributors"));
     add(L"", L"Vendor", Value::sz(guidText(formats::kVendor)));
     add(L"", L"Version", Value::sz(kProductVersion));
     add(L"", L"SpecVersion", Value::sz(L"1.0.0.0"));
@@ -333,4 +333,4 @@ try
 }
 CATCH_RETURN()
 
-} // namespace omni::registration
+} // namespace wickit::registration

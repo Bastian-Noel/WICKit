@@ -1,18 +1,18 @@
 <Project>
-  <!-- Common settings of the OmniCodec desktop app (CLAUDE.md §10). -->
+  <!-- Common settings of the WICKit desktop app (CLAUDE.md §10). -->
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- One version for the whole project: project(VERSION) of the root CMakeLists.txt (vcpkg.json and registration.h are checked by a test). -->
-    <OmniCMakeText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\CMakeLists.txt'))</OmniCMakeText>
-    <Version>$([System.Text.RegularExpressions.Regex]::Match($(OmniCMakeText), 'project\(OmniCodec\s+VERSION\s+(\d+\.\d+\.\d+)').Groups[1].Value)</Version>
-    <Company>OmniCodec</Company>
-    <Product>OmniCodec</Product>
-    <Copyright>OmniCodec contributors</Copyright>
+    <WickitCMakeText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\CMakeLists.txt'))</WickitCMakeText>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($(WickitCMakeText), 'project\(WICKit\s+VERSION\s+(\d+\.\d+\.\d+)').Groups[1].Value)</Version>
+    <Company>WICKit</Company>
+    <Product>WICKit</Product>
+    <Copyright>WICKit contributors</Copyright>
     <!-- Shared Windows target for every project (the core uses ACL and Win32 process APIs). -->
-    <OmniTargetFramework>net10.0-windows10.0.19041.0</OmniTargetFramework>
+    <WickitTargetFramework>net10.0-windows10.0.19041.0</WickitTargetFramework>
     <SatelliteResourceLanguages>fr;en</SatelliteResourceLanguages>
   </PropertyGroup>
 </Project>

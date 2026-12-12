@@ -5,16 +5,16 @@
 #include <array>
 
 #include "heif/backends.h"
-#include "omni/core/com_module.h"
-#include "omni/core/self_registration.h"
-#include "omni/core/wic_decoder.h"
-#include "omni/formats_generated.h"
+#include "wickit/core/com_module.h"
+#include "wickit/core/self_registration.h"
+#include "wickit/core/wic_decoder.h"
+#include "wickit/formats_generated.h"
 
 namespace
 {
 
-using omni::DecoderDescription;
-namespace formats = omni::formats;
+using wickit::DecoderDescription;
+namespace formats = wickit::formats;
 
 constexpr const formats::Format& format(std::string_view id)
 {
@@ -22,16 +22,16 @@ constexpr const formats::Format& format(std::string_view id)
     return *formats::find(id);
 }
 
-constexpr DecoderDescription kHeic{&format("heic").clsid, &format("heic").container, &omni::heif::createHeifBackend};
-constexpr DecoderDescription kHeif{&format("heif").clsid, &format("heif").container, &omni::heif::createHeifBackend};
-constexpr DecoderDescription kAvif{&format("avif").clsid, &format("avif").container, &omni::heif::createHeifBackend};
-constexpr DecoderDescription kBpg{&format("bpg").clsid, &format("bpg").container, &omni::heif::createBpgBackend};
+constexpr DecoderDescription kHeic{&format("heic").clsid, &format("heic").container, &wickit::heif::createHeifBackend};
+constexpr DecoderDescription kHeif{&format("heif").clsid, &format("heif").container, &wickit::heif::createHeifBackend};
+constexpr DecoderDescription kAvif{&format("avif").clsid, &format("avif").container, &wickit::heif::createHeifBackend};
+constexpr DecoderDescription kBpg{&format("bpg").clsid, &format("bpg").container, &wickit::heif::createBpgBackend};
 
 constexpr std::array kClasses{
-    omni::com::ClassEntry{kHeic.clsid, &omni::createDecoder<kHeic>},
-    omni::com::ClassEntry{kHeif.clsid, &omni::createDecoder<kHeif>},
-    omni::com::ClassEntry{kAvif.clsid, &omni::createDecoder<kAvif>},
-    omni::com::ClassEntry{kBpg.clsid, &omni::createDecoder<kBpg>},
+    wickit::com::ClassEntry{kHeic.clsid, &wickit::createDecoder<kHeic>},
+    wickit::com::ClassEntry{kHeif.clsid, &wickit::createDecoder<kHeif>},
+    wickit::com::ClassEntry{kAvif.clsid, &wickit::createDecoder<kAvif>},
+    wickit::com::ClassEntry{kBpg.clsid, &wickit::createDecoder<kBpg>},
 };
 
 } // namespace
@@ -47,12 +47,12 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) noexcept
 
 STDAPI DllGetClassObject(REFCLSID clsid, REFIID riid, void** object)
 {
-    return omni::com::getClassObject(kClasses, clsid, riid, object);
+    return wickit::com::getClassObject(kClasses, clsid, riid, object);
 }
 
 STDAPI DllCanUnloadNow()
 {
-    return omni::com::canUnloadNow();
+    return wickit::com::canUnloadNow();
 }
 
 HMODULE thisModule() noexcept
@@ -64,13 +64,13 @@ HMODULE thisModule() noexcept
 }
 
 // Writes the real machine (HKLM): used by the installer and regsvr32, never by the tests,
-// which go through `omnicodec install --test-root` (docs/DECISIONS.md).
+// which go through `wickit install --test-root` (docs/DECISIONS.md).
 STDAPI DllRegisterServer()
 {
-    return omni::registration::registerModule("heif", thisModule());
+    return wickit::registration::registerModule("heif", thisModule());
 }
 
 STDAPI DllUnregisterServer()
 {
-    return omni::registration::unregisterModule("heif", thisModule());
+    return wickit::registration::unregisterModule("heif", thisModule());
 }

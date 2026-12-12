@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate omni/formats_generated.h from formats.toml (single source of truth).
+"""Generate wickit/formats_generated.h from formats.toml (single source of truth).
 
 Usage: python -I tools/gen_formats_header.py <formats.toml> <output header>
 
@@ -45,7 +45,7 @@ def generate(data: dict) -> str:
     w("#include <span>")
     w("#include <string_view>")
     w("")
-    w("namespace omni::formats")
+    w("namespace wickit::formats")
     w("{")
     w("")
     w("struct Pattern")
@@ -57,7 +57,7 @@ def generate(data: dict) -> str:
     w("")
     w("enum class Kind : uint8_t { Picture, Video };")
     w("")
-    w("// Same values as omni::PixelFormat (core/image.h).")
+    w("// Same values as wickit::PixelFormat (core/image.h).")
     w("enum class PixelFormat : uint8_t { Bgra8, Rgba16, RgbaHalf, RgbaFloat };")
     w("")
     w("struct IconOverride")
@@ -91,7 +91,7 @@ def generate(data: dict) -> str:
     w("    // true: selected by default even when a working Windows decoder already claims the extension")
     w("    // (that decoder is known to be incomplete, e.g. the built-in DNG decoder renders only the preview).")
     w("    bool replaceWindows;")
-    w("    // External components (not shipped with OmniCodec) the decoder needs, all of them; known names:")
+    w("    // External components (not shipped with WICKit) the decoder needs, all of them; known names:")
     w("    // \"ghostscript\" (core/external_tools.h). Without them the format is neither selected nor registered.")
     w("    std::span<const std::wstring_view> requiresExternal;")
     w("    // Logo of the icon pack for every extension of the format (empty: none), and the extensions whose logo differs.")
@@ -181,7 +181,7 @@ def generate(data: dict) -> str:
     w("    return nullptr;")
     w("}")
     w("")
-    w("} // namespace omni::formats")
+    w("} // namespace wickit::formats")
     w("")
     return "\n".join(out)
 

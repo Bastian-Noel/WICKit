@@ -1,4 +1,4 @@
-#include "omni/core/resize.h"
+#include "wickit/core/resize.h"
 
 #include <algorithm>
 #include <bit>
@@ -8,7 +8,7 @@
 
 #include <wil/result.h>
 
-namespace omni
+namespace wickit
 {
 
 namespace
@@ -376,4 +376,4 @@ try
 }
 CATCH_RETURN()
 
-} // namespace omni
+} // namespace wickit

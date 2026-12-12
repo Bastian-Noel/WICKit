@@ -1,4 +1,4 @@
-add_library(omni_core STATIC
+add_library(wickit_core STATIC
     src/buffered_reader.cpp
     src/com_module.cpp
     src/embedded.cpp
@@ -19,14 +19,14 @@ add_library(omni_core STATIC
     src/wic_decoder.cpp
     src/wic_inventory.cpp
 )
-add_library(omni::core ALIAS omni_core)
+add_library(wickit::core ALIAS wickit_core)
 
-target_include_directories(omni_core PUBLIC
+target_include_directories(wickit_core PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 
-target_link_libraries(omni_core
-    PUBLIC WIL::WIL omni::formats
+target_link_libraries(wickit_core
+    PUBLIC WIL::WIL wickit::formats
     PRIVATE nlohmann_json::nlohmann_json
     PUBLIC ole32 windowscodecs runtimeobject advapi32 shell32 shlwapi)
 
-omni_target_defaults(omni_core)
+wickit_target_defaults(wickit_core)

@@ -1,4 +1,4 @@
-#include "omni/core/installer.h"
+#include "wickit/core/installer.h"
 
 #include <algorithm>
 #include <format>
@@ -8,9 +8,9 @@
 #include <nlohmann/json.hpp>
 #include <wil/result.h>
 
-#include "omni/core/text.h"
+#include "wickit/core/text.h"
 
-namespace omni::installer
+namespace wickit::installer
 {
 
 using nlohmann::json;
@@ -1009,4 +1009,4 @@ try
 }
 CATCH_RETURN()
 
-} // namespace omni::installer
+} // namespace wickit::installer

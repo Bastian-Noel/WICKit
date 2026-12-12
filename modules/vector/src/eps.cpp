@@ -16,14 +16,14 @@
 
 #include <wil/result_macros.h>
 
-#include "omni/core/external_tools.h"
-#include "omni/core/side_by_side.h"
+#include "wickit/core/external_tools.h"
+#include "wickit/core/side_by_side.h"
 #include "vector/postscript.h"
 #include "vector/wic_image.h"
 #include "vector/worker_client.h"
 #include "vector/worker_protocol.h"
 
-namespace omni::vector
+namespace wickit::vector
 {
 namespace
 {
@@ -294,4 +294,4 @@ std::unique_ptr<Backend> createEpsBackend()
     return std::make_unique<EpsBackend>();
 }
 
-} // namespace omni::vector
+} // namespace wickit::vector

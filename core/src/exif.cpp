@@ -1,4 +1,4 @@
-#include "omni/core/exif.h"
+#include "wickit/core/exif.h"
 
 #include <wincodec.h>
 
@@ -10,7 +10,7 @@
 
 #include <wil/result.h>
 
-namespace omni::exif
+namespace wickit::exif
 {
 
 namespace
@@ -690,4 +690,4 @@ bool resetXmpOrientation(std::vector<std::byte>& xmp) noexcept
     return changed;
 }
 
-} // namespace omni::exif
+} // namespace wickit::exif

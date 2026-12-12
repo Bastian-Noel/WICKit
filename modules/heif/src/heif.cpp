@@ -26,10 +26,10 @@
 
 #include "heif/backends.h"
 #include "library.h"
-#include "omni/core/exif.h"
-#include "omni/core/side_by_side.h"
+#include "wickit/core/exif.h"
+#include "wickit/core/side_by_side.h"
 
-namespace omni::heif
+namespace wickit::heif
 {
 namespace
 {
@@ -632,8 +632,8 @@ std::unique_ptr<Backend> createHeifBackend()
     return std::make_unique<HeifBackend>();
 }
 
-} // namespace omni::heif
+} // namespace wickit::heif
 
 // heif.dll is delay-loaded (/DELAYLOAD in modules/heif/CMakeLists.txt): resolve it next to the
 // module that links this backend (img_heif.dll, or the fuzzer executable).
-extern "C" const PfnDliHook __pfnDliNotifyHook2 = omni::delayLoadHook;
+extern "C" const PfnDliHook __pfnDliNotifyHook2 = wickit::delayLoadHook;

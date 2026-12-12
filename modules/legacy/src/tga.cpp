@@ -15,11 +15,11 @@
 
 #include <wil/result.h>
 
-#include "omni/core/buffered_reader.h"
-#include "omni/core/byte_reader.h"
-#include "omni/core/exif.h"
+#include "wickit/core/buffered_reader.h"
+#include "wickit/core/byte_reader.h"
+#include "wickit/core/exif.h"
 
-namespace omni::legacy
+namespace wickit::legacy
 {
 
 namespace
@@ -447,4 +447,4 @@ std::unique_ptr<Backend> createTgaBackend()
     return std::make_unique<TgaBackend>();
 }
 
-} // namespace omni::legacy
+} // namespace wickit::legacy

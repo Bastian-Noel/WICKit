@@ -1,5 +1,5 @@
 // Generic libFuzzer harness for one Backend (CLAUDE.md §9, §14.1): bytes -> pixels.
-// Built per backend with OMNI_FUZZ_HEADER and OMNI_FUZZ_BACKEND (factory function).
+// Built per backend with WICKIT_FUZZ_HEADER and WICKIT_FUZZ_BACKEND (factory function).
 
 #include <windows.h>
 #include <shlwapi.h>
@@ -10,10 +10,10 @@
 
 #include <wil/com.h>
 
-#include "omni/core/backend.h"
-#include "omni/core/exif.h"
-#include "omni/core/resize.h"
-#include OMNI_FUZZ_HEADER
+#include "wickit/core/backend.h"
+#include "wickit/core/exif.h"
+#include "wickit/core/resize.h"
+#include WICKIT_FUZZ_HEADER
 
 namespace
 {
@@ -33,12 +33,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     {
         return 0;
     }
-    omni::StreamReader reader;
+    wickit::StreamReader reader;
     if (FAILED(reader.init(stream.get())))
     {
         return 0;
     }
-    auto backend = OMNI_FUZZ_BACKEND();
+    auto backend = WICKIT_FUZZ_BACKEND();
     if (FAILED(backend->open(reader)))
     {
         return 0;
@@ -50,9 +50,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         return 0;
     }
     // Embedded thumbnail and preview (Backend::embeddedImage): most backends have none.
-    for (const auto kind : {omni::Backend::EmbeddedImage::Thumbnail, omni::Backend::EmbeddedImage::Preview})
+    for (const auto kind : {wickit::Backend::EmbeddedImage::Thumbnail, wickit::Backend::EmbeddedImage::Preview})
     {
-        omni::ImageBuffer thumb;
+        wickit::ImageBuffer thumb;
         if (SUCCEEDED(backend->embeddedImage(reader, kind, thumb)))
         {
             volatile std::byte sink{};
@@ -64,34 +64,34 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     }
     // Metadata blocks and their rebuild (what WicFrame does before WIC's readers see them).
     {
-        omni::Backend::Metadata metadata;
+        wickit::Backend::Metadata metadata;
         if (SUCCEEDED(backend->metadata(reader, metadata)))
         {
             std::vector<std::byte> block;
             std::span<const std::byte> tiff;
-            if (const auto at = omni::exif::tiffHeaderOffset(metadata.exif))
+            if (const auto at = wickit::exif::tiffHeaderOffset(metadata.exif))
             {
                 tiff = std::span<const std::byte>(metadata.exif).subspan(*at);
             }
-            omni::exif::resetXmpOrientation(metadata.xmp);
-            (void)omni::exif::rebuild(tiff, {metadata.orientationApplied, metadata.xmp}, block);
+            wickit::exif::resetXmpOrientation(metadata.xmp);
+            (void)wickit::exif::rebuild(tiff, {metadata.orientationApplied, metadata.xmp}, block);
         }
     }
     // Native reduced decoding (IWICBitmapSourceTransform) to a thumbnail size, then the core scaler.
     {
         const uint32_t w = info.width > 64 ? info.width / 8 : info.width;
         const uint32_t h = info.height > 64 ? info.height / 8 : info.height;
-        omni::ImageBuffer reduced;
+        wickit::ImageBuffer reduced;
         if (SUCCEEDED(backend->decodeReduced(reader, 0, w, h, reduced)) && reduced.width >= w &&
             reduced.height >= h && reduced.width <= info.width && reduced.height <= info.height)
         {
-            omni::ImageBuffer scaled;
-            (void)omni::downscale(reduced, w, h, scaled);
+            wickit::ImageBuffer scaled;
+            (void)wickit::downscale(reduced, w, h, scaled);
         }
     }
     for (uint32_t i = 0; i < info.frameCount && i < 4; ++i)
     {
-        omni::ImageBuffer image;
+        wickit::ImageBuffer image;
         if (SUCCEEDED(backend->decodeFrame(reader, i, image)))
         {
             // Touch the output so that a wrong size is caught by ASan.

@@ -2,11 +2,11 @@
 // environment vector_worker.exe gives Ghostscript, reads the drawing from standard input and
 // writes a PNG on standard output like the pngalpha device. Behaviour chosen by markers in the
 // input:
-//   omni-fake-hang     never returns (the worker must be killed at the deadline)
-//   omni-fake-fail     exits with code 1 and writes nothing
-//   omni-fake-garbage  writes bytes that are not a PNG
-//   omni-fake-spawn    tries to start another process (refused by the job's process limit)
-//   omni-fake-alloc    commits 2 GiB (refused by the job's memory limit)
+//   wickit-fake-hang     never returns (the worker must be killed at the deadline)
+//   wickit-fake-fail     exits with code 1 and writes nothing
+//   wickit-fake-garbage  writes bytes that are not a PNG
+//   wickit-fake-spawn    tries to start another process (refused by the job's process limit)
+//   wickit-fake-alloc    commits 2 GiB (refused by the job's memory limit)
 //   otherwise          a W x H PNG (from -g) filled with opaque red, alpha 0 in the left column.
 // Exit code 3 when a required argument is missing or GS_OPTIONS reached the environment.
 
@@ -64,23 +64,23 @@ try
     {
         input.append(buffer, n);
     }
-    if (input.find("omni-fake-hang") != std::string::npos)
+    if (input.find("wickit-fake-hang") != std::string::npos)
     {
         for (;;)
         {
             Sleep(1000);
         }
     }
-    if (input.find("omni-fake-fail") != std::string::npos)
+    if (input.find("wickit-fake-fail") != std::string::npos)
     {
         return 1;
     }
-    if (input.find("omni-fake-garbage") != std::string::npos)
+    if (input.find("wickit-fake-garbage") != std::string::npos)
     {
         std::fputs("this is not a PNG file at all", stdout);
         return 0;
     }
-    if (input.find("omni-fake-spawn") != std::string::npos)
+    if (input.find("wickit-fake-spawn") != std::string::npos)
     {
         STARTUPINFOW si{sizeof(si)};
         PROCESS_INFORMATION pi{};
@@ -92,7 +92,7 @@ try
             return 4; // the job should have refused it
         }
     }
-    if (input.find("omni-fake-alloc") != std::string::npos)
+    if (input.find("wickit-fake-alloc") != std::string::npos)
     {
         void* p = VirtualAlloc(nullptr, 2ull << 30, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
         if (p != nullptr)

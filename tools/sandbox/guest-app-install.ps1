@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-    Guest side of test-app-install.ps1: silent install of the single OmniCodec.exe in Installer then Portable
+    Guest side of test-app-install.ps1: silent install of the single WICKit.exe in Installer then Portable
     mode, checks, start of the installed app, uninstall --all. Runs in the signed-in sandbox session.
-    Writes C:\OmniCodec\results\log.txt, result.json, then the file "done".
+    Writes C:\WICKit\results\log.txt, result.json, then the file "done".
 #>
 $ErrorActionPreference = 'Continue'
-$results = 'C:\OmniCodec\results'
+$results = 'C:\WICKit\results'
 $log = Join-Path $results 'log.txt'
 $checks = [System.Collections.Generic.List[object]]::new()
 function Say([string]$m) { Add-Content -Path $log -Value "$(Get-Date -Format HH:mm:ss) $m" }
@@ -32,13 +32,13 @@ function Check([string]$name, [bool]$ok, [string]$detail = '') {
     Say "$(if ($ok) { 'OK    ' } else { 'FAILED' }) $name $detail"
 }
 
-$pf = Join-Path $env:ProgramFiles 'OmniCodec'
-$lnk = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\OmniCodec.lnk'
-$apps = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\OmniCodec'
+$pf = Join-Path $env:ProgramFiles 'WICKit'
+$lnk = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\WICKit.lnk'
+$apps = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\WICKit'
 $downloads = Join-Path $env:USERPROFILE 'Downloads'
 New-Item -ItemType Directory -Force $downloads | Out-Null
-$exe = Join-Path $downloads 'OmniCodec.exe'
-Copy-Item 'C:\OmniCodec\app\OmniCodec.exe' $exe -Force
+$exe = Join-Path $downloads 'WICKit.exe'
+Copy-Item 'C:\WICKit\app\WICKit.exe' $exe -Force
 
 $id = [Security.Principal.WindowsIdentity]::GetCurrent()
 Say "user $($id.Name), elevated: $(([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"
@@ -49,12 +49,12 @@ function Invoke-App([string[]]$arguments, [int]$timeout = 240) {
     return $p.ExitCode
 }
 function Get-Status {
-    $cli = Join-Path $pf 'tools\omnicodec.exe'
+    $cli = Join-Path $pf 'tools\wickit.exe'
     if (-not (Test-Path $cli)) { return $null }
     try { & $cli status --json 2>$null | Out-String | ConvertFrom-Json } catch { $null }
 }
 function Uninstall-All([string]$label) {
-    $cli = Join-Path $pf 'tools\omnicodec.exe'
+    $cli = Join-Path $pf 'tools\wickit.exe'
     $out = & $cli uninstall --all --json 2>&1 | Out-String
     Set-Content (Join-Path $results "uninstall-$label.json") $out
     $deadline = (Get-Date).AddSeconds(30)
@@ -62,8 +62,8 @@ function Uninstall-All([string]$label) {
     Check "$label uninstall: runtime folder gone" (-not (Test-Path $pf))
     Check "$label uninstall: Apps entry gone" (-not (Test-Path $apps))
     Check "$label uninstall: no shortcut" (-not (Test-Path $lnk))
-    Check "$label uninstall: no OmniCodec ProgID left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\OmniCodec.tga'))
-    Check "$label uninstall: no context menu verb left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga\shell\OmniCodec.ConvertPng'))
+    Check "$label uninstall: no WICKit ProgID left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\WICKit.tga'))
+    Check "$label uninstall: no context menu verb left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga\shell\WICKit.ConvertPng'))
     Check "$label uninstall: no details lists left on .tga" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga') -or -not (Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga').FullDetails)
 }
 
@@ -82,7 +82,7 @@ try {
         Start-Sleep -Seconds 1; $first.Refresh()
         if ($first.MainWindowHandle -ne 0) {
             $w = [System.Windows.Automation.AutomationElement]::FromHandle($first.MainWindowHandle)
-            $c = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, 'Bienvenue dans OmniCodec')
+            $c = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, 'Bienvenue dans WICKit')
             $seen = $null -ne $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $c)
         }
     } until ($seen -or $first.HasExited -or (Get-Date) -gt $deadline)
@@ -93,16 +93,16 @@ try {
     # 2. Silent Installer mode.
     $code = Invoke-App @('--install', '--silent', '--modules', 'legacy')
     Check 'installer silent: exit 0' ($code -eq 0) "exit=$code"
-    Check 'installer: app copied' (Test-Path (Join-Path $pf 'OmniCodec.exe'))
-    Check 'installer: CLI copied' (Test-Path (Join-Path $pf 'tools\omnicodec.exe'))
+    Check 'installer: app copied' (Test-Path (Join-Path $pf 'WICKit.exe'))
+    Check 'installer: CLI copied' (Test-Path (Join-Path $pf 'tools\wickit.exe'))
     Check 'installer: legacy module copied' (Test-Path (Join-Path $pf 'modules\img_legacy.dll'))
     Check 'installer: Start menu shortcut' (Test-Path $lnk)
     if (Test-Path $lnk) {
         $target = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath
-        Check 'installer: shortcut target' ($target -eq (Join-Path $pf 'OmniCodec.exe')) $target
+        Check 'installer: shortcut target' ($target -eq (Join-Path $pf 'WICKit.exe')) $target
     }
     $icon = (Get-ItemProperty $apps -ErrorAction SilentlyContinue).DisplayIcon
-    Check 'installer: Apps DisplayIcon is the app' ($icon -eq "$(Join-Path $pf 'OmniCodec.exe'),0") "$icon"
+    Check 'installer: Apps DisplayIcon is the app' ($icon -eq "$(Join-Path $pf 'WICKit.exe'),0") "$icon"
     $s = Get-Status
     Check 'installer: status mode' ($s -and $s.runtime.mode -eq 'installer') "$($s.runtime.mode)"
     # One version for the whole project: exe, CLI and install.json agree (no "older/newer" message for the same build).
@@ -117,8 +117,8 @@ try {
     Check 'installer: .tga registered' ((Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\.tga' -ErrorAction SilentlyContinue) -ne $null)
 
     # 3. The installed app starts (window shown) and finds its runtime.
-    if (-not (Test-Path (Join-Path $pf 'OmniCodec.exe'))) { throw 'installed app missing: later checks skipped' }
-    $app = Start-Process (Join-Path $pf 'OmniCodec.exe') -PassThru
+    if (-not (Test-Path (Join-Path $pf 'WICKit.exe'))) { throw 'installed app missing: later checks skipped' }
+    $app = Start-Process (Join-Path $pf 'WICKit.exe') -PassThru
     $deadline = (Get-Date).AddSeconds(45)
     do { Start-Sleep -Milliseconds 500; $app.Refresh() } until ($app.MainWindowHandle -ne 0 -or $app.HasExited -or (Get-Date) -gt $deadline)
     Check 'installed app: window shown' ($app.MainWindowHandle -ne 0) "title=$($app.MainWindowTitle)"
@@ -126,30 +126,30 @@ try {
 
     Write-IconDiag 'after-install'
     # 3b. Icon pack (WINDOWS_INTEGRATION 6.4): .tga has no icon on a fresh Windows, so ours is registered.
-    $cli = Join-Path $pf 'tools\omnicodec.exe'
+    $cli = Join-Path $pf 'tools\wickit.exe'
     $icons = & $cli install --icons --json 2>$null | Out-String
     Set-Content (Join-Path $results 'icons-install.json') $icons
     $iconsDoc = $null; try { $iconsDoc = $icons | ConvertFrom-Json } catch { }
     Check 'icons: install --icons ok' ($iconsDoc -and $iconsDoc.ok) "$($iconsDoc.message)"
     $progId = (Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\.tga' -ErrorAction SilentlyContinue).'(default)'
-    Check 'icons: .tga uses the OmniCodec ProgID' ($progId -eq 'OmniCodec.tga') "$progId"
-    $iconValue = (Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\OmniCodec.tga\DefaultIcon' -ErrorAction SilentlyContinue).'(default)'
+    Check 'icons: .tga uses the WICKit ProgID' ($progId -eq 'WICKit.tga') "$progId"
+    $iconValue = (Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\WICKit.tga\DefaultIcon' -ErrorAction SilentlyContinue).'(default)'
     $iconFile = if ($iconValue) { ($iconValue -split ',')[0].Trim('"') } else { '' }
     Check 'icons: DefaultIcon points to a shipped .ico' ($iconFile -and (Test-Path $iconFile) -and $iconFile.StartsWith($pf)) "$iconValue"
     $s = Get-Status
     Check 'icons: status icons.enabled' ($s -and $s.icons.enabled) ''
 
     # 3c. Context menu (WINDOWS_INTEGRATION 6.5): Convert to PNG / JPEG verbs on the extensions, run like Explorer
-    # does. The converted file is a PNG made from a BMP (Windows decodes it), so no OmniCodec decoder is needed.
+    # does. The converted file is a PNG made from a BMP (Windows decodes it), so no WICKit decoder is needed.
     $menu = & $cli install --context-menu --json 2>$null | Out-String
     Set-Content (Join-Path $results 'menu-install.json') $menu
     $menuDoc = $null; try { $menuDoc = $menu | ConvertFrom-Json } catch { }
     Check 'menu: install --context-menu ok' ($menuDoc -and $menuDoc.ok) "$($menuDoc.message)"
-    $png = Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga\shell\OmniCodec.ConvertPng\command' -ErrorAction SilentlyContinue
-    $jpg = Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga\shell\OmniCodec.ConvertJpeg\command' -ErrorAction SilentlyContinue
+    $png = Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga\shell\WICKit.ConvertPng\command' -ErrorAction SilentlyContinue
+    $jpg = Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga\shell\WICKit.ConvertJpeg\command' -ErrorAction SilentlyContinue
     Check 'menu: .tga has the PNG and JPEG verbs' ($png -and $jpg) ''
-    Check 'menu: the verbs run the installed converter' ($png -and $png.'(default)'.StartsWith('"' + (Join-Path $pf 'tools\omniconvert.exe') + '"')) "$($png.'(default)')"
-    Check 'menu: converter installed' (Test-Path (Join-Path $pf 'tools\omniconvert.exe'))
+    Check 'menu: the verbs run the installed converter' ($png -and $png.'(default)'.StartsWith('"' + (Join-Path $pf 'tools\wickitconvert.exe') + '"')) "$($png.'(default)')"
+    Check 'menu: converter installed' (Test-Path (Join-Path $pf 'tools\wickitconvert.exe'))
     $sample = Join-Path $env:TEMP 'menu-sample.bmp'
     $w = 4; $h = 3; $row = ($w * 3 + 3) -band (-bnot 3); $pix = New-Object byte[] ($row * $h)
     for ($i = 0; $i -lt $pix.Length; $i++) { $pix[$i] = ($i * 7) % 256 }
@@ -201,18 +201,18 @@ try {
     $after = [IO.File]::ReadAllBytes($nef)
     Check 'rotate: --right ok, orientation 1 -> 6' ($rotDoc -and $rotDoc.ok -and $rotDoc.rotated[0].orientation_after -eq 6) "$($rotDoc.message)"
     Check 'rotate: only the orientation bytes changed' ($after.Length -eq $tiff.Length -and $after[18] -eq 6 -and $after[19] -eq 0 -and (Compare-Object $tiff[20..($tiff.Length-1)] $after[20..($after.Length-1)]) -eq $null) ''
-    Check 'rotate: no temporary file left' (-not (Get-ChildItem $env:TEMP -Filter 'rotate-sample.nef.omnirot-*' -ErrorAction SilentlyContinue))
+    Check 'rotate: no temporary file left' (-not (Get-ChildItem $env:TEMP -Filter 'rotate-sample.nef.wickitrot-*' -ErrorAction SilentlyContinue))
     # 3d. --replace-icons: .tga gets a program's icon first (as a program would register it), then ours replaces it
     # and uninstall --icons gives it back exactly.
     # Step 3b already gave .pcx our own icon: take the pack off first, so the fake program below owns .pcx.
     & $cli uninstall --icons --json 2>$null | Out-Null
-    $fake = 'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Classes\OmniCodecSandboxTest.pcx'
+    $fake = 'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Classes\WICKitSandboxTest.pcx'
     $pcx = 'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.pcx'
     $pcxBefore = (Get-ItemProperty $pcx -ErrorAction SilentlyContinue).'(default)'
     New-Item -Path "$fake\DefaultIcon" -Force | Out-Null
     Set-ItemProperty -Path "$fake\DefaultIcon" -Name '(default)' -Value 'C:\Windows\System32\shell32.dll,3'
     if (-not (Test-Path $pcx)) { New-Item -Path $pcx | Out-Null }  # -Force would recreate the key and drop our values
-    Set-ItemProperty -Path $pcx -Name '(default)' -Value 'OmniCodecSandboxTest.pcx'
+    Set-ItemProperty -Path $pcx -Name '(default)' -Value 'WICKitSandboxTest.pcx'
     & $cli install --icons --json 2>$null | Out-Null
     $kept = (Get-ItemProperty "$fake\DefaultIcon").'(default)'
     Check 'replace-icons: default keeps the program icon' ($kept -eq 'C:\Windows\System32\shell32.dll,3') "$kept"
@@ -220,7 +220,7 @@ try {
     Set-Content (Join-Path $results 'icons-replace.json') $rep
     $now = (Get-ItemProperty "$fake\DefaultIcon").'(default)'
     Check 'replace-icons: the program icon is replaced by ours' ($now -like "$pf\icons\pcx.ico") "$now"
-    Check 'replace-icons: the association is untouched' ((Get-ItemProperty $pcx).'(default)' -eq 'OmniCodecSandboxTest.pcx') ''
+    Check 'replace-icons: the association is untouched' ((Get-ItemProperty $pcx).'(default)' -eq 'WICKitSandboxTest.pcx') ''
     $s = Get-Status
     Check 'replace-icons: status lists .pcx' ($s -and ($s.icons.replaced -contains '.pcx')) "$($s.icons.replaced)"
     & $cli uninstall --icons --json 2>$null | Out-Null
@@ -230,14 +230,14 @@ try {
     # `install --icons`; `none` gives it back.
     $ex = & $cli install --icons --icons-exclude=.tga --json 2>$null | Out-String
     Set-Content (Join-Path $results 'icons-exclude.json') $ex
-    Check 'icons-exclude: .tga has no ProgID of ours' (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\OmniCodec.tga')) ''
-    Check 'icons-exclude: .icb still has its icon' (Test-Path 'Registry::HKEY_CLASSES_ROOT\OmniCodec.icb') ''
+    Check 'icons-exclude: .tga has no ProgID of ours' (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\WICKit.tga')) ''
+    Check 'icons-exclude: .icb still has its icon' (Test-Path 'Registry::HKEY_CLASSES_ROOT\WICKit.icb') ''
     $s = Get-Status
     Check 'icons-exclude: status lists .tga as excluded' ($s -and ($s.icons.excluded -contains '.tga')) "$($s.icons.excluded)"
     & $cli install --icons --json 2>$null | Out-Null
-    Check 'icons-exclude: kept by a later install --icons' (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\OmniCodec.tga')) ''
+    Check 'icons-exclude: kept by a later install --icons' (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\WICKit.tga')) ''
     & $cli install --icons --icons-exclude=none --json 2>$null | Out-Null
-    Check 'icons-exclude: none gives the icon back' (Test-Path 'Registry::HKEY_CLASSES_ROOT\OmniCodec.tga') ''
+    Check 'icons-exclude: none gives the icon back' (Test-Path 'Registry::HKEY_CLASSES_ROOT\WICKit.tga') ''
     Remove-Item -Path $fake -Recurse -Force -ErrorAction SilentlyContinue
     if ($null -eq $pcxBefore) { Remove-Item -Path $pcx -Recurse -Force -ErrorAction SilentlyContinue } else { Set-ItemProperty -Path $pcx -Name '(default)' -Value $pcxBefore }
 
@@ -250,8 +250,8 @@ try {
     # 5. Silent Portable mode.
     $code = Invoke-App @('--install', '--portable', '--silent', '--modules', 'legacy')
     Check 'portable silent: exit 0' ($code -eq 0) "exit=$code"
-    Check 'portable: runtime installed' (Test-Path (Join-Path $pf 'tools\omnicodec.exe'))
-    Check 'portable: app not copied' (-not (Test-Path (Join-Path $pf 'OmniCodec.exe')))
+    Check 'portable: runtime installed' (Test-Path (Join-Path $pf 'tools\wickit.exe'))
+    Check 'portable: app not copied' (-not (Test-Path (Join-Path $pf 'WICKit.exe')))
     Check 'portable: no shortcut' (-not (Test-Path $lnk))
     $s = Get-Status
     Check 'portable: status mode' ($s -and $s.runtime.mode -eq 'portable') "$($s.runtime.mode)"
@@ -259,14 +259,14 @@ try {
 
     # 6. No extracted package left in %TEMP%.
     Start-Sleep -Seconds 3
-    $left = @(Get-ChildItem $env:TEMP -Directory -Filter 'OmniCodec-package-*' -ErrorAction SilentlyContinue)
+    $left = @(Get-ChildItem $env:TEMP -Directory -Filter 'WICKit-package-*' -ErrorAction SilentlyContinue)
     Check 'no extracted package left in %TEMP%' ($left.Count -eq 0) "$($left.Count) folder(s)"
 }
 catch {
     Check 'guest script' $false $_.Exception.Message
 }
 finally {
-    Copy-Item (Join-Path $env:TEMP 'OmniCodec-install.log') $results -ErrorAction SilentlyContinue
+    Copy-Item (Join-Path $env:TEMP 'WICKit-install.log') $results -ErrorAction SilentlyContinue
     $failed = @($checks | Where-Object { -not $_.ok }).Count
     [ordered]@{ ok = ($failed -eq 0); failed = $failed; checks = $checks } | ConvertTo-Json -Depth 4 |
         Set-Content (Join-Path $results 'result.json') -Encoding UTF8

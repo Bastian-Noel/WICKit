@@ -13,10 +13,10 @@
 
 #include <wil/result_macros.h>
 
-#include "omni/core/byte_reader.h"
+#include "wickit/core/byte_reader.h"
 #include "vector/backends.h"
 
-namespace omni::vector::detail
+namespace wickit::vector::detail
 {
 namespace
 {
@@ -565,4 +565,4 @@ HRESULT pointsToPixels(double w, double h, uint32_t maxLongSide, uint32_t& width
     return S_OK;
 }
 
-} // namespace omni::vector::detail
+} // namespace wickit::vector::detail

@@ -5,16 +5,16 @@
 #include <array>
 
 #include "legacy/backends.h"
-#include "omni/core/com_module.h"
-#include "omni/core/self_registration.h"
-#include "omni/core/wic_decoder.h"
-#include "omni/formats_generated.h"
+#include "wickit/core/com_module.h"
+#include "wickit/core/self_registration.h"
+#include "wickit/core/wic_decoder.h"
+#include "wickit/formats_generated.h"
 
 namespace
 {
 
-using omni::DecoderDescription;
-namespace formats = omni::formats;
+using wickit::DecoderDescription;
+namespace formats = wickit::formats;
 
 constexpr const formats::Format& format(std::string_view id)
 {
@@ -23,22 +23,22 @@ constexpr const formats::Format& format(std::string_view id)
 }
 
 // One decoder (CLSID) per formats.toml entry; the PNM family shares one backend.
-constexpr DecoderDescription kPbm{&format("pbm").clsid, &format("pbm").container, &omni::legacy::createPnmBackend};
-constexpr DecoderDescription kPgm{&format("pgm").clsid, &format("pgm").container, &omni::legacy::createPnmBackend};
-constexpr DecoderDescription kPpm{&format("ppm").clsid, &format("ppm").container, &omni::legacy::createPnmBackend};
-constexpr DecoderDescription kPam{&format("pam").clsid, &format("pam").container, &omni::legacy::createPnmBackend};
-constexpr DecoderDescription kTga{&format("tga").clsid, &format("tga").container, &omni::legacy::createTgaBackend};
-constexpr DecoderDescription kPcx{&format("pcx").clsid, &format("pcx").container, &omni::legacy::createPcxBackend};
-constexpr DecoderDescription kXpm{&format("xpm").clsid, &format("xpm").container, &omni::legacy::createXpmBackend};
+constexpr DecoderDescription kPbm{&format("pbm").clsid, &format("pbm").container, &wickit::legacy::createPnmBackend};
+constexpr DecoderDescription kPgm{&format("pgm").clsid, &format("pgm").container, &wickit::legacy::createPnmBackend};
+constexpr DecoderDescription kPpm{&format("ppm").clsid, &format("ppm").container, &wickit::legacy::createPnmBackend};
+constexpr DecoderDescription kPam{&format("pam").clsid, &format("pam").container, &wickit::legacy::createPnmBackend};
+constexpr DecoderDescription kTga{&format("tga").clsid, &format("tga").container, &wickit::legacy::createTgaBackend};
+constexpr DecoderDescription kPcx{&format("pcx").clsid, &format("pcx").container, &wickit::legacy::createPcxBackend};
+constexpr DecoderDescription kXpm{&format("xpm").clsid, &format("xpm").container, &wickit::legacy::createXpmBackend};
 
 constexpr std::array kClasses{
-    omni::com::ClassEntry{kPbm.clsid, &omni::createDecoder<kPbm>},
-    omni::com::ClassEntry{kPgm.clsid, &omni::createDecoder<kPgm>},
-    omni::com::ClassEntry{kPpm.clsid, &omni::createDecoder<kPpm>},
-    omni::com::ClassEntry{kPam.clsid, &omni::createDecoder<kPam>},
-    omni::com::ClassEntry{kTga.clsid, &omni::createDecoder<kTga>},
-    omni::com::ClassEntry{kPcx.clsid, &omni::createDecoder<kPcx>},
-    omni::com::ClassEntry{kXpm.clsid, &omni::createDecoder<kXpm>},
+    wickit::com::ClassEntry{kPbm.clsid, &wickit::createDecoder<kPbm>},
+    wickit::com::ClassEntry{kPgm.clsid, &wickit::createDecoder<kPgm>},
+    wickit::com::ClassEntry{kPpm.clsid, &wickit::createDecoder<kPpm>},
+    wickit::com::ClassEntry{kPam.clsid, &wickit::createDecoder<kPam>},
+    wickit::com::ClassEntry{kTga.clsid, &wickit::createDecoder<kTga>},
+    wickit::com::ClassEntry{kPcx.clsid, &wickit::createDecoder<kPcx>},
+    wickit::com::ClassEntry{kXpm.clsid, &wickit::createDecoder<kXpm>},
 };
 
 } // namespace
@@ -54,12 +54,12 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) noexcept
 
 STDAPI DllGetClassObject(REFCLSID clsid, REFIID riid, void** object)
 {
-    return omni::com::getClassObject(kClasses, clsid, riid, object);
+    return wickit::com::getClassObject(kClasses, clsid, riid, object);
 }
 
 STDAPI DllCanUnloadNow()
 {
-    return omni::com::canUnloadNow();
+    return wickit::com::canUnloadNow();
 }
 
 HMODULE thisModule() noexcept
@@ -71,13 +71,13 @@ HMODULE thisModule() noexcept
 }
 
 // Writes the real machine (HKLM): used by the installer and regsvr32, never by the tests,
-// which go through `omnicodec install --test-root` (docs/DECISIONS.md).
+// which go through `wickit install --test-root` (docs/DECISIONS.md).
 STDAPI DllRegisterServer()
 {
-    return omni::registration::registerModule("legacy", thisModule());
+    return wickit::registration::registerModule("legacy", thisModule());
 }
 
 STDAPI DllUnregisterServer()
 {
-    return omni::registration::unregisterModule("legacy", thisModule());
+    return wickit::registration::unregisterModule("legacy", thisModule());
 }

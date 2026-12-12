@@ -110,7 +110,7 @@ foreach ($fmt in $formats) {
 }
 
 # Build the zip in a staging folder.
-$stage = Join-Path ([IO.Path]::GetTempPath()) ("omnicodec-samples-" + [guid]::NewGuid().ToString('N'))
+$stage = Join-Path ([IO.Path]::GetTempPath()) ("wickit-samples-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $stage | Out-Null
 $manifest = @()
 foreach ($e in $entries) {

@@ -1,11 +1,11 @@
-#include "omni/core/com_module.h"
+#include "wickit/core/com_module.h"
 
 #include <atomic>
 
 #include <wil/result.h>
 #include <wrl/implements.h>
 
-namespace omni::com
+namespace wickit::com
 {
 
 namespace
@@ -87,4 +87,4 @@ HRESULT canUnloadNow() noexcept
     return moduleCount() == 0 ? S_OK : S_FALSE;
 }
 
-} // namespace omni::com
+} // namespace wickit::com

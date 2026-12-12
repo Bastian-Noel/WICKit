@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="WICKit.App.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:core="using:WICKit.Core">
+
+    <ScrollViewer Padding="32,8,32,24">
+        <StackPanel Spacing="16" MaxWidth="1000" HorizontalAlignment="Stretch">
+            <TextBlock Text="Paramètres" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+
+            <!-- CLI -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Outil wickit.exe" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="L'application ne modifie jamais Windows elle-même : chaque action passe par wickit.exe. Par défaut, il est cherché à côté de l'application, dans le dossier tools du paquet, puis dans le runtime installé." />
+                    <TextBlock x:Name="DetectedText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="CliPathBox" Header="Emplacement choisi (laisser vide pour la détection automatique)"
+                                 PlaceholderText="Détection automatique" LostFocus="CliPathBox_LostFocus" KeyDown="CliPathBox_KeyDown" />
+                        <Button Grid.Column="1" Content="Parcourir…" VerticalAlignment="Bottom" Click="Browse_Click" />
+                        <Button Grid.Column="2" Content="Détection automatique" VerticalAlignment="Bottom" Click="Auto_Click" />
+                    </Grid>
+                    <TextBlock x:Name="SearchedText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" IsTextSelectionEnabled="True" />
+                </StackPanel>
+            </Border>
+
+            <!-- Context menu -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Menu « Convertir en PNG / JPEG »" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="Ajoute au clic droit des fichiers des formats activés « Convertir en PNG » et « Convertir en JPEG ». Le fichier d'origine n'est jamais modifié ni écrasé. Sous Windows 11, ces entrées sont dans « Afficher d'autres options »." />
+                    <ToggleSwitch x:Name="MenuSwitch" OnContent="Activé" OffContent="Désactivé" Toggled="Menu_Toggled"
+                                  AutomationProperties.Name="Menu Convertir en PNG / JPEG" />
+                    <TextBlock x:Name="MenuText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Theme -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Thème" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <RadioButtons x:Name="ThemeChoice" SelectionChanged="Theme_SelectionChanged" AutomationProperties.Name="Thème">
+                        <RadioButton Content="Selon Windows" />
+                        <RadioButton Content="Clair" />
+                        <RadioButton Content="Sombre" />
+                    </RadioButtons>
+                </StackPanel>
+            </Border>
+
+            <!-- About -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="À propos" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock x:Name="AboutText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="Cette application utilise .NET et le Windows App SDK (Microsoft, licence MIT), inclus dans son dossier." />
+                </StackPanel>
+            </Border>
+
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Licences des composants tiers">
+                <Expander.Header>
+                    <StackPanel Padding="0,10" Spacing="2">
+                        <TextBlock Text="Licences des composants tiers" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Name="NoticesSummary" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel Spacing="8">
+                    <ItemsControl x:Name="NoticeList" IsTabStop="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="core:NoticeEntry">
+                                <Grid ColumnSpacing="12" Padding="0,6" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="3*" />
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="4*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind Component}" TextWrapping="Wrap" Style="{StaticResource BodyStrongTextBlockStyle}" IsTextSelectionEnabled="True" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind Licence}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                    <TextBlock Grid.Column="2" Text="{x:Bind Usage}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="NoticesFooter" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

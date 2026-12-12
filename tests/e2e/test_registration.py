@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Round trip of `omnicodec install / doctor / uninstall` in a test root (HKCU\\Software\\OmniCodecTest-e2e-<pid>).
+"""Round trip of `wickit install / doctor / uninstall` in a test root (HKCU\\Software\\WICKitTest-e2e-<pid>).
 
 Nothing is written outside that key: the CLI redirects HKLM\\SOFTWARE\\Classes and HKLM\\SOFTWARE
 to <root>\\Classes and <root>\\Software. The test:
@@ -11,7 +11,7 @@ to <root>\\Classes and <root>\\Software. The test:
   5. simulates another program changing one of our values: doctor reports it, uninstall leaves it;
   6. uninstalls and checks the tree equals the snapshot (except the value changed in step 5).
 
-Usage: python -I test_registration.py <omnicodec.exe> <modules dir> <formats.toml> <work dir>
+Usage: python -I test_registration.py <wickit.exe> <modules dir> <formats.toml> <work dir>
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ import tomllib
 import winreg
 from pathlib import Path
 
-ROOT = rf"Software\OmniCodecTest-e2e-{os.getpid()}"
+ROOT = rf"Software\WICKitTest-e2e-{os.getpid()}"
 CLASSES = ROOT + r"\Classes"
 SOFTWARE = ROOT + r"\Software"
 KINDMAP = SOFTWARE + r"\Microsoft\Windows\CurrentVersion\Explorer\KindMap"
@@ -124,9 +124,9 @@ def main() -> int:
     def run(*args: str, code: int = 0) -> subprocess.CompletedProcess[str]:
         cmd = [str(exe), *args, "--test-root", ROOT, "--install-dir", str(work), "--modules-dir", str(modules_dir)]
         res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=60)
-        print(f"$ omnicodec {' '.join(args)} -> exit {res.returncode}")
+        print(f"$ wickit {' '.join(args)} -> exit {res.returncode}")
         print(res.stdout + res.stderr)
-        expect(res.returncode == code, f"omnicodec {' '.join(args)}: exit {res.returncode}, expected {code}")
+        expect(res.returncode == code, f"wickit {' '.join(args)}: exit {res.returncode}, expected {code}")
         return res
 
     delete_tree(ROOT)

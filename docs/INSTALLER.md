@@ -3,22 +3,22 @@
 > Extrait de `CLAUDE.md` le 2026-12-10. Les numéros de section (§) sont ceux de `CLAUDE.md`, cités tels quels dans le code et les notes.
 > §10.1, §10.3 et §10.4 réécrits le 2026-12-10 (exe unique, modes Portable et Installer : voir `docs/DECISIONS.md`).
 
-## 10. Application d'installation (OmniCodec)
+## 10. Application d'installation (WICKit)
 
 > Décision du 2026-12-10 (voir `docs/DECISIONS.md`) : remplace l'installeur Inno Setup prévu au départ.
 
 ### 10.1 Principe
 
-**Un seul fichier à télécharger : `OmniCodec.exe`**, sans zip ni installateur séparé. C'est l'application
+**Un seul fichier à télécharger : `WICKit.exe`**, sans zip ni installateur séparé. C'est l'application
 WinUI 3 (C#, .NET autonome, Windows App SDK autonome), publiée en un seul exécutable qui **contient** la CLI
-`omnicodec.exe` et les DLL des modules.
+`wickit.exe` et les DLL des modules.
 
 Au premier lancement, l'app propose deux modes :
 
 | Mode | L'app (GUI) | Runtime : DLL, CLI, `install.json` |
 |---|---|---|
-| **Portable** | Reste où elle est (Téléchargements, clé USB…) ; elle ne s'installe pas | Copié dans `C:\Program Files\OmniCodec\` |
-| **Installer** | Copiée aussi dans `C:\Program Files\OmniCodec\`, raccourci dans le menu Démarrer | Pareil |
+| **Portable** | Reste où elle est (Téléchargements, clé USB…) ; elle ne s'installe pas | Copié dans `C:\Program Files\WICKit\` |
+| **Installer** | Copiée aussi dans `C:\Program Files\WICKit\`, raccourci dans le menu Démarrer | Pareil |
 
 - Dans les deux modes, les DLL sont **toujours** copiées dans Program Files, jamais enregistrées depuis le
   dossier de l'exe : elles ne doivent pas dépendre de l'emplacement de l'app (déplacée ou supprimée, les
@@ -29,8 +29,8 @@ Au premier lancement, l'app propose deux modes :
 - Choix des formats **par famille** (modules) ou **par extension**, généré depuis `formats.toml`.
 - **Binaires précompilés** par défaut ; **compilation depuis les sources** en option avancée
   (vérifie VS Build Tools, affiche en direct le journal de `tools/build.ps1`).
-- Toute action passe par `omnicodec.exe` (même logique que la CLI, pas de deuxième implémentation).
-- **Mode silencieux** pour winget et les services informatiques : `OmniCodec.exe --install [--portable]
+- Toute action passe par `wickit.exe` (même logique que la CLI, pas de deuxième implémentation).
+- **Mode silencieux** pour winget et les services informatiques : `WICKit.exe --install [--portable]
   --silent --modules heif,web [--ext +.jxl,-.flif]` (sans fenêtre, code de sortie de la CLI).
 - Installateur **fait maison** (l'app + la CLI) : MSI/WiX, Inno Setup et MSIX écartés (voir `DECISIONS.md`).
 - Pas de signature de code (décision de l'utilisateur, 2026-12-12) : SmartScreen peut avertir au premier lancement ;
@@ -45,19 +45,19 @@ Au premier lancement, l'app propose deux modes :
    l'app ouvre la page officielle, surveille le dossier Téléchargements (`FOLDERID_Downloads`,
    téléchargement terminé, taille stable), vérifie le SHA-256 ou la signature Authenticode, puis active
    le module. Sélection manuelle du fichier et bouton « Passer » toujours possibles.
-   CLI équivalente : `omnicodec fetch <sdk>`.
+   CLI équivalente : `wickit fetch <sdk>`.
 4. **Aperçu** avec la vraie vue de l'Explorateur (`IExplorerBrowser`, `FVM_THUMBNAIL`), mode avant/après ;
-   s'appuie sur `omnicodec clear-cache` (cache des miniatures).
+   s'appuie sur `wickit clear-cache` (cache des miniatures).
 5. Options : décodeur HEVC (Media Foundation détecté / FFmpeg / libde265), encodeurs, conversion sRGB,
    prise en charge des extensions déjà gérées par Windows (décoché par défaut), pack d'icônes (§6.4).
 
 ### 10.3 Runtime et désinstallation
 
-Contenu de `C:\Program Files\OmniCodec\` :
+Contenu de `C:\Program Files\WICKit\` :
 
 ```
-OmniCodec.exe          l'app (mode Installer seulement)
-tools\omnicodec.exe    la CLI
+WICKit.exe          l'app (mode Installer seulement)
+tools\wickit.exe    la CLI
 modules\img_*.dll      les décodeurs (+ plugins à côté)
 install.json           modules, extensions, icônes, clés sauvegardées, version, mode (portable / installer)
 ```
@@ -66,19 +66,19 @@ install.json           modules, extensions, icônes, clés sauvegardées, versio
   d'utilisation : renommés puis supprimés au redémarrage) ; en mode Installer elle copie aussi l'app et crée
   le raccourci du menu Démarrer.
 - Entrée dans **Paramètres › Applications** dans les deux modes : `UninstallString` vers
-  `tools\omnicodec.exe uninstall --all --elevate`, sauvegardée dans `install.json`. `uninstall --all` retire
+  `tools\wickit.exe uninstall --all --elevate`, sauvegardée dans `install.json`. `uninstall --all` retire
   tout : décodeurs, registre restauré, raccourci, dossier (DLL verrouillées : suppression au redémarrage ou
   redémarrage de l'Explorateur). L'app peut aussi tout désinstaller.
 - **Retour arrière** : si la copie ou l'enregistrement échoue en cours de route, tout est remis comme avant
   (le registre est déjà sauvegardé par la CLI ; les fichiers restent à traiter).
-- L'exe portable n'écrit rien à côté de lui ; ses réglages vont dans `%LOCALAPPDATA%\OmniCodec\app-settings.json`.
-- CLI équivalente : `omnicodec install --modules heif,web --ext +.jxl,-.flif`,
-  `omnicodec uninstall [--all | --orphans]`, `omnicodec doctor`, `omnicodec status`, `omnicodec clear-cache`,
-  `omnicodec fetch <sdk>`.
+- L'exe portable n'écrit rien à côté de lui ; ses réglages vont dans `%LOCALAPPDATA%\WICKit\app-settings.json`.
+- CLI équivalente : `wickit install --modules heif,web --ext +.jxl,-.flif`,
+  `wickit uninstall [--all | --orphans]`, `wickit doctor`, `wickit status`, `wickit clear-cache`,
+  `wickit fetch <sdk>`.
 
 ### 10.4 Installation existante : détection au lancement
 
-Tout exe OmniCodec lancé plus tard (deuxième copie portable, version plus récente ou plus ancienne) retrouve
+Tout exe WICKit lancé plus tard (deuxième copie portable, version plus récente ou plus ancienne) retrouve
 l'installation : l'entrée Paramètres › Applications donne le dossier (`InstallLocation`), son `install.json`
 donne la version, le mode, les modules et les extensions.
 
@@ -104,16 +104,16 @@ l'exe sert **seulement** à installer ou mettre à jour.
 | Exe unique (publication en un seul fichier, CLI et modules contenus dedans) | Fait (2026-12-12) : `ui/tools/publish-app.ps1`, paquet extrait dans `%TEMP%` et vérifié (voir ci-dessous) |
 | Choix Portable / Installer, copie de l'app, raccourci menu Démarrer, mode dans `install.json` | Fait (2026-12-12) : CLI `runtime install --app`, dialogue au premier lancement, bannière « Installer l'application » (§10.4) ; vérifié dans le Bac à sable (`tools/sandbox/test-app-install.ps1`, 26/26, paquet `release` legacy) |
 | Exe plus ancien que l'installation : avertissement | Fait (2026-12-12) : bannière, sans bouton |
-| Mode silencieux (`--install --silent`) | Fait (2026-12-12) : codes 0/1/2, journal `%TEMP%\OmniCodec-install.log` ; vérifié dans le Bac à sable (Installer et Portable, désinstallation, `%TEMP%` propre) |
+| Mode silencieux (`--install --silent`) | Fait (2026-12-12) : codes 0/1/2, journal `%TEMP%\WICKit-install.log` ; vérifié dans le Bac à sable (Installer et Portable, désinstallation, `%TEMP%` propre) |
 | Retour arrière des fichiers en cas d'échec | Fait (2026-12-12) : première installation qui échoue = rien ne reste ; mise à jour = fichiers ajoutés retirés, `rolled_back` dans le JSON |
-| Aperçu : fichiers d'exemple (option, bouton « Installer »), dossier `%LOCALAPPDATA%\OmniCodec\Exemples`, zip fabriqué par `tools/make-samples-pack.ps1` | Fait (2026-12-12) ; remplacé par le téléchargement automatique (ligne « Exemples téléchargés par l'app ») |
+| Aperçu : fichiers d'exemple (option, bouton « Installer »), dossier `%LOCALAPPDATA%\WICKit\Exemples`, zip fabriqué par `tools/make-samples-pack.ps1` | Fait (2026-12-12) ; remplacé par le téléchargement automatique (ligne « Exemples téléchargés par l'app ») |
 | Formats : recherche qui déplie/replie les cartes et met l'extension en évidence (état d'avant rétabli à l'effacement), « Appliquer (N) », fenêtre Appliquer / Revenir à l'état installé / Fermer (plus de bouton « Annuler les changements »), interrupteur de carte qui coche tout sauf ce que Windows gère déjà et ce que `formats.toml` ne recommande pas (cases cochables à la main : remplace le décodeur de Windows) | Fait (2026-12-12, branche `feat/app-formats2`) ; vérifié à l'écran |
 | Composants manquants (générique par composant) : badge « ⚠ Nécessite Ghostscript » dès qu'on coche, choix à Appliquer (« Activer le reste sans EPS » / « Installer Ghostscript »), extensions en attente mémorisées (`app-settings.json`, `PendingComponentExtensions`), bannière « Ghostscript est installé : activer EPS maintenant ? » (une élévation) au prochain affichage de Formats | Fait (2026-12-12) ; servira pour HEVC et les SDK RAW/RED |
 | Composants externes : « Ouvrir dans le navigateur », « Copier le lien », détection continue du téléchargement (`fetch --progress`), glisser-déposer ou « Choisir le fichier… » (`fetch --file`), signature vérifiée avant l'installateur, détection de l'installation terminée, « Retour aux formats » | Fait (2026-12-12) |
 | Ghostscript : version minimale 10.03.1 (CVE-2023-36664, CVE-2024-29510) dans la détection, `doctor` et `fetch` | Fait (2026-12-12), testé (`test_cli`, `test_vector_registration`) |
 | Dialogue Portable / Installer à l'ouverture | Fait (2026-12-12) : `MainWindow` l'affiche dès l'ouverture, quelle que soit la page, une fois par lancement, jamais en mode silencieux ; le choix est exécuté par la page État (progression et résultat) ; reste disponible depuis État (« Installer… ») |
 | Page État refaite | Fait (2026-12-12) : résumé (installé, mode, version, formats actifs), actions groupées (installer ou mettre à jour, désinstaller, miniatures), au plus quelques bannières (anciennes installations regroupées en une seule), vocabulaire sans jargon, thèmes clair et sombre vérifiés |
-| Extensions Microsoft du Store dans État | Fait (2026-12-12) : paquets connus par leur nom exact (`Microsoft.HEIFImageExtension`, `WebpImageExtension`, `RawImageExtension`, `HEVCVideoExtension`, `AV1VideoExtension`, `VP9VideoExtensions`, `WebMediaExtensions`, `MPEG2VideoExtension`, `AVCEncoderVideoExtension`, relevés avec `Get-AppxPackage`), bouton « Désinstaller… » avec confirmation (ce qui cesse de fonctionner, relais d'OmniCodec) ; `PackageManager.RemovePackageAsync`, utilisateur courant, sans élévation ; couche `IPackageSource` testée avec un faux, aucun vrai paquet retiré en test |
+| Extensions Microsoft du Store dans État | Fait (2026-12-12) : paquets connus par leur nom exact (`Microsoft.HEIFImageExtension`, `WebpImageExtension`, `RawImageExtension`, `HEVCVideoExtension`, `AV1VideoExtension`, `VP9VideoExtensions`, `WebMediaExtensions`, `MPEG2VideoExtension`, `AVCEncoderVideoExtension`, relevés avec `Get-AppxPackage`), bouton « Désinstaller… » avec confirmation (ce qui cesse de fonctionner, relais d'WICKit) ; `PackageManager.RemovePackageAsync`, utilisateur courant, sans élévation ; couche `IPackageSource` testée avec un faux, aucun vrai paquet retiré en test |
 | Exemples téléchargés par l'app | Fait (2026-12-12) : plus de sélecteur de fichier ; source = URL GitHub (constante vide tant que la release n'existe pas), sinon `exemples-<version>.zip` + `.sha256` à côté de l'exe puis dans un dossier `builds\app` au-dessus de l'exe ou du dossier de travail ; aucune source : bouton grisé et phrase explicative ; barre de progression ; vérifications de `Samples.cs` inchangées |
 | Signature de code | Non (décision de l'utilisateur, 2026-12-12) |
 
@@ -124,7 +124,7 @@ le reste, donc retiré par `uninstall --all`. Page « Icônes et aperçu » (202
 `--icons-exclude`) et un bouton Appliquer qui envoie **une seule** commande `install --icons --replace-icons[=none]
 --icons-exclude=…` (une autorisation administrateur) ; les choix sont aussi gardés dans `app-settings.json` tant que le
 pack est désactivé. Paramètres garde le réglage « Menu Convertir en PNG / JPEG » : `install --context-menu` /
-`uninstall --context-menu` ; `tools\omniconvert.exe` est dans l'archive embarquée) appelle `install --icons` /
+`uninstall --context-menu` ; `tools\wickitconvert.exe` est dans l'archive embarquée) appelle `install --icons` /
 `uninstall --icons` (élévation comme toute écriture) ; la page Formats affiche le logo de chaque carte et de chaque
 format (`FormatLogos`, PNG dans `Assets\Logos`).
 
@@ -138,11 +138,11 @@ et entrée Paramètres › Applications pour tout désinstaller), puis **une seu
 silencieux : `runtime install [--app]` puis `install` avec la sélection par défaut), barre de progression et résultat.
 Portable + Passer ne change rien : aucune élévation. « Passer l'assistant » le ferme sans rien faire ; « Relancer
 l'assistant » (page État) le rouvre. Le mode silencieux est inchangé. L'ancien dialogue `InstallOffer` est supprimé.
-Pour les captures : `OMNICODEC_WELCOME=1` l'affiche sans lire l'état (et sans rien installer),
-`OMNICODEC_WELCOME_STEP=0..3`, `OMNICODEC_WELCOME_MODE=portable`, `OMNICODEC_WELCOME_FORMATS=skip`.
+Pour les captures : `WICKIT_WELCOME=1` l'affiche sans lire l'état (et sans rien installer),
+`WICKIT_WELCOME_STEP=0..3`, `WICKIT_WELCOME_MODE=portable`, `WICKIT_WELCOME_FORMATS=skip`.
 
-**Version unique.** `project(OmniCodec VERSION x.y.z)` du `CMakeLists.txt` est la source : `ui/Directory.Build.props` la lit,
-`OMNI_VERSION` (CLI, `install.json`, `status`) en vient ; `vcpkg.json` et `kProductVersion` sont vérifiés par un test.
+**Version unique.** `project(WICKit VERSION x.y.z)` du `CMakeLists.txt` est la source : `ui/Directory.Build.props` la lit,
+`WICKIT_VERSION` (CLI, `install.json`, `status`) en vient ; `vcpkg.json` et `kProductVersion` sont vérifiés par un test.
 Comparaison SemVer (`-pre` plus ancien que la release, `+build` ignoré) : « installation plus ancienne/récente » ne
 s'affiche que si les versions diffèrent.
 
@@ -153,41 +153,41 @@ récent ; jamais avec un exe plus ancien ; retour arrière de la CLI inchangé.
 
 **Extensions Microsoft du Store.** Toutes les extensions connues sont listées. Installée : « Désinstaller… » ; absente :
 « Obtenir dans le Store » (`ms-windows-store://pdp/?productid=…`, identifiants relus sur apps.microsoft.com ; recherche
-par nom sans identifiant vérifié) sauf WebP et RAW (OmniCodec les gère). HEVC est « conseillé » (nécessaire pour HEIC),
+par nom sans identifiant vérifié) sauf WebP et RAW (WICKit les gère). HEVC est « conseillé » (nécessaire pour HEIC),
 HEIF n'est utile qu'avec HEVC, les extensions vidéo sont proposées pour lire les vidéos dans Films et TV. « Tout
-désinstaller » retire d'un coup les extensions d'image que OmniCodec remplace entièrement, après une confirmation qui
+désinstaller » retire d'un coup les extensions d'image que WICKit remplace entièrement, après une confirmation qui
 liste ce qui cesse de fonctionner ; jamais les extensions vidéo ni HEVC.
 
 ### 10.6 Exe unique : construction et fonctionnement (2026-12-12)
 
 **Modes (ajout du 2026-12-12).** Au premier lancement, quand aucun runtime n'est installé, l'app propose
 « Installer » ou « Portable » (assistant de premier lancement, §10.7). Installer = `runtime install --from <paquet> --app
-<cet exe>` : l'app est copiée en `<runtime>\OmniCodec.exe` (listée dans `runtime.files`), raccourci
-`OmniCodec.lnk` dans le menu Démarrer de tous les utilisateurs (`FOLDERID_CommonPrograms`), `DisplayIcon` de
+<cet exe>` : l'app est copiée en `<runtime>\WICKit.exe` (listée dans `runtime.files`), raccourci
+`WICKit.lnk` dans le menu Démarrer de tous les utilisateurs (`FOLDERID_CommonPrograms`), `DisplayIcon` de
 l'entrée Applications sur l'app. Une mise à jour lancée depuis un exe portable garde le mode Installer, l'app et
 l'emplacement du raccourci. `uninstall --all` retire le raccourci. L'installation et la mise à jour passent toujours
 par la CLI **du paquet embarqué** (jamais une CLI installée plus ancienne).
 
-Mode silencieux : `OmniCodec.exe --install [--portable] --silent [--modules a,b] [--ext +.x,-.y]` ; sans fenêtre,
+Mode silencieux : `WICKit.exe --install [--portable] --silent [--modules a,b] [--ext +.x,-.y]` ; sans fenêtre,
 une seule demande d'élévation (runtime puis formats) ; sans `--modules`/`--ext`, sélection par défaut de la CLI.
-Codes de sortie : 0 réussi, 1 échec, 2 arguments invalides ; résumé ajouté à `%TEMP%\OmniCodec-install.log`.
+Codes de sortie : 0 réussi, 1 échec, 2 arguments invalides ; résumé ajouté à `%TEMP%\WICKit-install.log`.
 
 Test : `tools\sandbox\test-app-install.ps1 -Exe <exe publié>` (paquet `release` obligatoire : un paquet `dev`
 dépend des DLL Debug de Visual C++, absentes d'un Windows neuf). Le script passe par un fichier `.wsb` avec
 `LogonCommand`, car l'app WinUI a besoin d'une session ouverte.
 
-- **Construction** : `ui\tools\publish-app.ps1 -Package <BuildRoot>\release\package` met `tools\omnicodec.exe` et
+- **Construction** : `ui\tools\publish-app.ps1 -Package <BuildRoot>\release\package` met `tools\wickit.exe` et
   `modules\*` dans `package.zip`, écrit `package.json` (version de l'app, SHA-256 de chaque fichier), puis
   `dotnet publish` en un seul fichier autonome avec ces deux ressources. Le script refuse un paquet compilé avec ASan
   (preset `dev`) sauf `-AllowAsan` (test local), puis lance l'exe et attend sa fenêtre.
-- **Au lancement** (`OmniCodec.Core.EmbeddedPackage`) : si aucune CLI n'est trouvée (ni à côté de l'app, ni dans
-  le runtime installé), le paquet est extrait dans `%TEMP%\OmniCodec-package-<aléatoire>\`. L'extraction refuse
+- **Au lancement** (`WICKit.Core.EmbeddedPackage`) : si aucune CLI n'est trouvée (ni à côté de l'app, ni dans
+  le runtime installé), le paquet est extrait dans `%TEMP%\WICKit-package-<aléatoire>\`. L'extraction refuse
   un nom hors de `tools/` et `modules/` ou contenant `..`, un fichier absent du manifeste, et une empreinte différente.
 - **Avant chaque commande administrateur** lancée depuis ce dossier, toutes les empreintes sont revérifiées
   (`%TEMP%` est modifiable sans droits d'administrateur).
 - **Nettoyage** : le dossier est supprimé à la fermeture. Un dossier laissé par un lancement précédent (CLI encore
   en cours, plantage) est supprimé au lancement suivant, sauf s'il appartient à une app encore ouverte (fichier
-  verrou `.omnicodec-in-use`).
+  verrou `.wickit-in-use`).
 - **Versions** : l'app compare la version de son paquet à celle du runtime installé : bannière « Mettre à jour » si
   elle est plus récente, avertissement « une version plus récente est installée » si elle est plus ancienne
   (rien n'est remplacé).

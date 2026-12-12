@@ -4,37 +4,37 @@
 find_package(libraw CONFIG REQUIRED)
 
 # Test corpus (raw.pixls.us, CC0), downloaded by tests/corpus/fetch_raw.ps1. Tests skip when absent.
-set(OMNI_RAW_CORPUS "${OMNI_WORKSPACE}/donnees/corpus/raw" CACHE PATH "Camera RAW samples for the img_raw tests")
+set(WICKIT_RAW_CORPUS "${WICKIT_WORKSPACE}/donnees/corpus/raw" CACHE PATH "Camera RAW samples for the img_raw tests")
 
-add_library(omni_raw_backends STATIC
+add_library(wickit_raw_backends STATIC
     src/container_meta.cpp
     src/libraw_stream.cpp
     src/raw_backend.cpp
 )
-target_include_directories(omni_raw_backends PUBLIC include PRIVATE src)
-target_link_libraries(omni_raw_backends PUBLIC omni::core PRIVATE libraw::raw_r)
-omni_target_defaults(omni_raw_backends)
+target_include_directories(wickit_raw_backends PUBLIC include PRIVATE src)
+target_link_libraries(wickit_raw_backends PUBLIC wickit::core PRIVATE libraw::raw_r)
+wickit_target_defaults(wickit_raw_backends)
 
 add_library(img_raw SHARED
     src/dllmain.cpp
     img_raw.def
 )
-target_link_libraries(img_raw PRIVATE omni_raw_backends omni::formats)
-omni_target_defaults(img_raw)
+target_link_libraries(img_raw PRIVATE wickit_raw_backends wickit::formats)
+wickit_target_defaults(img_raw)
 
 install(TARGETS img_raw RUNTIME DESTINATION modules)
 
-if(OMNI_TESTS)
+if(WICKIT_TESTS)
     # Develops a file with LibRaw directly (reference pixels; test only, not installed).
     add_executable(raw_reference tests/raw_reference.cpp)
     target_include_directories(raw_reference PRIVATE src)
     target_link_libraries(raw_reference PRIVATE libraw::raw_r nlohmann_json::nlohmann_json WIL::WIL ole32 windowscodecs)
-    omni_target_defaults(raw_reference)
+    wickit_target_defaults(raw_reference)
 
     add_test(NAME raw.e2e
         COMMAND Python3::Interpreter -I ${PROJECT_SOURCE_DIR}/tests/e2e/test_raw.py
-                $<TARGET_FILE:omniprobe> $<TARGET_FILE:img_raw> ${PROJECT_SOURCE_DIR}/formats.toml
-                $<TARGET_FILE:raw_reference> ${OMNI_RAW_CORPUS} ${CMAKE_CURRENT_BINARY_DIR}/e2e_work)
+                $<TARGET_FILE:wickitprobe> $<TARGET_FILE:img_raw> ${PROJECT_SOURCE_DIR}/formats.toml
+                $<TARGET_FILE:raw_reference> ${WICKIT_RAW_CORPUS} ${CMAKE_CURRENT_BINARY_DIR}/e2e_work)
     # Full development of ~10 files under ASan in Debug.
     # Exit 77: corpus absent, reported as skipped (tests/corpus/fetch_raw.ps1 downloads it).
     set_tests_properties(raw.e2e PROPERTIES TIMEOUT 1800 SKIP_RETURN_CODE 77)
@@ -42,21 +42,21 @@ if(OMNI_TESTS)
     # Registration in a test root under HKCU (nothing written to the machine).
     add_test(NAME raw.registration.e2e
         COMMAND Python3::Interpreter -I ${PROJECT_SOURCE_DIR}/tests/e2e/test_raw_registration.py
-                $<TARGET_FILE:omnicodec> $<TARGET_FILE_DIR:img_raw> ${PROJECT_SOURCE_DIR}/formats.toml
-                $<TARGET_FILE:omniprobe> ${OMNI_RAW_CORPUS} ${CMAKE_CURRENT_BINARY_DIR}/registration_work)
+                $<TARGET_FILE:wickit> $<TARGET_FILE_DIR:img_raw> ${PROJECT_SOURCE_DIR}/formats.toml
+                $<TARGET_FILE:wickitprobe> ${WICKIT_RAW_CORPUS} ${CMAKE_CURRENT_BINARY_DIR}/registration_work)
     set_tests_properties(raw.registration.e2e PROPERTIES DEPENDS raw.e2e SKIP_RETURN_CODE 77)
 endif()
 
-if(OMNI_FUZZERS)
+if(WICKIT_FUZZERS)
     # open + embedded thumbnail/preview + decode of small images (tests/fuzz_raw.cpp).
     add_executable(fuzz_raw tests/fuzz_raw.cpp)
-    target_link_libraries(fuzz_raw PRIVATE omni_raw_backends shlwapi)
-    omni_target_defaults(fuzz_raw)
+    target_link_libraries(fuzz_raw PRIVATE wickit_raw_backends shlwapi)
+    wickit_target_defaults(fuzz_raw)
     target_compile_options(fuzz_raw PRIVATE /fsanitize=fuzzer)
-    if(OMNI_TESTS)
+    if(WICKIT_TESTS)
         # Seeded by raw.e2e (headers of the corpus files, corrupt and truncated cases).
         add_test(NAME raw.fuzz
-            COMMAND fuzz_raw -max_total_time=${OMNI_FUZZ_SECONDS} -max_len=65536 -rss_limit_mb=2048 -timeout=30
+            COMMAND fuzz_raw -max_total_time=${WICKIT_FUZZ_SECONDS} -max_len=65536 -rss_limit_mb=2048 -timeout=30
                     ${CMAKE_CURRENT_BINARY_DIR}/e2e_work/fuzz_raw)
         set_tests_properties(raw.fuzz PROPERTIES DEPENDS raw.e2e)
     endif()

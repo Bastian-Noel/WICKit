@@ -1,10 +1,10 @@
-#include "omni/core/text.h"
+#include "wickit/core/text.h"
 
 #include <combaseapi.h>
 
 #include <format>
 
-namespace omni
+namespace wickit
 {
 
 std::string toUtf8(std::wstring_view text)
@@ -75,4 +75,4 @@ std::string hresultToString(HRESULT hr)
     return text.empty() ? code : std::format("{} ({})", code, toUtf8(text));
 }
 
-} // namespace omni
+} // namespace wickit

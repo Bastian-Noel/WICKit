@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""omnicodec Explorer context menu (docs/WINDOWS_INTEGRATION.md §6.5): install --context-menu / uninstall --context-menu,
-in a test root (HKCU\\Software\\OmniCodecTest-menu-<pid>) and <work>; nothing on the machine changes.
+"""wickit Explorer context menu (docs/WINDOWS_INTEGRATION.md §6.5): install --context-menu / uninstall --context-menu,
+in a test root (HKCU\\Software\\WICKitTest-menu-<pid>) and <work>; nothing on the machine changes.
 
   0. nothing is registered unless asked for;
   1. install --modules legacy --context-menu: for each extension of the module, the verbs
-     SystemFileAssociations\\<ext>\\shell\\OmniCodec.ConvertPng / OmniCodec.ConvertJpeg (MUIVerb, Icon, command running
+     SystemFileAssociations\\<ext>\\shell\\WICKit.ConvertPng / WICKit.ConvertJpeg (MUIVerb, Icon, command running
      the windowless converter with the file as %1); status.context_menu; running again changes nothing;
   2. a module change follows: removing an extension removes its verbs (and the keys we created for them), another
      program's verb on the same extension is never touched;
@@ -12,7 +12,7 @@ in a test root (HKCU\\Software\\OmniCodecTest-menu-<pid>) and <work>; nothing on
   4. uninstall --context-menu: verbs gone, modules stay; uninstall: registry identical to the snapshot taken before;
   5. install again, then runtime install --from: the verbs follow the runtime; uninstall --all: identical again.
 
-Usage: python -I test_context_menu.py <omnicodec.exe> <omniconvert.exe> <img_legacy.dll> <formats.toml> <work dir>
+Usage: python -I test_context_menu.py <wickit.exe> <wickitconvert.exe> <img_legacy.dll> <formats.toml> <work dir>
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ import tomllib
 import winreg
 from pathlib import Path
 
-ROOT = rf"Software\OmniCodecTest-menu-{os.getpid()}"
+ROOT = rf"Software\WICKitTest-menu-{os.getpid()}"
 CLASSES = ROOT + r"\Classes"
 
 failures: list[str] = []
@@ -119,32 +119,32 @@ def delete_tree(path: str) -> None:
 def run(exe: Path, *args: str, code: int = 0) -> dict | None:
     cmd = [str(exe), *args, "--json", "--test-root", ROOT]
     res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=120)
-    print(f"$ omnicodec {' '.join(args)} --json -> exit {res.returncode}")
+    print(f"$ wickit {' '.join(args)} --json -> exit {res.returncode}")
     print(res.stdout[:2500])
     print(res.stderr[:1500])
-    expect(res.returncode == code, f"omnicodec {' '.join(args)}: exit {res.returncode}, expected {code}")
+    expect(res.returncode == code, f"wickit {' '.join(args)}: exit {res.returncode}, expected {code}")
     try:
         return json.loads(res.stdout)
     except json.JSONDecodeError as e:
-        expect(False, f"omnicodec {' '.join(args)}: stdout is not one JSON document ({e})")
+        expect(False, f"wickit {' '.join(args)}: stdout is not one JSON document ({e})")
         return None
 
 
 def run(exe: Path, *args: str, code: int = 0) -> dict | None:
     cmd = [str(exe), *args, "--json", "--test-root", ROOT]
     res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=120)
-    print(f"$ omnicodec {' '.join(args)} --json -> exit {res.returncode}")
+    print(f"$ wickit {' '.join(args)} --json -> exit {res.returncode}")
     print(res.stdout[:1500])
     print(res.stderr[:1000])
-    expect(res.returncode == code, f"omnicodec {' '.join(args)}: exit {res.returncode}, expected {code}")
+    expect(res.returncode == code, f"wickit {' '.join(args)}: exit {res.returncode}, expected {code}")
     try:
         return json.loads(res.stdout)
     except json.JSONDecodeError as e:
-        expect(False, f"omnicodec {' '.join(args)}: stdout is not one JSON document ({e})")
+        expect(False, f"wickit {' '.join(args)}: stdout is not one JSON document ({e})")
         return None
 
 
-VERBS = {"OmniCodec.ConvertPng": "png", "OmniCodec.ConvertJpeg": "jpeg"}
+VERBS = {"WICKit.ConvertPng": "png", "WICKit.ConvertJpeg": "jpeg"}
 
 
 def verb_key(ext: str, verb: str) -> str:
@@ -219,7 +219,7 @@ def main() -> int:
         # 2. A module change follows.
         run(pkg_exe, "install", "--ext", "-.xpm")
         expect(not key_exists(CLASSES + r"\SystemFileAssociations\.xpm"), ".xpm removed: verbs and the keys created for them are gone")
-        expect(key_exists(verb_key(".pcx", "OmniCodec.ConvertPng")), ".pcx: verbs still there")
+        expect(key_exists(verb_key(".pcx", "WICKit.ConvertPng")), ".pcx: verbs still there")
         expect(key_exists(CLASSES + r"\SystemFileAssociations\.pcx\shell\other\command"), ".pcx: the other program's verb is untouched")
 
         # 3. The registered command, as Explorer runs it.
@@ -231,7 +231,7 @@ def main() -> int:
             expect(res.returncode == 0, f"{verb}: command exit {res.returncode}")
         expect((work / "sample.png").is_file() and (work / "sample.jpg").is_file(), "the verbs converted the BMP to PNG and JPEG")
         res = subprocess.run(
-            get_value(verb_key(".pcx", "OmniCodec.ConvertPng") + r"\command")[0].replace("%1", str(bmp)), capture_output=True, timeout=60)
+            get_value(verb_key(".pcx", "WICKit.ConvertPng") + r"\command")[0].replace("%1", str(bmp)), capture_output=True, timeout=60)
         expect((work / "sample (2).png").is_file(), "a second run does not overwrite: sample (2).png")
 
         # 4. uninstall --context-menu, then uninstall.
@@ -251,7 +251,7 @@ def main() -> int:
         run(pkg_exe, "runtime", "install", "--from", str(package), "--runtime-dir", str(rt))
         rt_conv = rt / "tools" / conv.name
         expect((rt_conv).is_file(), "runtime install: converter copied")
-        expect(get_value(verb_key(".tga", "OmniCodec.ConvertPng") + r"\command") == (f'"{rt_conv}" --to png "%1"', winreg.REG_SZ),
+        expect(get_value(verb_key(".tga", "WICKit.ConvertPng") + r"\command") == (f'"{rt_conv}" --to png "%1"', winreg.REG_SZ),
                "runtime install: the verbs run the runtime's converter")
         run(rt / "tools" / exe.name, "uninstall", "--all")
         expect(not key_exists(CLASSES + r"\SystemFileAssociations\.tga"), "uninstall --all: verbs gone")

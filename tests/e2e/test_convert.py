@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""omnicodec convert (docs/CLI_JSON.md "convert"): decode through WIC, encode with the Windows PNG / JPEG encoders.
+"""wickit convert (docs/CLI_JSON.md "convert"): decode through WIC, encode with the Windows PNG / JPEG encoders.
 
 Sources are generated here: PAM / PGM / PPM files (decoded by img_legacy loaded unregistered, --decoder-dll), and BMP / PNG
 files (decoded by Windows itself). The test checks:
@@ -11,7 +11,7 @@ files (decoded by Windows itself). The test checks:
   5. a file that cannot be decoded fails cleanly (ok false, exit 1, no output left), the others are still converted;
   6. bad arguments: exit 2.
 
-Usage: python -I test_convert.py <omnicodec.exe> <img_legacy.dll> <formats.toml> <work dir>
+Usage: python -I test_convert.py <wickit.exe> <img_legacy.dll> <formats.toml> <work dir>
 """
 
 from __future__ import annotations
@@ -132,7 +132,7 @@ def main() -> int:
     def convert(*args: str, code: int = 0) -> dict:
         cmd = [str(exe), "convert", *args, "--json"]
         res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=120)
-        print(f"$ omnicodec convert {' '.join(Path(a).name if os.sep in a else a for a in args)} -> exit {res.returncode}")
+        print(f"$ wickit convert {' '.join(Path(a).name if os.sep in a else a for a in args)} -> exit {res.returncode}")
         print(res.stdout[:1200])
         print(res.stderr[:600])
         expect(res.returncode == code, f"convert {args}: exit {res.returncode}, expected {code}")

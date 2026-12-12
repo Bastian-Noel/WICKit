@@ -12,14 +12,14 @@
 
 #include "raw/backends.h"
 #include "raw/container_meta.h"
-#include "omni/core/exif.h"
+#include "wickit/core/exif.h"
 
 namespace
 {
 // Smaller than the production limit so that the fuzzer explores instead of developing large images.
 constexpr uint64_t kFuzzMaxPixels = 4'000'000;
 
-void touch(const omni::ImageBuffer& image)
+void touch(const wickit::ImageBuffer& image)
 {
     volatile std::byte sink{};
     for (const auto b : image.pixels)
@@ -41,7 +41,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     {
         return 0;
     }
-    omni::StreamReader reader;
+    wickit::StreamReader reader;
     if (FAILED(reader.init(stream.get())))
     {
         return 0;
@@ -49,21 +49,21 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     // CR3 / RAF container parsers, reached without LibRaw accepting the file first; the result goes
     // through the core's rebuild like a WicFrame would do.
     {
-        omni::Backend::Metadata metadata;
-        if (omni::raw::readContainerMetadata(reader, metadata) == S_OK)
+        wickit::Backend::Metadata metadata;
+        if (wickit::raw::readContainerMetadata(reader, metadata) == S_OK)
         {
             std::vector<std::byte> block;
-            (void)omni::exif::rebuild(metadata.exif, {true, metadata.xmp}, block);
+            (void)wickit::exif::rebuild(metadata.exif, {true, metadata.xmp}, block);
         }
     }
-    auto backend = omni::raw::createAnyRawBackend();
+    auto backend = wickit::raw::createAnyRawBackend();
     if (FAILED(backend->open(reader)))
     {
         return 0;
     }
-    for (const auto kind : {omni::Backend::EmbeddedImage::Thumbnail, omni::Backend::EmbeddedImage::Preview})
+    for (const auto kind : {wickit::Backend::EmbeddedImage::Thumbnail, wickit::Backend::EmbeddedImage::Preview})
     {
-        omni::ImageBuffer thumb;
+        wickit::ImageBuffer thumb;
         if (SUCCEEDED(backend->embeddedImage(reader, kind, thumb)))
         {
             touch(thumb);
@@ -74,7 +74,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     {
         return 0;
     }
-    omni::ImageBuffer image;
+    wickit::ImageBuffer image;
     if (SUCCEEDED(backend->decodeFrame(reader, 0, image)))
     {
         touch(image);

@@ -81,7 +81,7 @@ Une panique dans resvg (bogue) traverse une fonction `extern "C"` : Rust ≥ 1.8
   (PDFium), `src/wic_image.cpp` (aperçus TIFF/JPEG par les décodeurs de Windows), `src/worker_client.cpp` +
   `worker/vector_worker.cpp` (protocole : `include/vector/worker_protocol.h`).
 - `core/external_tools` : recherche de Ghostscript ; `formats.toml` `requires_external` (lu par
-  `registration.cpp`, `check_formats.py`, `gen_formats_header.py`, `omnicodec`).
+  `registration.cpp`, `check_formats.py`, `gen_formats_header.py`, `wickit`).
 - Port overlay `ports/pdfium-binaries` (chromium/8206, sans V8 ni XFA, SHA-512 vérifié, x64 seulement).
 
 ### EPS
@@ -117,13 +117,13 @@ Une panique dans resvg (bogue) traverse une fonction `extern "C"` : Rust ≥ 1.8
   laissés sur place quand le job est tué).
 - Le PNG (≤ W×H×4 + marge, sinon arrêt) est décodé par le décodeur PNG de Windows dans le worker ; la DLL ne
   reçoit que du BGRA de la taille demandée (vérifiée).
-- **Recherche de Ghostscript** (`core/external_tools`) : `OMNICODEC_GHOSTSCRIPT` (chemin complet, ou `none`),
+- **Recherche de Ghostscript** (`core/external_tools`) : `WICKIT_GHOSTSCRIPT` (chemin complet, ou `none`),
   puis `<modules>\ghostscript\bin\gswin64c.exe`, puis `Software\GPL Ghostscript\<version>` (HKCU puis HKLM,
   valeur `GS_DLL`, version ≥ 10, la plus récente d'abord). Chemins `X:\…` seulement (pas d'UNC : pas de réseau).
   Dans un processus élevé ou SYSTEM : ni variable d'environnement (sauf `none`) ni HKCU (voir `DECISIONS.md`).
 - Testé avec Ghostscript **10.07.0** seulement (machine de développement). Les versions < 10 sont ignorées.
   Les premières 10.x ont des failles connues contournant `-dSAFER` (par ex. CVE-2023-36664, corrigée en 10.01.2 ;
-  CVE-2024-29510, en 10.03.1) : le job limite les dégâts mais `omnicodec doctor`/`fetch` devraient exiger une
+  CVE-2024-29510, en 10.03.1) : le job limite les dégâts mais `wickit doctor`/`fetch` devraient exiger une
   version récente (non fait : le minimum reste 10).
 
 ### AI
@@ -220,9 +220,9 @@ Conséquences : petits SVG (icônes 16–48 px) rendus à leur taille : miniatur
 
 ## Décodeur SVG de Windows
 
-`omniprobe --list-decoders` (Windows 11 26300, machine de développement) : **aucun décodeur WIC SVG** (14 décodeurs :
+`wickitprobe --list-decoders` (Windows 11 26300, machine de développement) : **aucun décodeur WIC SVG** (14 décodeurs :
 BMP, GIF, ICO, CUR, JPEG, PNG, TIFF, DNG, WMPhoto, DDS, HEIF, WebP, Raw, JPEG XL). `vector.e2e` le confirme
-(`omniprobe` en mode système échoue sur un SVG). `.svg`/`.svgz` sont donc cochés par défaut
+(`wickitprobe` en mode système échoue sur un SVG). `.svg`/`.svgz` sont donc cochés par défaut
 (`core/wic_inventory`) ; `vector.registration.e2e` vérifie que l'annonce suit ce que fait WIC.
 Remarque : l'Explorateur de Windows 11 n'affiche pas de miniature SVG sans extension tierce ; un logiciel tiers
 (PowerToys, Inkscape…) peut fournir son propre `IThumbnailProvider` pour `.svg` : non détecté par

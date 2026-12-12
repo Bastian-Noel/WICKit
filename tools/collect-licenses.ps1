@@ -83,12 +83,12 @@ foreach ($f in 'LICENSE', 'THIRD_PARTY_NOTICES.md') {
     Copy-Item (Join-Path $Root $f) (Join-Path $Destination $f) -Force
 }
 # Texts of the licences cited by name in THIRD_PARTY_NOTICES.md that no port ships (GPL-3.0 of the project itself).
-Copy-Item (Join-Path $Root 'LICENSE') (Join-Path $out 'OmniCodec-GPL-3.0.txt') -Force
+Copy-Item (Join-Path $Root 'LICENSE') (Join-Path $out 'WICKit-GPL-3.0.txt') -Force
 
 $header = @(
-    'OmniCodec - licences of the bundled third-party components',
-    'OmniCodec itself: GPL-3.0-or-later (see ..\LICENSE). Notices: ..\THIRD_PARTY_NOTICES.md. Analysis: docs/LICENSING.md.',
-    'Source code of OmniCodec and of the modified ports (libheif, ffmpeg, libraw, resvg, libflif): see the repository.',
+    'WICKit - licences of the bundled third-party components',
+    'WICKit itself: GPL-3.0-or-later (see ..\LICENSE). Notices: ..\THIRD_PARTY_NOTICES.md. Analysis: docs/LICENSING.md.',
+    'Source code of WICKit and of the modified ports (libheif, ffmpeg, libraw, resvg, libflif): see the repository.',
     '',
     ('{0,-18} {1,-70} {2}' -f 'component', 'licence', 'files')
 )

@@ -1,8 +1,8 @@
-# OmniCodec — format table (single source of truth).
+# WICKit — format table (single source of truth).
 #
 # Every extension belongs to exactly one module; tools/check_formats.py enforces it.
 # Consumers: CMake (module list), tools/gen_installer.py, tools/gen_ffmpeg_config.py,
-# DllRegisterServer of each module (registration data), omnicodec doctor.
+# DllRegisterServer of each module (registration data), wickit doctor.
 #
 # Fields of [[format]]:
 #   id          unique identifier (lowercase)
@@ -22,7 +22,7 @@
 #               signature shared with a format Windows already decodes, e.g. TIFF).
 #   demuxer     FFmpeg demuxer (video module, used by gen_ffmpeg_config.py)
 #   overlap     optional note: another Windows component may already claim the format
-#               (checked by the installer conflict page and by `omnicodec doctor`)
+#               (checked by the installer conflict page and by `wickit doctor`)
 #   pixel_formats  WIC decoders: pixel formats CopyPixels may return, registered under
 #               CLSID\{decoder}\Formats. Values: bgra8, rgba16, rgbahalf, rgbafloat. Default ["bgra8"].
 #   implemented  WIC decoders: false while the module DLL has no decoder for the format
@@ -30,7 +30,7 @@
 #   requires_any WIC decoders: files (DLL or EXE) of which at least one must sit next to the module DLL.
 #   requires_external  WIC decoders: components installed separately that the decoder needs, all of
 #               them (known: "ghostscript", see core/external_tools.h). Without them the format is
-#               neither selected nor registered, and `omnicodec doctor` says why.
+#               neither selected nor registered, and `wickit doctor` says why.
 #   icon        logo of the format in the icon pack (assets/icons/ico/<icon>.ico, docs/WINDOWS_INTEGRATION.md
 #               §6.4): applies to every extension of the format. Absent: no icon (video, and the formats
 #               Windows already draws: jpeg, png).
@@ -40,7 +40,7 @@
 
 schema_version = 1
 
-# WIC "Vendor" value of every OmniCodec decoder (generated once, never change it).
+# WIC "Vendor" value of every WICKit decoder (generated once, never change it).
 vendor = "{60CDB242-5405-4F9F-B902-18015D2277A5}"
 
 # ---------------------------------------------------------------------------
@@ -50,55 +50,55 @@ vendor = "{60CDB242-5405-4F9F-B902-18015D2277A5}"
 [modules.legacy]
 dll = "img_legacy.dll"
 handler = "wic"
-option = "OMNI_MODULE_LEGACY"
+option = "WICKIT_MODULE_LEGACY"
 milestone = 1
 
 [modules.web]
 dll = "img_web.dll"
 handler = "wic"
-option = "OMNI_MODULE_WEB"
+option = "WICKIT_MODULE_WEB"
 milestone = 1
 
 [modules.heif]
 dll = "img_heif.dll"
 handler = "wic"
-option = "OMNI_MODULE_HEIF"
+option = "WICKIT_MODULE_HEIF"
 milestone = 2
 
 [modules.raw]
 dll = "img_raw.dll"
 handler = "wic"
-option = "OMNI_MODULE_RAW"
+option = "WICKIT_MODULE_RAW"
 milestone = 2
 
 [modules.pro]
 dll = "img_pro.dll"
 handler = "wic"
-option = "OMNI_MODULE_PRO"
+option = "WICKIT_MODULE_PRO"
 milestone = 2
 
 [modules.layers]
 dll = "img_layers.dll"
 handler = "wic"
-option = "OMNI_MODULE_LAYERS"
+option = "WICKIT_MODULE_LAYERS"
 milestone = 4
 
 [modules.vector]
 dll = "img_vector.dll"
 handler = "wic"
-option = "OMNI_MODULE_VECTOR"
+option = "WICKIT_MODULE_VECTOR"
 milestone = 4
 
 [modules.video]
 dll = "video.dll"
 handler = "shell"
-option = "OMNI_MODULE_VIDEO"
+option = "WICKIT_MODULE_VIDEO"
 milestone = 3
 
 [modules.video_pro]
 dll = "video_pro.dll"
 handler = "shell"
-option = "OMNI_MODULE_VIDEO_PRO"
+option = "WICKIT_MODULE_VIDEO_PRO"
 milestone = 4
 
 # ---------------------------------------------------------------------------
@@ -109,8 +109,8 @@ milestone = 4
 id = "tga"
 name = "Truevision TGA"
 module = "legacy"
-clsid = "{449A39E2-CED0-4580-AE83-132827A6B231}"      # decoder CLSID (OmniCodec)
-container = "{D8153A05-F53C-4DEF-97BE-4973BA457589}"  # container format GUID (OmniCodec)
+clsid = "{449A39E2-CED0-4580-AE83-132827A6B231}"      # decoder CLSID (WICKit)
+container = "{D8153A05-F53C-4DEF-97BE-4973BA457589}"  # container format GUID (WICKit)
 extensions = [".tga", ".icb", ".vda", ".vst"]
 mime = ["image/x-tga"]
 kind = "picture"
@@ -139,8 +139,8 @@ patterns = [
 id = "pcx"
 name = "ZSoft PCX"
 module = "legacy"
-clsid = "{EF9A06B9-8259-43B4-957A-CC3CCF9F642A}"      # decoder CLSID (OmniCodec)
-container = "{DAC8A3EA-37CB-4142-A5E8-1EE5AD3EE014}"  # container format GUID (OmniCodec)
+clsid = "{EF9A06B9-8259-43B4-957A-CC3CCF9F642A}"      # decoder CLSID (WICKit)
+container = "{DAC8A3EA-37CB-4142-A5E8-1EE5AD3EE014}"  # container format GUID (WICKit)
 extensions = [".pcx"]
 mime = ["image/vnd.zbrush.pcx", "image/x-pcx"]
 kind = "picture"
@@ -153,8 +153,8 @@ patterns = [{ position = 0, pattern = "0A000000", mask = "FFF8FEF0" }]
 id = "xpm"
 name = "X PixMap"
 module = "legacy"
-clsid = "{AC0703C0-FF9E-4BE2-8424-03970A395069}"      # decoder CLSID (OmniCodec)
-container = "{3E648185-EC36-4E9D-BED0-2F1EC2D28E81}"  # container format GUID (OmniCodec)
+clsid = "{AC0703C0-FF9E-4BE2-8424-03970A395069}"      # decoder CLSID (WICKit)
+container = "{3E648185-EC36-4E9D-BED0-2F1EC2D28E81}"  # container format GUID (WICKit)
 extensions = [".xpm"]
 mime = ["image/x-xpixmap"]
 kind = "picture"
@@ -166,8 +166,8 @@ patterns = [{ position = 0, pattern = "2F2A2058504D202A2F" }]  # "/* XPM */"
 id = "pbm"
 name = "Portable Bitmap"
 module = "legacy"
-clsid = "{496ACE4C-AACB-4398-ACD4-143C976A0CF3}"      # decoder CLSID (OmniCodec)
-container = "{8C8FD8FD-1AF4-4F38-9F47-11F73469C792}"  # container format GUID (OmniCodec)
+clsid = "{496ACE4C-AACB-4398-ACD4-143C976A0CF3}"      # decoder CLSID (WICKit)
+container = "{8C8FD8FD-1AF4-4F38-9F47-11F73469C792}"  # container format GUID (WICKit)
 extensions = [".pbm"]
 mime = ["image/x-portable-bitmap"]
 kind = "picture"
@@ -179,8 +179,8 @@ patterns = [{ position = 0, pattern = "5031" }, { position = 0, pattern = "5034"
 id = "pgm"
 name = "Portable Graymap"
 module = "legacy"
-clsid = "{5E71D708-E1A2-4803-B2D8-CE5D25D80517}"      # decoder CLSID (OmniCodec)
-container = "{C7710608-5634-485D-B18D-F37691EC72E2}"  # container format GUID (OmniCodec)
+clsid = "{5E71D708-E1A2-4803-B2D8-CE5D25D80517}"      # decoder CLSID (WICKit)
+container = "{C7710608-5634-485D-B18D-F37691EC72E2}"  # container format GUID (WICKit)
 extensions = [".pgm"]
 mime = ["image/x-portable-graymap"]
 kind = "picture"
@@ -193,8 +193,8 @@ patterns = [{ position = 0, pattern = "5032" }, { position = 0, pattern = "5035"
 id = "ppm"
 name = "Portable Pixmap"
 module = "legacy"
-clsid = "{B2BAA561-0298-42ED-A7B0-F53CBB87E53D}"      # decoder CLSID (OmniCodec)
-container = "{B692E011-0FBD-4FF3-90C1-1A180D48F813}"  # container format GUID (OmniCodec)
+clsid = "{B2BAA561-0298-42ED-A7B0-F53CBB87E53D}"      # decoder CLSID (WICKit)
+container = "{B692E011-0FBD-4FF3-90C1-1A180D48F813}"  # container format GUID (WICKit)
 extensions = [".ppm", ".pnm"]
 mime = ["image/x-portable-pixmap", "image/x-portable-anymap"]
 kind = "picture"
@@ -207,8 +207,8 @@ patterns = [{ position = 0, pattern = "5033" }, { position = 0, pattern = "5036"
 id = "pam"
 name = "Portable Arbitrary Map"
 module = "legacy"
-clsid = "{F050FA64-3E86-490E-A8C8-D751DC727AF6}"      # decoder CLSID (OmniCodec)
-container = "{95E1645D-B882-4EBC-913E-3E150A9E009A}"  # container format GUID (OmniCodec)
+clsid = "{F050FA64-3E86-490E-A8C8-D751DC727AF6}"      # decoder CLSID (WICKit)
+container = "{95E1645D-B882-4EBC-913E-3E150A9E009A}"  # container format GUID (WICKit)
 extensions = [".pam"]
 mime = ["image/x-portable-arbitrarymap"]
 kind = "picture"
@@ -225,8 +225,8 @@ patterns = [{ position = 0, pattern = "50370A" }]  # "P7\n"
 id = "webp"
 name = "WebP"
 module = "web"
-clsid = "{5FB3B454-F660-4222-B41F-E932B1073F27}"      # decoder CLSID (OmniCodec)
-container = "{12BCE55C-27A9-4C1F-ABD4-24194D2565E0}"  # container format GUID (OmniCodec)
+clsid = "{5FB3B454-F660-4222-B41F-E932B1073F27}"      # decoder CLSID (WICKit)
+container = "{12BCE55C-27A9-4C1F-ABD4-24194D2565E0}"  # container format GUID (WICKit)
 extensions = [".webp"]
 mime = ["image/webp"]
 kind = "picture"
@@ -240,8 +240,8 @@ animation = true
 id = "jxl"
 name = "JPEG XL"
 module = "web"
-clsid = "{B483178A-E195-42A9-89CD-35CF3F7F8B02}"      # decoder CLSID (OmniCodec)
-container = "{C9AF1F8D-39EB-4FD8-A320-593C42FABC8D}"  # container format GUID (OmniCodec)
+clsid = "{B483178A-E195-42A9-89CD-35CF3F7F8B02}"      # decoder CLSID (WICKit)
+container = "{C9AF1F8D-39EB-4FD8-A320-593C42FABC8D}"  # container format GUID (WICKit)
 extensions = [".jxl"]
 mime = ["image/jxl"]
 kind = "picture"
@@ -259,8 +259,8 @@ animation = true
 id = "flif"
 name = "Free Lossless Image Format"
 module = "web"
-clsid = "{B66B7CF6-A964-40F5-A055-FE81F9F46B49}"      # decoder CLSID (OmniCodec)
-container = "{D5C04C41-32B9-4470-9F70-78DEC3E687EB}"  # container format GUID (OmniCodec)
+clsid = "{B66B7CF6-A964-40F5-A055-FE81F9F46B49}"      # decoder CLSID (WICKit)
+container = "{D5C04C41-32B9-4470-9F70-78DEC3E687EB}"  # container format GUID (WICKit)
 extensions = [".flif"]
 mime = ["image/flif"]
 kind = "picture"
@@ -280,8 +280,8 @@ animation = true
 id = "heic"
 name = "HEIC (HEVC in HEIF)"
 module = "heif"
-clsid = "{50C4C1C9-D2D9-4B2A-AB6A-18012A303137}"      # decoder CLSID (OmniCodec)
-container = "{A23393E2-D4A6-499A-BC7C-3B19023B6E2A}"  # container format GUID (OmniCodec)
+clsid = "{50C4C1C9-D2D9-4B2A-AB6A-18012A303137}"      # decoder CLSID (WICKit)
+container = "{A23393E2-D4A6-499A-BC7C-3B19023B6E2A}"  # container format GUID (WICKit)
 extensions = [".heic", ".hif"]
 mime = ["image/heic", "image/heic-sequence"]
 kind = "picture"
@@ -301,8 +301,8 @@ requires_any = ["heif-ffmpegdec.dll"]  # HEVC decoder plugin (CLAUDE.md §3.3)
 id = "heif"
 name = "HEIF (generic)"
 module = "heif"
-clsid = "{CE74176B-BBAB-438D-BF85-2CDF2ED33ED3}"      # decoder CLSID (OmniCodec)
-container = "{964FC671-4F8E-4B4E-A73C-A29BED8EA4E2}"  # container format GUID (OmniCodec)
+clsid = "{CE74176B-BBAB-438D-BF85-2CDF2ED33ED3}"      # decoder CLSID (WICKit)
+container = "{964FC671-4F8E-4B4E-A73C-A29BED8EA4E2}"  # container format GUID (WICKit)
 extensions = [".heif"]
 mime = ["image/heif", "image/heif-sequence"]
 kind = "picture"
@@ -320,8 +320,8 @@ requires_any = ["heif-ffmpegdec.dll"]  # HEVC decoder plugin (CLAUDE.md §3.3)
 id = "avif"
 name = "AVIF"
 module = "heif"
-clsid = "{479BD09D-0CAA-4775-9F2A-D95DC1123E0A}"      # decoder CLSID (OmniCodec)
-container = "{4FFE4565-2976-431A-B70A-CC76FFB9D0DE}"  # container format GUID (OmniCodec)
+clsid = "{479BD09D-0CAA-4775-9F2A-D95DC1123E0A}"      # decoder CLSID (WICKit)
+container = "{4FFE4565-2976-431A-B70A-CC76FFB9D0DE}"  # container format GUID (WICKit)
 extensions = [".avif"]
 mime = ["image/avif"]
 kind = "picture"
@@ -338,8 +338,8 @@ pixel_formats = ["bgra8", "rgba16"]
 id = "bpg"
 name = "Better Portable Graphics"
 module = "heif"
-clsid = "{25EE8B22-E2E9-46A5-A664-ACE668F6A67B}"      # decoder CLSID (OmniCodec)
-container = "{214DD562-C792-4ACF-9E9C-29D22F7CBC24}"  # container format GUID (OmniCodec)
+clsid = "{25EE8B22-E2E9-46A5-A664-ACE668F6A67B}"      # decoder CLSID (WICKit)
+container = "{214DD562-C792-4ACF-9E9C-29D22F7CBC24}"  # container format GUID (WICKit)
 extensions = [".bpg"]
 mime = ["image/bpg"]
 kind = "picture"
@@ -358,8 +358,8 @@ requires_any = ["heif-ffmpegdec.dll"]  # HEVC decoder plugin (CLAUDE.md §3.3, d
 id = "raw_canon"
 name = "Canon RAW (CR2, CR3, CRW)"
 module = "raw"
-clsid = "{76071C06-1D91-424B-830D-C5E62AD8763A}"      # decoder CLSID (OmniCodec)
-container = "{49AE617A-AF52-45A1-9334-2B87D38335E2}"  # container format GUID (OmniCodec)
+clsid = "{76071C06-1D91-424B-830D-C5E62AD8763A}"      # decoder CLSID (WICKit)
+container = "{49AE617A-AF52-45A1-9334-2B87D38335E2}"  # container format GUID (WICKit)
 extensions = [".cr2", ".cr3", ".crw"]
 mime = ["image/x-canon-cr2", "image/x-canon-cr3", "image/x-canon-crw"]
 kind = "picture"
@@ -377,8 +377,8 @@ patterns = [
 id = "raw_nikon"
 name = "Nikon RAW (NEF, NRW)"
 module = "raw"
-clsid = "{13DAD0B9-0499-48B1-BD80-31BE2192E76E}"      # decoder CLSID (OmniCodec)
-container = "{32F1E54E-9709-471C-8228-E8156AF5EE32}"  # container format GUID (OmniCodec)
+clsid = "{13DAD0B9-0499-48B1-BD80-31BE2192E76E}"      # decoder CLSID (WICKit)
+container = "{32F1E54E-9709-471C-8228-E8156AF5EE32}"  # container format GUID (WICKit)
 extensions = [".nef", ".nrw"]
 mime = ["image/x-nikon-nef", "image/x-nikon-nrw"]
 kind = "picture"
@@ -395,8 +395,8 @@ patterns = [
 id = "raw_sony"
 name = "Sony RAW (ARW, SRF, SR2)"
 module = "raw"
-clsid = "{F2F8FF05-1DA7-4DB3-BC15-C786A7CA46CB}"      # decoder CLSID (OmniCodec)
-container = "{EB62EE01-B815-49C8-BE1F-C8AFFFBEA95B}"  # container format GUID (OmniCodec)
+clsid = "{F2F8FF05-1DA7-4DB3-BC15-C786A7CA46CB}"      # decoder CLSID (WICKit)
+container = "{EB62EE01-B815-49C8-BE1F-C8AFFFBEA95B}"  # container format GUID (WICKit)
 extensions = [".arw", ".srf", ".sr2"]
 mime = ["image/x-sony-arw", "image/x-sony-srf", "image/x-sony-sr2"]
 kind = "picture"
@@ -413,8 +413,8 @@ patterns = [
 id = "raw_olympus"
 name = "Olympus RAW (ORF)"
 module = "raw"
-clsid = "{B6C1F211-9CEA-4914-8E91-861548785093}"      # decoder CLSID (OmniCodec)
-container = "{2259EC85-24AA-484C-B617-C1E82D4BF10C}"  # container format GUID (OmniCodec)
+clsid = "{B6C1F211-9CEA-4914-8E91-861548785093}"      # decoder CLSID (WICKit)
+container = "{2259EC85-24AA-484C-B617-C1E82D4BF10C}"  # container format GUID (WICKit)
 extensions = [".orf"]
 mime = ["image/x-olympus-orf"]
 kind = "picture"
@@ -432,8 +432,8 @@ patterns = [
 id = "raw_fuji"
 name = "Fujifilm RAW (RAF)"
 module = "raw"
-clsid = "{25BDF665-783E-4301-ACDE-C5F5400D44CC}"      # decoder CLSID (OmniCodec)
-container = "{9A5A419A-DB53-4B91-A5E4-6F0246A9A1B7}"  # container format GUID (OmniCodec)
+clsid = "{25BDF665-783E-4301-ACDE-C5F5400D44CC}"      # decoder CLSID (WICKit)
+container = "{9A5A419A-DB53-4B91-A5E4-6F0246A9A1B7}"  # container format GUID (WICKit)
 extensions = [".raf"]
 mime = ["image/x-fuji-raf"]
 kind = "picture"
@@ -447,8 +447,8 @@ patterns = [{ position = 0, pattern = "46554A4946494C4D4343442D524157" }]  # FUJ
 id = "raw_dng"
 name = "Adobe DNG"
 module = "raw"
-clsid = "{76ADBF2D-B1FE-4EAB-A4B4-EB431EC6AC61}"      # decoder CLSID (OmniCodec)
-container = "{9EB6A9CB-9AB5-4B46-8AB6-6EDF76CF7B02}"  # container format GUID (OmniCodec)
+clsid = "{76ADBF2D-B1FE-4EAB-A4B4-EB431EC6AC61}"      # decoder CLSID (WICKit)
+container = "{9EB6A9CB-9AB5-4B46-8AB6-6EDF76CF7B02}"  # container format GUID (WICKit)
 extensions = [".dng"]
 mime = ["image/x-adobe-dng"]
 kind = "picture"
@@ -468,8 +468,8 @@ patterns = [
 id = "raw_panasonic"
 name = "Panasonic / Leica RAW (RW2, RWL)"
 module = "raw"
-clsid = "{2F85D1E4-AB27-48BC-8432-42E437693180}"      # decoder CLSID (OmniCodec)
-container = "{2042B87B-630F-4420-9D94-C4F75F72D9EC}"  # container format GUID (OmniCodec)
+clsid = "{2F85D1E4-AB27-48BC-8432-42E437693180}"      # decoder CLSID (WICKit)
+container = "{2042B87B-630F-4420-9D94-C4F75F72D9EC}"  # container format GUID (WICKit)
 extensions = [".rw2", ".rwl"]
 mime = ["image/x-panasonic-rw2", "image/x-leica-rwl"]
 kind = "picture"
@@ -483,8 +483,8 @@ patterns = [{ position = 0, pattern = "49495500" }]
 id = "raw_pentax"
 name = "Pentax RAW (PEF)"
 module = "raw"
-clsid = "{6B55F842-D701-4F0C-8730-35182FF07E80}"      # decoder CLSID (OmniCodec)
-container = "{D2879A4C-756B-40F5-A110-562823CE6217}"  # container format GUID (OmniCodec)
+clsid = "{6B55F842-D701-4F0C-8730-35182FF07E80}"      # decoder CLSID (WICKit)
+container = "{D2879A4C-756B-40F5-A110-562823CE6217}"  # container format GUID (WICKit)
 extensions = [".pef"]
 mime = ["image/x-pentax-pef"]
 kind = "picture"
@@ -501,8 +501,8 @@ patterns = [
 id = "raw_sigma"
 name = "Sigma / Foveon RAW (X3F)"
 module = "raw"
-clsid = "{03B5FDBF-0772-4291-8903-0B534F62BBF4}"      # decoder CLSID (OmniCodec)
-container = "{CE2C3954-ABC9-4A3C-A840-5B0D0C07D73A}"  # container format GUID (OmniCodec)
+clsid = "{03B5FDBF-0772-4291-8903-0B534F62BBF4}"      # decoder CLSID (WICKit)
+container = "{CE2C3954-ABC9-4A3C-A840-5B0D0C07D73A}"  # container format GUID (WICKit)
 extensions = [".x3f"]
 mime = ["image/x-sigma-x3f"]
 kind = "picture"
@@ -518,8 +518,8 @@ patterns = [{ position = 0, pattern = "464F5662" }]  # "FOVb"
 id = "raw_other"
 name = "Other RAW (SRW, 3FR, MEF, MOS, ERF, KDC, DCR, IIQ)"
 module = "raw"
-clsid = "{7B572849-0199-4BA4-9A47-FD7B4C7BF5D8}"      # decoder CLSID (OmniCodec)
-container = "{63EDC7FE-4514-437B-878A-CB804FC25DA1}"  # container format GUID (OmniCodec)
+clsid = "{7B572849-0199-4BA4-9A47-FD7B4C7BF5D8}"      # decoder CLSID (WICKit)
+container = "{63EDC7FE-4514-437B-878A-CB804FC25DA1}"  # container format GUID (WICKit)
 extensions = [".srw", ".3fr", ".mef", ".mos", ".erf", ".kdc", ".dcr", ".iiq"]
 mime = ["image/x-dcraw"]
 kind = "picture"
@@ -540,8 +540,8 @@ patterns = [
 id = "exr"
 name = "OpenEXR"
 module = "pro"
-clsid = "{E83B144E-0362-4571-8C6A-FB839BC1711A}"      # decoder CLSID (OmniCodec)
-container = "{5446338D-55F8-478F-B316-DF12ED8BEDF5}"  # container format GUID (OmniCodec)
+clsid = "{E83B144E-0362-4571-8C6A-FB839BC1711A}"      # decoder CLSID (WICKit)
+container = "{5446338D-55F8-478F-B316-DF12ED8BEDF5}"  # container format GUID (WICKit)
 extensions = [".exr"]
 mime = ["image/x-exr"]
 kind = "picture"
@@ -554,8 +554,8 @@ pixel_formats = ["rgbahalf", "rgbafloat"]
 id = "jp2"
 name = "JPEG 2000 (JP2, JPF, JPX)"
 module = "pro"
-clsid = "{DB903DF8-3448-406A-9710-7A653C995282}"      # decoder CLSID (OmniCodec)
-container = "{FA373248-D289-4578-A978-4CE114B5AE7F}"  # container format GUID (OmniCodec)
+clsid = "{DB903DF8-3448-406A-9710-7A653C995282}"      # decoder CLSID (WICKit)
+container = "{FA373248-D289-4578-A978-4CE114B5AE7F}"  # container format GUID (WICKit)
 extensions = [".jp2", ".jpf", ".jpx"]
 mime = ["image/jp2", "image/jpx"]
 kind = "picture"
@@ -568,8 +568,8 @@ pixel_formats = ["bgra8", "rgba16"]
 id = "j2k"
 name = "JPEG 2000 codestream (J2K, J2C, JHC)"
 module = "pro"
-clsid = "{4401BFF3-8B83-44F9-851B-7C2034C293B6}"      # decoder CLSID (OmniCodec)
-container = "{755B7287-92F6-4F40-94CE-A6E2F581DEB4}"  # container format GUID (OmniCodec)
+clsid = "{4401BFF3-8B83-44F9-851B-7C2034C293B6}"      # decoder CLSID (WICKit)
+container = "{755B7287-92F6-4F40-94CE-A6E2F581DEB4}"  # container format GUID (WICKit)
 extensions = [".j2k", ".j2c", ".jpc", ".jhc"]
 mime = ["image/x-jp2-codestream"]
 kind = "picture"
@@ -582,8 +582,8 @@ pixel_formats = ["bgra8", "rgba16"]
 id = "dpx"
 name = "Digital Picture Exchange"
 module = "pro"
-clsid = "{11676CB8-B2D3-4F56-AF4E-24DAB06BA258}"      # decoder CLSID (OmniCodec)
-container = "{E8DD758D-2744-43F3-BF38-4945304AB0BB}"  # container format GUID (OmniCodec)
+clsid = "{11676CB8-B2D3-4F56-AF4E-24DAB06BA258}"      # decoder CLSID (WICKit)
+container = "{E8DD758D-2744-43F3-BF38-4945304AB0BB}"  # container format GUID (WICKit)
 extensions = [".dpx"]
 mime = ["image/x-dpx"]
 kind = "picture"
@@ -596,8 +596,8 @@ pixel_formats = ["bgra8", "rgba16"]
 id = "hdr"
 name = "Radiance HDR (RGBE)"
 module = "pro"
-clsid = "{1FACAF92-DF39-42CD-B3AF-E235B23A4E5E}"      # decoder CLSID (OmniCodec)
-container = "{3B819547-E414-4D55-99B2-198BD92CD42F}"  # container format GUID (OmniCodec)
+clsid = "{1FACAF92-DF39-42CD-B3AF-E235B23A4E5E}"      # decoder CLSID (WICKit)
+container = "{3B819547-E414-4D55-99B2-198BD92CD42F}"  # container format GUID (WICKit)
 extensions = [".hdr", ".rgbe", ".pic"]
 mime = ["image/vnd.radiance"]
 kind = "picture"
@@ -617,8 +617,8 @@ pixel_formats = ["rgbafloat"]
 id = "psd"
 name = "Adobe Photoshop (PSD, PSB)"
 module = "layers"
-clsid = "{FF7F5D22-09EB-4A49-9DCE-B057AB28FF25}"      # decoder CLSID (OmniCodec)
-container = "{6030F299-0D42-4530-86E1-DEFC5D96D2F6}"  # container format GUID (OmniCodec)
+clsid = "{FF7F5D22-09EB-4A49-9DCE-B057AB28FF25}"      # decoder CLSID (WICKit)
+container = "{6030F299-0D42-4530-86E1-DEFC5D96D2F6}"  # container format GUID (WICKit)
 extensions = [".psd", ".psb"]
 mime = ["image/vnd.adobe.photoshop"]
 kind = "picture"
@@ -632,8 +632,8 @@ pixel_formats = ["bgra8", "rgba16", "rgbafloat"]
 id = "xcf"
 name = "GIMP XCF"
 module = "layers"
-clsid = "{ECA56779-6EAD-4551-A3D0-BF56159A8819}"      # decoder CLSID (OmniCodec)
-container = "{318F5B8D-DC9B-49A1-837E-1BC80F78BCF9}"  # container format GUID (OmniCodec)
+clsid = "{ECA56779-6EAD-4551-A3D0-BF56159A8819}"      # decoder CLSID (WICKit)
+container = "{318F5B8D-DC9B-49A1-837E-1BC80F78BCF9}"  # container format GUID (WICKit)
 extensions = [".xcf"]
 mime = ["image/x-xcf"]
 kind = "picture"
@@ -646,8 +646,8 @@ pixel_formats = ["bgra8", "rgba16", "rgbahalf", "rgbafloat"]
 id = "kra"
 name = "Krita"
 module = "layers"
-clsid = "{F1D7371F-BB07-489D-B736-C0F5D9634065}"      # decoder CLSID (OmniCodec)
-container = "{30C24350-3AA2-4B60-8010-1C3A98DC1ED8}"  # container format GUID (OmniCodec)
+clsid = "{F1D7371F-BB07-489D-B736-C0F5D9634065}"      # decoder CLSID (WICKit)
+container = "{30C24350-3AA2-4B60-8010-1C3A98DC1ED8}"  # container format GUID (WICKit)
 extensions = [".kra"]
 mime = ["application/x-krita"]
 kind = "picture"
@@ -661,8 +661,8 @@ pixel_formats = ["bgra8", "rgba16"]
 id = "ora"
 name = "OpenRaster"
 module = "layers"
-clsid = "{A04CE887-A1B4-4758-A01D-C55C42B0FA2C}"      # decoder CLSID (OmniCodec)
-container = "{71475AB2-1DFF-4655-A5D6-54DFDE917F3D}"  # container format GUID (OmniCodec)
+clsid = "{A04CE887-A1B4-4758-A01D-C55C42B0FA2C}"      # decoder CLSID (WICKit)
+container = "{71475AB2-1DFF-4655-A5D6-54DFDE917F3D}"  # container format GUID (WICKit)
 extensions = [".ora"]
 mime = ["image/openraster"]
 kind = "picture"
@@ -680,8 +680,8 @@ pixel_formats = ["bgra8", "rgba16"]
 id = "svg"
 name = "Scalable Vector Graphics"
 module = "vector"
-clsid = "{89245396-A27D-43EB-B20E-0EF6D2AEBE33}"      # decoder CLSID (OmniCodec)
-container = "{67BAB00F-E814-4986-8DC8-2CB81225C09A}"  # container format GUID (OmniCodec)
+clsid = "{89245396-A27D-43EB-B20E-0EF6D2AEBE33}"      # decoder CLSID (WICKit)
+container = "{67BAB00F-E814-4986-8DC8-2CB81225C09A}"  # container format GUID (WICKit)
 extensions = [".svg", ".svgz"]
 mime = ["image/svg+xml"]
 kind = "picture"
@@ -704,8 +704,8 @@ patterns = [
 id = "eps"
 name = "Encapsulated PostScript"
 module = "vector"
-clsid = "{CF33F660-5BA8-444F-A0A2-D0388307D207}"      # decoder CLSID (OmniCodec)
-container = "{DD549472-5D3E-466A-91A7-1160FA0C3F36}"  # container format GUID (OmniCodec)
+clsid = "{CF33F660-5BA8-444F-A0A2-D0388307D207}"      # decoder CLSID (WICKit)
+container = "{DD549472-5D3E-466A-91A7-1160FA0C3F36}"  # container format GUID (WICKit)
 extensions = [".eps", ".epsf", ".epsi"]
 mime = ["application/postscript", "image/x-eps"]
 kind = "picture"
@@ -726,8 +726,8 @@ requires_external = ["ghostscript"]
 id = "ai"
 name = "Adobe Illustrator"
 module = "vector"
-clsid = "{79ED74EA-EC89-48C9-AF84-6C03E4518BCF}"      # decoder CLSID (OmniCodec)
-container = "{142857D6-6AA4-496B-A0FC-9E82BC8C9AE0}"  # container format GUID (OmniCodec)
+clsid = "{79ED74EA-EC89-48C9-AF84-6C03E4518BCF}"      # decoder CLSID (WICKit)
+container = "{142857D6-6AA4-496B-A0FC-9E82BC8C9AE0}"  # container format GUID (WICKit)
 extensions = [".ai"]
 mime = ["application/illustrator"]
 kind = "picture"

@@ -8,7 +8,7 @@ Conséquences : VS 2022 17.10 ou plus récent requis. Le code COM reste sur des 
 
 ## 2026-12-09 — Un module n'est compilé (et ses dépendances vcpkg installées) que si ses sources existent
 Contexte : les presets `release`/`full` activent des modules pas encore écrits ; activer leur *feature* vcpkg ferait télécharger et compiler libheif, libjxl, etc. pour rien.
-Décision : `cmake/OmniOptions.cmake` n'active la feature vcpkg d'un module (et `add_subdirectory`) que si l'option est ON **et** `modules/<nom>/CMakeLists.txt` existe. Les modules activés mais absents sont listés à la configuration (« modules not written »).
+Décision : `cmake/WickitOptions.cmake` n'active la feature vcpkg d'un module (et `add_subdirectory`) que si l'option est ON **et** `modules/<nom>/CMakeLists.txt` existe. Les modules activés mais absents sont listés à la configuration (« modules not written »).
 Alternatives écartées : erreur fatale (empêcherait d'utiliser les presets pendant le développement) ; features toujours actives (builds de 30 à 60 min inutiles).
 Conséquences : à retirer quand tous les modules existeront. Aucun changement pour l'utilisateur final.
 
@@ -27,30 +27,30 @@ Conséquences : le motif de pied de page TGA 2.0 (`EndOfStream`) n'est pas décl
 Contexte : §1 (non-objectifs) et §18 (« Ne pas écraser Windows par défaut »).
 Décision : `default = false` pour `.mkv`, `.webm`, `.mov`, `.3gp`, `.avi`, `.ogv`. Champ `overlap` pour les formats qu'une extension du Store peut aussi gérer (WebP, HEIF, AVIF, JXL, RAW), lu par la future page de conflits de l'installeur et par `doctor`.
 
-## 2026-12-09 — omniprobe : test e2e avec les codecs de Windows
-Contexte : au jalon 0 aucun module OmniCodec n'existe, mais le mode inproc de la sonde doit être vérifié.
-Décision : le test `omniprobe.e2e` charge le décodeur BMP directement depuis `WindowsCodecs.dll` (CLSID lu via `--list-decoders`, pas codé en dur) et compare les pixels du PNG produit à ceux de la source.
+## 2026-12-09 — wickitprobe : test e2e avec les codecs de Windows
+Contexte : au jalon 0 aucun module WICKit n'existe, mais le mode inproc de la sonde doit être vérifié.
+Décision : le test `wickitprobe.e2e` charge le décodeur BMP directement depuis `WindowsCodecs.dll` (CLSID lu via `--list-decoders`, pas codé en dur) et compare les pixels du PNG produit à ceux de la source.
 Conséquences : le même chemin (LoadLibraryExW + DllGetClassObject + IClassFactory) servira tel quel pour nos DLL non enregistrées.
 
 ## 2026-12-09 — Arbres de build vcpkg hors du dépôt
 Contexte : avec un dépôt situé dans un dossier profond, vcpkg échouait à détecter le compilateur (« no such file or directory » sur `ninja -v`) : ses dossiers de build dépassaient la limite de 260 caractères des chemins Windows.
-Décision : le preset `base` passe `--x-buildtrees-root=%LOCALAPPDATA%/OmniCodec/vcpkg-bt` via `VCPKG_INSTALL_OPTIONS`.
+Décision : le preset `base` passe `--x-buildtrees-root=%LOCALAPPDATA%/WICKit/vcpkg-bt` via `VCPKG_INSTALL_OPTIONS`.
 Alternatives écartées : exiger les chemins longs dans le registre (modifie la machine) ; imposer un emplacement court au dépôt.
-Conséquences : dossier temporaire partagé entre presets dans `%LOCALAPPDATA%\OmniCodec\vcpkg-bt`, vidable sans risque.
+Conséquences : dossier temporaire partagé entre presets dans `%LOCALAPPDATA%\WICKit\vcpkg-bt`, vidable sans risque.
 Même cause pour notre propre code : `cl.exe` échoue (C1083) quand le dossier des objets dépasse ~250 caractères. `build.ps1 -BuildRoot <chemin court>` place les arbres de build et le paquet ailleurs que dans `out/` ; le script avertit au-delà de 130 caractères.
 
-## 2026-12-09 — omniprobe : instance séparée pour QueryCapability
+## 2026-12-09 — wickitprobe : instance séparée pour QueryCapability
 Contexte : le décodeur BMP de Windows renvoie `WINCODEC_ERR_WRONGSTATE` si on appelle `Initialize` après `QueryCapability` sur la même instance.
 Décision : comme WIC, la sonde crée une instance pour `QueryCapability` et une autre pour `Initialize`.
 Conséquences : nos décodeurs devront accepter les deux usages, mais aucun client ne doit supposer qu'une instance interrogée reste utilisable.
 
 ## 2026-12-09 — Configuration du Bac à sable générée
 Contexte : un fichier `.wsb` exige des chemins hôtes absolus.
-Décision : `tools/sandbox/new-sandbox.ps1` génère `tools/sandbox/omnicodec.wsb` (ignoré par git), réseau désactivé, paquet et corpus en lecture seule, dossier de résultats en écriture.
+Décision : `tools/sandbox/new-sandbox.ps1` génère `tools/sandbox/wickit.wsb` (ignoré par git), réseau désactivé, paquet et corpus en lecture seule, dossier de résultats en écriture.
 
 ## 2026-12-09 — Identité des décodeurs dans `formats.toml`, en-tête généré
 Contexte : les CLSID, GUID de conteneur, extensions, MIME et motifs doivent être identiques dans les DLL, l'enregistrement, l'installeur et `doctor`.
-Décision : chaque format WIC porte `clsid` et `container` (GUID propres au projet, générés une fois). `tools/gen_formats_header.py` produit `omni/formats_generated.h` (données `constexpr`) à chaque build ; il refuse une table invalide (même contrôle que `check_formats.py`).
+Décision : chaque format WIC porte `clsid` et `container` (GUID propres au projet, générés une fois). `tools/gen_formats_header.py` produit `wickit/formats_generated.h` (données `constexpr`) à chaque build ; il refuse une table invalide (même contrôle que `check_formats.py`).
 Conséquences : un format = un CLSID. Changer un GUID après une publication casserait les installations existantes : interdit.
 
 ## 2026-12-09 — Décodeur WIC générique non templaté
@@ -65,7 +65,7 @@ Conséquences : `ThreadingModel=Both` à l'enregistrement.
 
 ## 2026-12-09 — Binaires dans `bin/`, runtime ASan copié
 Contexte : un exécutable ASan lancé hors de l'environnement Visual Studio affiche « clang_rt.asan_dynamic-x86_64.dll was not found » et bloque (le test e2e attendait 60 s).
-Décision : `CMAKE_RUNTIME_OUTPUT_DIRECTORY = <build>/bin` ; avec `OMNI_ASAN`, la DLL du runtime est copiée dans `bin/` et installée avec les outils et les modules.
+Décision : `CMAKE_RUNTIME_OUTPUT_DIRECTORY = <build>/bin` ; avec `WICKIT_ASAN`, la DLL du runtime est copiée dans `bin/` et installée avec les outils et les modules.
 Conséquences : `ctest` fonctionne depuis n'importe quel shell. Un paquet `dev` (ASan) n'est pas distribuable.
 
 ## 2026-12-09 — PNM : validation de l'en-tête seulement dans QueryCapability
@@ -86,11 +86,11 @@ est dans les en-têtes des fichiers. Pour PSD/XCF/KRA (jalon 4), la question de 
 ## 2026-12-09 — Références clonées hors du dépôt
 Contexte : git échoue (« Filename too long ») dans `reference/` quand le dépôt est dans un dossier profond.
 Décision : `tools/fetch_references.ps1 -Target <dossier court>` ; clones avec `core.longpaths=true`.
-Utilisé ici : `%LOCALAPPDATA%\OmniCodec\reference`.
+Utilisé ici : `%LOCALAPPDATA%\WICKit\reference`.
 Conséquences : `reference/` reste l'emplacement par défaut quand le chemin le permet.
 
 ## 2026-12-09 — Un harnais libFuzzer par backend, corpus amorcé par les tests e2e
-Décision : fonction CMake `omni_legacy_fuzzer` ; chaque test e2e écrit ses fichiers (valides et corrompus)
+Décision : fonction CMake `wickit_legacy_fuzzer` ; chaque test e2e écrit ses fichiers (valides et corrompus)
 dans le corpus du fuzzer, qui dépend du test (`DEPENDS`). 20 s à chaque passage de `ctest`.
 Conséquences : le critère « fuzz 1 h » de §14.4 reste à faire séparément pour chaque format.
 
@@ -212,22 +212,22 @@ Décision :
    Langage C# ou C++/WinRT : **encore à confirmer**.
 2. **SDK propriétaires** (BRAW, RED, éventuellement Ghostscript et l'extension HEVC) : l'app ouvre la page
    officielle, surveille Téléchargements (`FOLDERID_Downloads`, taille stable), vérifie SHA-256 ou Authenticode,
-   puis active le module ; sélection manuelle et « Passer » possibles. CLI : `omnicodec fetch <sdk>`.
+   puis active le module ; sélection manuelle et « Passer » possibles. CLI : `wickit fetch <sdk>`.
 3. Installation, modification et désinstallation depuis l'app ; état (`doctor`, décodeur réellement choisi
    par WIC) et détection de ce que Windows ou un autre logiciel gère déjà (non coché par défaut).
-4. L'app ne s'installe pas, mais le **runtime** va dans `C:\Program Files\OmniCodec\` avec une entrée
-   Paramètres › Applications (`UninstallString` → `omnicodec.exe uninstall --all`) ; `omnicodec.exe` gagne
+4. L'app ne s'installe pas, mais le **runtime** va dans `C:\Program Files\WICKit\` avec une entrée
+   Paramètres › Applications (`UninstallString` → `wickit.exe uninstall --all`) ; `wickit.exe` gagne
    la copie des fichiers, l'entrée Applications (sauvegardée dans `install.json`) et `uninstall --all`
    (suppression du dossier, au redémarrage si des DLL sont verrouillées).
 5. **Aperçu** dans l'app avec la vraie vue de l'Explorateur (`IExplorerBrowser`, `FVM_THUMBNAIL`), avant/après ;
-   `omnicodec clear-cache` à écrire.
-6. **Pack d'icônes** : ProgID `OmniCodec.<ext>` + `DefaultIcon` + `FriendlyTypeName`, `OpenWithProgids` ;
+   `wickit clear-cache` à écrire.
+6. **Pack d'icônes** : ProgID `WICKit.<ext>` + `DefaultIcon` + `FriendlyTypeName`, `OpenWithProgids` ;
    icône fournie seulement si Windows n'en affiche aucune (`AssocQueryStringW`, `ASSOCSTR_DEFAULTICON`),
    jamais à la place d'une icône existante ; réversible via `install.json`. Champs `icon_family`,
    `icon_label`, `icon_variant` dans `formats.toml`, script `tools/gen_icons.py` (abandonné : voir 2026-12-12, logos fournis et `tools/make-icons.py`).
 Alternatives écartées : Inno Setup (interface datée, deuxième implémentation de la logique d'installation en Pascal).
 Conséquences : `CLAUDE.md` §1, §6.4, §10, §12 et §15 mis à jour ; travail planifié après le jalon 1
-(jalon 3 pour l'app, le runtime, l'aperçu et les icônes ; jalon 4 pour `omnicodec fetch`). Toutes les
+(jalon 3 pour l'app, le runtime, l'aperçu et les icônes ; jalon 4 pour `wickit fetch`). Toutes les
 valeurs de registre nouvelles (entrée Applications, ProgID, icônes) sont à vérifier dans la doc Microsoft
 avant usage (règle 9).
 
@@ -246,7 +246,7 @@ Conséquences : HEVC (HEIC) viendra d'un plugin chargé de la même façon (FFmp
 Contexte : demande de l'humain : plusieurs agents en parallèle sur des formats indépendants.
 Décision : dépôt git local (sans dépôt distant). Une branche et une copie de travail par **module** (jamais deux agents
 sur un même module : même DLL, même `dllmain.cpp`) : `module/heif` (dossier principal), `module/raw`, `module/pro`,
-`module/layers`, `module/vector`, copies dans `%LOCALAPPDATA%\OmniCodec\wt\<module>`. Chaque copie a son dossier de
+`module/layers`, `module/vector`, copies dans `%LOCALAPPDATA%\WICKit\wt\<module>`. Chaque copie a son dossier de
 build et ses arbres vcpkg (`build.ps1 -BuildRoot … -VcpkgBuildtrees …`). Les agents ne lancent pas le Bac à sable
 (une seule instance possible) et écrivent leur avancement dans `docs/notes/<module>.md` ; la fusion des branches,
 `PROGRESS.md`, `DECISIONS.md` et les tests du Bac à sable sont faits ensuite, un module à la fois.
@@ -279,7 +279,7 @@ Contexte : §3.2 prévoit un `plugins/hevc_ffmpeg.dll` maison. libheif 1.23 four
 (`decoder_ffmpeg.cc`), maintenu par son auteur ; §3.3 : sans décodeur HEVC, `.heic`/`.heif` ne doivent pas être enregistrés.
 Décision : utiliser ce plugin (`heif-ffmpegdec.dll`, feature `ffmpeg-decoder` ajoutée au port overlay libheif), avec
 FFmpeg limité à `avcodec` (déclaré dans le manifeste racine, sinon vcpkg ajoute les features par défaut : avfilter,
-swresample…). Option `OMNI_HEVC_SOFTWARE` (presets `dev` et `full`). Nouveau champ `requires_any` dans `formats.toml` :
+swresample…). Option `WICKIT_HEVC_SOFTWARE` (presets `dev` et `full`). Nouveau champ `requires_any` dans `formats.toml` :
 au moins un de ces fichiers doit être à côté de la DLL du module, sinon le format n'est ni coché par défaut ni
 enregistrable (`HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND)`, message explicite dans la CLI). Les codecs du port sont tous
 construits en plugins séparés : aucun codec (ni l'encodeur x265 GPL des tests) n'entre dans `heif.dll`.
@@ -428,12 +428,12 @@ Alternatives écartées : supprimer des sections (perte d'information) ; renumé
 « CLAUDE.md §x » du code).
 Conséquences : les références « CLAUDE.md §x » restent valables via l'index ; un agent lit le document de sa tâche.
 
-## 2026-12-10 — Distribution : un seul OmniCodec.exe, modes Portable et Installer, installateur fait maison
+## 2026-12-10 — Distribution : un seul WICKit.exe, modes Portable et Installer, installateur fait maison
 Contexte : le paquet prévu (dossiers `app\`, `tools\`, `modules\`) aurait été diffusé en zip ; l'humain veut un
 seul fichier à télécharger, sans zip intermédiaire, et que l'app puisse aussi rester portable.
-Décision (humain) : `OmniCodec.exe` est l'app WinUI 3 publiée en un seul exécutable autonome qui contient la CLI et
+Décision (humain) : `WICKit.exe` est l'app WinUI 3 publiée en un seul exécutable autonome qui contient la CLI et
 les DLL des modules. Au premier lancement : mode **Portable** (seul le runtime — DLL, CLI, `install.json` — va dans
-`C:\Program Files\OmniCodec\`) ou mode **Installer** (l'app y va aussi, avec un raccourci dans le menu Démarrer).
+`C:\Program Files\WICKit\`) ou mode **Installer** (l'app y va aussi, avec un raccourci dans le menu Démarrer).
 La CLI reste un exécutable séparé dans `tools\` (appelée par Paramètres › Applications pour désinstaller, utilisable
 seule). Les DLL ne sont jamais enregistrées depuis le dossier de l'exe (stabilité ; dossier modifiable sans droits
 d'administrateur). Tout exe lancé plus tard retrouve l'installation (entrée Applications → `install.json`) et
@@ -453,7 +453,7 @@ avertissement de version plus ancienne, mode silencieux, retour arrière des fic
 Contexte : `CLAUDE.md` §5 et §9 (Ghostscript seulement dans `vector_worker.exe`, `-dSAFER`, délai, arrêt forcé) ;
 Ghostscript est sous AGPL.
 Décision : Ghostscript n'est ni lié ni empaqueté : `gswin64c.exe` (version ≥ 10) est cherché sur la machine
-(`OMNICODEC_GHOSTSCRIPT`, puis `<modules>\ghostscript\bin`, puis `Software\GPL Ghostscript\<version>\GS_DLL`
+(`WICKIT_GHOSTSCRIPT`, puis `<modules>\ghostscript\bin`, puis `Software\GPL Ghostscript\<version>\GS_DLL`
 de HKCU puis HKLM) et lancé par `vector_worker.exe`, lui-même lancé par `img_vector.dll` dans un objet job
 (arrêt à la fermeture, 2 processus, 1 Gio, restrictions d'interface, **10 s** puis `TerminateJobObject`).
 Ghostscript reçoit `-dSAFER -dBATCH -dNOPAUSE -dNOPROMPT -dFIXEDMEDIA -sBandListStorage=memory`, un
@@ -464,19 +464,19 @@ PDF : PDFium de bblanchon/pdfium-binaries, sans V8 ni XFA, DLL en `/DELAYLOAD` c
 Sans Ghostscript, l'aperçu embarqué (TIFF DOS EPS, EPSI, miniature XMP) est l'image.
 Alternatives écartées : lier `gsdll64.dll` (AGPL, et Ghostscript dans le processus hôte) ; fournir Ghostscript
 (licence) ; lire l'aperçu WMF par GDI dans le processus hôte.
-Conséquences : EPS dépend d'une installation de Ghostscript par l'utilisateur (`omnicodec fetch`, §10.2.3, à
+Conséquences : EPS dépend d'une installation de Ghostscript par l'utilisateur (`wickit fetch`, §10.2.3, à
 venir) ; une miniature EPS coûte un démarrage du worker et de Ghostscript, et au plus 10 s.
 
 ## 2026-12-11 — Ghostscript : chemins de lecteur seulement, sources de confiance dans un processus élevé
 Contexte : relecture de `feat/vector2`. Le chemin de `gswin64c.exe` vient de l'environnement ou de HKCU, que
 tout processus non élevé du même utilisateur peut modifier ; or nos DLL tournent aussi dans des processus
-élevés (boîte de dialogue d'ouverture d'une appli administrateur, `omnicodec install`). Un chemin UNC ferait un
+élevés (boîte de dialogue d'ouverture d'une appli administrateur, `wickit install`). Un chemin UNC ferait un
 accès réseau depuis un gestionnaire (§17).
 Décision : seuls les chemins `X:\…` sont acceptés (recherche et worker). Dans un processus d'intégrité haute ou
-plus (élevé, SYSTEM), la variable `OMNICODEC_GHOSTSCRIPT` (sauf `none`, qui ne fait que désactiver) et HKCU sont
+plus (élevé, SYSTEM), la variable `WICKIT_GHOSTSCRIPT` (sauf `none`, qui ne fait que désactiver) et HKCU sont
 ignorés : seulement `<modules>\ghostscript\bin` (Program Files) et HKLM.
 Alternatives écartées : vérifier la signature Authenticode de `gswin64c.exe` (coût à chaque ouverture ; prévu
-pour `omnicodec fetch`) ; ignorer HKCU partout (installations de Ghostscript « pour moi seul »).
+pour `wickit fetch`) ; ignorer HKCU partout (installations de Ghostscript « pour moi seul »).
 Conséquences : un Ghostscript installé seulement pour l'utilisateur n'est pas utilisé par une appli élevée
 (aperçu embarqué à la place) ; tests et fuzzers à lancer depuis un terminal non élevé.
 
@@ -494,8 +494,8 @@ Conséquences : un aperçu EPSI annoncé mais abîmé échoue au décodage au li
 Contexte : 46 tests (bientôt plus) lancés un par un à chaque build, dont 19 fuzz de 20 s fixes : environ 15 min par
 build `dev` complet, pour un retour utile surtout sur les tests e2e.
 Décision : étiquettes CTest posées automatiquement d'après le nom (`unit`, `e2e`, `registration`, `fuzz` + module,
-`cmake/OmniTesting.cmake`) ; `tools/build.ps1 -Tests quick|full|long|none` (défaut `quick`, sans fuzz) ;
-`ctest -j` (un test par processeur, au plus un par 1,5 Go de RAM) ; durée des fuzz réglable (`OMNI_FUZZ_SECONDS`) ;
+`cmake/WickitTesting.cmake`) ; `tools/build.ps1 -Tests quick|full|long|none` (défaut `quick`, sans fuzz) ;
+`ctest -j` (un test par processeur, au plus un par 1,5 Go de RAM) ; durée des fuzz réglable (`WICKIT_FUZZ_SECONDS`) ;
 les `DEPENDS` des fuzz deviennent des fixtures pour que `ctest -L fuzz` reconstruise le corpus de départ.
 Alternatives écartées : réécrire chaque `add_test` des modules avec une fonction commune (beaucoup de conflits avec
 les branches en cours pour le même résultat) ; lire la durée des fuzz dans une variable d'environnement via un script
@@ -504,7 +504,7 @@ Conséquences : un nouveau test doit garder son propre dossier de travail et sa 
 `RUN_SERIAL` ; le niveau `full` est exigé avant une fusion dans `main`, `long` en fin de jalon (§14.4).
 
 ## 2026-12-12 — Exe unique : paquet embarqué extrait dans %TEMP% et vérifié
-Contexte : `OmniCodec.exe` doit contenir la CLI et les modules (§10.1), et la CLI doit tourner en administrateur pour
+Contexte : `WICKit.exe` doit contenir la CLI et les modules (§10.1), et la CLI doit tourner en administrateur pour
 copier le runtime dans Program Files.
 Décision : `package.zip` + `package.json` (SHA-256 par fichier) en ressources de l'app ; extraction dans un dossier
 `%TEMP%` au nom aléatoire, vérification des empreintes à l'extraction puis juste avant chaque commande élevée ;
@@ -549,7 +549,7 @@ Conséquences : `docs/PROGRESS.md` (tableau par format), `docs/notes/hdr.md`. Ma
 
 ## 2026-12-12 — Aperçu : dossier d'exemples en option, pas de dossier par défaut
 Contexte : la page Aperçu ouvrait « Images » ; on ne voyait donc pas de quoi comparer avant/après activation.
-Décision : l'Aperçu ouvre un dossier d'exemples (une image par extension, `exemples-<version>.zip` fait par `tools/make-samples-pack.ps1` à partir des sorties e2e et des RAW CC0 du corpus). Rien n'est téléchargé par défaut : un état vide propose « Installer les fichiers d'exemple… » (zip local ; téléchargement HTTPS seulement quand l'URL et le SHA-256 de `SamplesStore` seront renseignés) ; aucun sélecteur de dossier : l'Aperçu montre uniquement le dossier d'exemples et ne crée aucune vue Explorateur tant qu'il est absent. Installation dans `%LOCALAPPDATA%\OmniCodec\Exemples` sans élévation : SHA-256 vérifié, noms d'entrées plats et à extension d'image connue, tailles bornées, extraction à côté puis remplacement.
+Décision : l'Aperçu ouvre un dossier d'exemples (une image par extension, `exemples-<version>.zip` fait par `tools/make-samples-pack.ps1` à partir des sorties e2e et des RAW CC0 du corpus). Rien n'est téléchargé par défaut : un état vide propose « Installer les fichiers d'exemple… » (zip local ; téléchargement HTTPS seulement quand l'URL et le SHA-256 de `SamplesStore` seront renseignés) ; aucun sélecteur de dossier : l'Aperçu montre uniquement le dossier d'exemples et ne crée aucune vue Explorateur tant qu'il est absent. Installation dans `%LOCALAPPDATA%\WICKit\Exemples` sans élévation : SHA-256 vérifié, noms d'entrées plats et à extension d'image connue, tailles bornées, extraction à côté puis remplacement.
 Alternatives écartées : embarquer les exemples dans l'exe (taille) ; garder le dossier Images par défaut.
 Conséquences : pas d'hébergement décidé ; RAW limités à ~60 Mo (zip ~56 Mo ; certaines extensions RAW rares sans exemple), EPS sans exemple (aucun échantillon e2e valide conservé).
 
@@ -570,11 +570,11 @@ Alternatives écartées : livrer le décodeur HEVC FFmpeg (brevets) ; retirer FL
 Conséquences : `formats.toml` (défauts FLIF/X3F), page Composants externes générique (Ghostscript puis SDK).
 
 ## 2026-12-12 — App : proposition d'installation à l'ouverture, page État refaite, extensions du Store, exemples automatiques
-Contexte : le dialogue Portable / Installer n'apparaissait que sur la page État ; la page État mélangeait diagnostic et actions avec du jargon ; les extensions Microsoft du Store (HEIF, WebP…) restent actives sous OmniCodec sans que l'utilisateur le sache ; l'installation des exemples demandait un fichier zip.
+Contexte : le dialogue Portable / Installer n'apparaissait que sur la page État ; la page État mélangeait diagnostic et actions avec du jargon ; les extensions Microsoft du Store (HEIF, WebP…) restent actives sous WICKit sans que l'utilisateur le sache ; l'installation des exemples demandait un fichier zip.
 Décision :
 - Le dialogue s'affiche à l'ouverture (`MainWindow`), une fois par lancement, sans condition de page, jamais en mode silencieux ; il n'est montré que pour un exe avec paquet embarqué quand rien n'est installé. Le choix est exécuté par la page État. « Plus tard » reste possible, et l'installation reste proposée dans État.
 - État : résumé en tête (installé, mode, version, formats actifs, calculés par `StatusSummary`), actions groupées par but, bannières regroupées (une seule pour toutes les anciennes installations), « runtime », « paquet » et « DLL » remplacés par « décodeurs », « fichiers d'installation » ; détails techniques repliés.
-- Extensions du Store : liste limitée aux noms exacts relevés avec `Get-AppxPackage` ; désinstallation par `PackageManager.RemovePackageAsync` pour l'utilisateur courant, après confirmation qui dit ce qui cesse de fonctionner et quand OmniCodec prend le relais (déduit de `wic_choice` / `windows_decoder` de la CLI). Les paquets vidéo ne prétendent jamais qu'OmniCodec les remplace (miniatures et propriétés seulement). Aucune élévation ; la couche `IPackageSource` est remplacée par un faux dans les tests, aucun paquet réel n'est retiré en test.
+- Extensions du Store : liste limitée aux noms exacts relevés avec `Get-AppxPackage` ; désinstallation par `PackageManager.RemovePackageAsync` pour l'utilisateur courant, après confirmation qui dit ce qui cesse de fonctionner et quand WICKit prend le relais (déduit de `wic_choice` / `windows_decoder` de la CLI). Les paquets vidéo ne prétendent jamais qu'WICKit les remplace (miniatures et propriétés seulement). Aucune élévation ; la couche `IPackageSource` est remplacée par un faux dans les tests, aucun paquet réel n'est retiré en test.
 - Exemples : plus de sélecteur de fichier. Source : URL GitHub (constante `SamplesStore.DownloadUrl`, vide tant que la release n'existe pas), sinon `exemples-<version>.zip` avec son `.sha256` (obligatoire) à côté de l'exe puis dans `builds\app` au-dessus de l'exe ou du dossier de travail (builds de développement). Sans source, bouton grisé avec une phrase claire. Barre de progression (téléchargement 70 %, extraction 30 %).
 Alternatives écartées : garder le choix manuel du zip en secours (l'utilisateur le refuse) ; désinstaller les paquets Appx avec élévation ou pour tous les utilisateurs ; deviner des extensions couvertes par chaque paquet (seules les données de la CLI sont utilisées).
 Conséquences : tant que la release GitHub n'existe pas, les exemples ne s'installent que depuis un build de développement ou un zip posé à côté de l'exe ; l'URL et le SHA-256 de `SamplesStore` restent à renseigner. La liste des paquets connus est à compléter à la main si Microsoft en publie d'autres.
@@ -601,7 +601,7 @@ est lié dans `img_raw.dll` ; `THIRD_PARTY_NOTICES.md` à jour. Les `.x3f` ne so
 Contexte : le jalon 3 prévoyait des icônes générées par script (§6.4). L'utilisateur a fourni 33 logos PNG (dont jpeg et png, non utilisés).
 Décision :
 - Logos importés dans `assets/icons/source/`, `tools/make-icons.py` produit les `.ico` multi-tailles (16 à 256) dans `assets/icons/ico/` ; les `.ico` sont versionnés (pas de Python à la compilation). Correspondance par le champ `icon` de `formats.toml` (+ `icon_overrides`), contrôlée par `check_formats.py`.
-- Livraison en fichiers `.ico` dans `icons\` (paquet, exe unique, runtime) plutôt qu'en ressources d'une `omnicodec_icons.dll` : pas de cible de compilation ni de ressources à générer, les `.ico` se remplacent sans recompiler (l'utilisateur peut changer un logo), une DLL de plus n'apporte rien (l'Explorateur charge aussi bien un `.ico` : `DefaultIcon` accepte un chemin de `.ico`). Contrepartie : un chemin de fichier dans le registre, mis à jour par `runtime install` ; l'icône disparaît si le dossier est supprimé à la main.
+- Livraison en fichiers `.ico` dans `icons\` (paquet, exe unique, runtime) plutôt qu'en ressources d'une `wickit_icons.dll` : pas de cible de compilation ni de ressources à générer, les `.ico` se remplacent sans recompiler (l'utilisateur peut changer un logo), une DLL de plus n'apporte rien (l'Explorateur charge aussi bien un `.ico` : `DefaultIcon` accepte un chemin de `.ico`). Contrepartie : un chemin de fichier dans le registre, mis à jour par `runtime install` ; l'icône disparaît si le dossier est supprimé à la main.
 - Enregistrement seulement sur demande (`install --icons`, réglage de l'app), jamais par défaut ; une icône n'est fournie que si Windows n'en affiche aucune et si l'extension n'a pas de programme associé ; état et sauvegardes dans `install.json` (`icons`, propriétaire `@icons`), restitution identique.
 Alternatives écartées : icônes générées par script (remplacées par les logos) ; DLL de ressources ; `SystemFileAssociations` (non documenté) ; remplacer l'association par défaut d'un programme sans icône (ce serait voler l'ouverture des fichiers).
 Conséquences : à vérifier dans le Bac à sable (voir `docs/MANUAL_TESTS.md`) : rendu réel dans l'Explorateur (tailles, thème sombre), `SHChangeNotify` sans redémarrage, cas d'une extension déjà associée.
@@ -621,7 +621,7 @@ Alternatives écartées : simuler une réduction en décodant tout puis en moyen
 Conséquences : la miniature d'un HEIC/AVIF reste rapide grâce à l'élément `thmb` ; sans lui, une grille coûte autant qu'avant.
 
 
-## 2026-12-12 — Remplacement d'icônes sur demande, menu « Convertir » et `omniconvert.exe`
+## 2026-12-12 — Remplacement d'icônes sur demande, menu « Convertir » et `wickitconvert.exe`
 Contexte : l'utilisateur veut pouvoir imposer notre icône là où un programme (Adobe pour PSD) en fournit déjà une, et convertir
 en PNG/JPEG depuis l'Explorateur. Défaut inchangé : ne jamais remplacer.
 Décision :
@@ -631,7 +631,7 @@ Décision :
   Limites (icône partagée par ProgID, HKCU prioritaire, icônes de paquet) dans `WINDOWS_INTEGRATION.md` §6.4.
 - Menu : verbes statiques sous `SystemFileAssociations\<ext>\shell`, clés à nous supprimées en entier ; pas de gestionnaire COM
   (`IExplorerCommand`) pour garder un enregistrement réversible sans DLL dans l'Explorateur.
-- Les verbes lancent `omniconvert.exe` (sous-système Windows, sans console) plutôt que `omnicodec.exe` (fenêtre console par fichier).
+- Les verbes lancent `wickitconvert.exe` (sous-système Windows, sans console) plutôt que `wickit.exe` (fenêtre console par fichier).
 - Conversion : encodeurs Windows ; HDR écrêté après courbe sRGB (pas de compression de tons) ; orientation Exif appliquée aux pixels ;
   pas d'Exif en PNG (encodeur Windows) ; nom de sortie unique créé en exclusivité.
 Alternatives écartées : écrire `UserChoice` ou changer l'association (vole l'ouverture, impossible sans le hachage) ; encodeurs
@@ -649,7 +649,7 @@ après le test manuel »).
 Décision : pas de `IPropertyStore` maison ; écriture des quatre listes sous `SystemFileAssociations\<ext>` pour les formats
 d'image, avec le contenu de celles de JPEG XL chez Microsoft. Pas d'option : c'est de l'affichage sur nos propres
 extensions, sauvegardé et restauré comme tout autre valeur d'extension, et il serait incohérent d'enregistrer le décodeur
-sans les propriétés qu'il rend lisibles ; une case de plus à cocher ne servirait à personne. `omnicodec props` (lecture par
+sans les propriétés qu'il rend lisibles ; une case de plus à cocher ne servirait à personne. `wickit props` (lecture par
 le système de propriétés du Shell) permet de vérifier ce que l'Explorateur verra.
 Alternatives écartées : gestionnaire `IPropertyStore` + `IInitializeWithStream` (double emploi, deuxième code qui analyse des
 fichiers non fiables dans l'Explorateur, lecture seule donc sans bénéfice) — à reprendre seulement si le test manuel montre une
@@ -666,7 +666,7 @@ Conséquences : les choix d'icônes sont aussi gardés dans `app-settings.json` 
 
 ## 2026-12-12 — Rotation sans perte : valeur d'orientation seulement, structure TIFF classique seulement
 Contexte : « Faire pivoter » de l'Explorateur n'est pas documentée par Microsoft ; nos formats n'ont pas d'encodeur WIC.
-Décision : `omnicodec rotate FILE --left|--right|--180|--flip-h|--flip-v` change la valeur d'orientation (étiquette 274 de
+Décision : `wickit rotate FILE --left|--right|--180|--flip-h|--flip-v` change la valeur d'orientation (étiquette 274 de
 l'IFD0, plus le chiffre de `tiff:Orientation` du paquet XMP) des fichiers à structure TIFF classique (en-tête `II*\0` ou
 `MM\0*`, IFD0 avec l'entrée d'orientation déjà présente) : NEF, ARW, DNG, PEF, SRW, 3FR, TIFF… Composition des 8 valeurs par
 matrices 2×2 (testée : quatre quarts de tour = identité, gauche annule droite). Écriture : copie à côté, modification de 2
@@ -684,5 +684,11 @@ modifiées : un logiciel qui ne lirait que celles-là verrait l'ancienne orienta
 ## 2026-12-12 — Assistant de premier lancement, version unique, actions d'État dynamiques, extensions du Store
 Contexte : le dialogue Installer/Portable par-dessus Formats ne disait pas ce qui change dans Windows et n'activait aucun format ; les versions (CMake 0.1.0, app 0.3.0) divergeaient et déclenchaient de faux messages « plus ancienne/récente ».
 Décision : page plein écran avant l'interface (Accueil, Mode, Formats, Résumé) avec une seule élévation pour tout, aucune pour Portable + Passer ; version lue depuis `project(VERSION)` du CMake par l'app, test pour `vcpkg.json` et `registration.h` ; comparaison SemVer ; page État dynamique (Installer / Mettre à jour avec les deux versions, `--app` seulement pour un exe plus récent en mode Installer) ; liste de toutes les extensions Store connues, « Obtenir dans le Store » (identifiants vérifiés sur apps.microsoft.com) et « Tout désinstaller » limité aux extensions d'image entièrement remplacées.
-Alternatives écartées : garder le dialogue (trop pauvre) ; copier la version dans trois fichiers à la main ; proposer WebP et RAW dans le Store (OmniCodec les gère) ; retirer HEVC avec le reste (nécessaire pour HEIC).
+Alternatives écartées : garder le dialogue (trop pauvre) ; copier la version dans trois fichiers à la main ; proposer WebP et RAW dans le Store (WICKit les gère) ; retirer HEVC avec le reste (nécessaire pour HEIC).
 Conséquences : `AppSettings.WelcomeDone` ; un exe plus ancien ne remplace jamais l'app installée ; sans identifiant de fiche vérifié, on ouvre une recherche Store par nom (extension d'encodage H.264).
+
+## 2026-12-12 — Le projet s'appelle WICKit (ancien nom OmniCodec)
+Contexte : le nom « OmniCodec » est déjà utilisé, notamment par une app Windows de codec audio (knsm2m/OmniCodec) et par un codec audio de recherche (arXiv 2603.20638, mars 2026) ; aucune app ni marque « WICKit » n'a été trouvée (proches : la marque WIKIT, classe 042, et Apache Wicket).
+Décision : tout le dépôt est renommé, noms de fichiers et contenu : app `WICKit.exe`, CLI `tools\wickit.exe`, `wickitprobe`, `wickitconvert`, espaces de noms C# `WICKit.*`, C++ `wickit::`, préfixes CMake `wickit_`/`WICKIT_`, dossiers `C:\Program Files\WICKit` et `%LOCALAPPDATA%\WICKit`, clés de registre. Les GUID (CLSID des décodeurs) ne changent pas.
+Alternatives écartées : garder OmniCodec (confusion avec une app Windows existante) ; Codexel, Pixora, Prisma Codecs (choix de l'utilisateur : WICKit).
+Conséquences : une installation « OmniCodec » existante n'est pas reconnue par WICKit : la désinstaller avec l'ancienne version avant d'installer WICKit. Les commentaires des ports vcpkg de superposition (`ports/`) gardent l'ancien nom, pour ne pas recompiler FFmpeg, libheif, LibRaw, resvg et les autres. Le dossier de travail local garde son nom. Une vérification des marques sur les bases officielles (INPI, EUIPO, USPTO) reste à faire avant publication.

@@ -21,8 +21,8 @@
 #include <wil/com.h>
 #include <wil/resource.h>
 
-#include "omni/core/external_tools.h"
-#include "omni/core/side_by_side.h"
+#include "wickit/core/external_tools.h"
+#include "wickit/core/side_by_side.h"
 #include "vector/backends.h"
 #include "vector/worker_client.h"
 
@@ -43,8 +43,8 @@ int g_checks = 0;
         }                                                                                                              \
     } while (0)
 
-namespace d = omni::vector::detail;
-using omni::ImageBuffer;
+namespace d = wickit::vector::detail;
+using wickit::ImageBuffer;
 
 std::vector<std::byte> toBytes(std::string_view s)
 {
@@ -215,8 +215,8 @@ size_t countProcesses(const wchar_t* name)
 
 HRESULT render(const std::string& ps, ImageBuffer& out, DWORD timeoutMs = 10'000, std::wstring gs = {})
 {
-    const std::wstring folder = omni::thisModuleFolder();
-    omni::vector::WorkerRequest r;
+    const std::wstring folder = wickit::thisModuleFolder();
+    wickit::vector::WorkerRequest r;
     r.workerExe = folder + L"vector_worker.exe";
     r.ghostscriptExe = gs.empty() ? folder + L"fake_gs.exe" : gs;
     r.width = 10;
@@ -225,7 +225,7 @@ HRESULT render(const std::string& ps, ImageBuffer& out, DWORD timeoutMs = 10'000
     const auto bytes = toBytes(ps);
     r.postscript = bytes;
     r.timeoutMs = timeoutMs;
-    return omni::vector::renderWithWorker(r, out);
+    return wickit::vector::renderWithWorker(r, out);
 }
 
 void testWorker()
@@ -238,16 +238,16 @@ void testWorker()
         EXPECT(img.width == 10 && img.height == 5);
         EXPECT(at(img, 0, 2)[3] == 0 && at(img, 5, 2)[2] == 255 && at(img, 5, 2)[0] == 0 && at(img, 5, 2)[3] == 255);
     }
-    EXPECT(FAILED(render("omni-fake-fail", img)));
-    EXPECT(FAILED(render("omni-fake-garbage", img)));
-    EXPECT(render("omni-fake-spawn", img) == S_OK); // the job refused the third process
-    EXPECT(render("omni-fake-alloc", img) == S_OK); // the job refused 2 GiB
+    EXPECT(FAILED(render("wickit-fake-fail", img)));
+    EXPECT(FAILED(render("wickit-fake-garbage", img)));
+    EXPECT(render("wickit-fake-spawn", img) == S_OK); // the job refused the third process
+    EXPECT(render("wickit-fake-alloc", img) == S_OK); // the job refused 2 GiB
     EXPECT(FAILED(render("x", img, 10'000, L"C:\\nowhere\\gswin64c.exe")));
     EXPECT(FAILED(render("x", img, 10'000, L"relative\\gswin64c.exe")));
 
     // Infinite loop: everything killed at the deadline.
     const auto t0 = std::chrono::steady_clock::now();
-    hr = render("omni-fake-hang", img, 2'000);
+    hr = render("wickit-fake-hang", img, 2'000);
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
     EXPECT(hr == HRESULT_FROM_WIN32(ERROR_TIMEOUT));
     EXPECT(ms >= 1'900 && ms < 5'000);
@@ -256,14 +256,14 @@ void testWorker()
     std::println("worker: hang stopped after {} ms", ms);
 
     // Bad requests are refused before starting anything.
-    omni::vector::WorkerRequest bad;
-    EXPECT(omni::vector::renderWithWorker(bad, img) == E_INVALIDARG);
+    wickit::vector::WorkerRequest bad;
+    EXPECT(wickit::vector::renderWithWorker(bad, img) == E_INVALIDARG);
 }
 
 struct MemStream
 {
     wil::com_ptr_nothrow<IStream> stream;
-    omni::StreamReader reader;
+    wickit::StreamReader reader;
     explicit MemStream(const std::vector<std::byte>& data)
     {
         stream.attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(data.data()), static_cast<UINT>(data.size())));
@@ -273,52 +273,52 @@ struct MemStream
 
 void testEpsBackend()
 {
-    const std::wstring fake = omni::thisModuleFolder() + L"fake_gs.exe";
+    const std::wstring fake = wickit::thisModuleFolder() + L"fake_gs.exe";
     const std::string eps = "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 72 36\n%%EndComments\n"
                             "%%BeginPreview: 8 2 1 2\n% F0\n% 0F\n%%EndPreview\n0 0 moveto\n";
     const auto bytes = toBytes(eps);
 
-    SetEnvironmentVariableW(omni::external::kGhostscriptEnv, fake.c_str());
+    SetEnvironmentVariableW(wickit::external::kGhostscriptEnv, fake.c_str());
     {
         MemStream s(bytes);
-        auto b = omni::vector::createEpsBackend();
+        auto b = wickit::vector::createEpsBackend();
         EXPECT(b->open(s.reader) == S_OK);
         EXPECT(b->info().width == 96 && b->info().height == 48 && b->info().hasAlpha);
         ImageBuffer img;
         EXPECT(b->decodeFrame(s.reader, 0, img) == S_OK && img.width == 96 && at(img, 50, 20)[2] == 255);
         ImageBuffer thumb;
-        EXPECT(b->embeddedImage(s.reader, omni::Backend::EmbeddedImage::Thumbnail, thumb) == S_OK && thumb.width == 8);
+        EXPECT(b->embeddedImage(s.reader, wickit::Backend::EmbeddedImage::Thumbnail, thumb) == S_OK && thumb.width == 8);
         // The DOS header form of the same document.
         auto dos = dosHeader(30, static_cast<uint32_t>(bytes.size()), 0, 0);
         dos.insert(dos.end(), bytes.begin(), bytes.end());
         MemStream s2(dos);
-        auto b2 = omni::vector::createEpsBackend();
+        auto b2 = wickit::vector::createEpsBackend();
         EXPECT(b2->open(s2.reader) == S_OK && b2->info().width == 96);
         // Plain PostScript that is not EPS: refused.
         MemStream s3(toBytes("%!PS-Adobe-3.0\n%%BoundingBox: 0 0 72 36\n"));
-        EXPECT(omni::vector::createEpsBackend()->open(s3.reader) == WINCODEC_ERR_UNKNOWNIMAGEFORMAT);
+        EXPECT(wickit::vector::createEpsBackend()->open(s3.reader) == WINCODEC_ERR_UNKNOWNIMAGEFORMAT);
         // AI backend: PostScript Illustrator files only.
         MemStream s4(toBytes("%!PS-Adobe-3.0\n%%Creator: Adobe Illustrator(R) 8.0\n%%BoundingBox: 0 0 72 36\n"));
-        EXPECT(omni::vector::createAiBackend()->open(s4.reader) == S_OK);
-        EXPECT(omni::vector::createAiBackend()->open(s3.reader) == WINCODEC_ERR_UNKNOWNIMAGEFORMAT);
+        EXPECT(wickit::vector::createAiBackend()->open(s4.reader) == S_OK);
+        EXPECT(wickit::vector::createAiBackend()->open(s3.reader) == WINCODEC_ERR_UNKNOWNIMAGEFORMAT);
     }
     // Without Ghostscript: the EPSI preview is the image; no preview, no image.
-    SetEnvironmentVariableW(omni::external::kGhostscriptEnv, L"none");
+    SetEnvironmentVariableW(wickit::external::kGhostscriptEnv, L"none");
     {
         MemStream s(bytes);
-        auto b = omni::vector::createEpsBackend();
+        auto b = wickit::vector::createEpsBackend();
         EXPECT(b->open(s.reader) == S_OK);
         EXPECT(b->info().width == 8 && b->info().height == 2 && !b->info().hasAlpha);
         ImageBuffer img;
         EXPECT(b->decodeFrame(s.reader, 0, img) == S_OK && img.width == 8 && at(img, 0, 0)[0] == 0);
         MemStream s2(toBytes("%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 72 36\n"));
-        EXPECT(omni::vector::createEpsBackend()->open(s2.reader) == WINCODEC_ERR_COMPONENTINITIALIZEFAILURE);
-        omni::external::Ghostscript gs;
-        EXPECT(!omni::external::findGhostscript(omni::thisModuleFolder(), gs));
+        EXPECT(wickit::vector::createEpsBackend()->open(s2.reader) == WINCODEC_ERR_COMPONENTINITIALIZEFAILURE);
+        wickit::external::Ghostscript gs;
+        EXPECT(!wickit::external::findGhostscript(wickit::thisModuleFolder(), gs));
         // A broken EPSI preview: the size was announced by open(), decoding fails cleanly.
         MemStream s3(toBytes("%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 72 36\n%%EndComments\n"
                              "%%BeginPreview: 8 2 1 2\n% F0\n%%EndPreview\n"));
-        auto b3 = omni::vector::createEpsBackend();
+        auto b3 = wickit::vector::createEpsBackend();
         EXPECT(b3->open(s3.reader) == S_OK && b3->info().width == 8);
         ImageBuffer broken;
         EXPECT(FAILED(b3->decodeFrame(s3.reader, 0, broken)) && broken.pixels.empty());
@@ -326,13 +326,13 @@ void testEpsBackend()
     // Only drive paths: a UNC path (network access) or a relative one is never used.
     for (const wchar_t* path : {L"\\\\127.0.0.1\\c$\\gs\\gswin64c.exe", L"gswin64c.exe", L"\\\\?\\C:\\gs.exe"})
     {
-        SetEnvironmentVariableW(omni::external::kGhostscriptEnv, path);
-        omni::external::Ghostscript gs;
-        EXPECT(!omni::external::findGhostscript(omni::thisModuleFolder(), gs));
+        SetEnvironmentVariableW(wickit::external::kGhostscriptEnv, path);
+        wickit::external::Ghostscript gs;
+        EXPECT(!wickit::external::findGhostscript(wickit::thisModuleFolder(), gs));
     }
-    SetEnvironmentVariableW(omni::external::kGhostscriptEnv, nullptr);
-    omni::external::Ghostscript gs;
-    if (omni::external::findGhostscript(omni::thisModuleFolder(), gs))
+    SetEnvironmentVariableW(wickit::external::kGhostscriptEnv, nullptr);
+    wickit::external::Ghostscript gs;
+    if (wickit::external::findGhostscript(wickit::thisModuleFolder(), gs))
     {
         std::wprintf(L"Ghostscript found: %ls (%ls)\n", gs.exe.c_str(), gs.source.c_str());
     }

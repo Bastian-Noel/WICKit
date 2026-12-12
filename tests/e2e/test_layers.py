@@ -2,14 +2,14 @@
 """End-to-end test of the PSD/PSB, OpenRaster and Krita decoders of img_layers.dll, loaded unregistered.
 
 make_layers_samples writes the test files (PSD/PSB per specification, ORA/KRA zips with libspng PNGs)
-and manifest.json with the expected pixels. For each file omniprobe decodes the image through the DLL
+and manifest.json with the expected pixels. For each file wickitprobe decodes the image through the DLL
 (inproc mode) and writes a PNG that must match within the manifest tolerance (0 by default). Pixel format,
 ICC profile, resolution and embedded thumbnail size are checked when the manifest gives them.
 Files Windows itself can decode are reported (none expected: no PSD/ORA/KRA decoder in Windows).
 Refused files ("bad" in the manifest: unsupported modes, zip bombs...) and truncated copies of every
 sample must fail cleanly (exit 2). Every file also seeds the fuzz corpora (<work>/fuzz_<format>).
 
-Usage: python -I test_layers.py <omniprobe.exe> <img_layers.dll> <formats.toml> <make_layers_samples.exe> <work dir>
+Usage: python -I test_layers.py <wickitprobe.exe> <img_layers.dll> <formats.toml> <make_layers_samples.exe> <work dir>
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ def main() -> int:
             out.unlink(missing_ok=True)
             args += ["--out", str(out)]
         res = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=120)
-        print(f"$ omniprobe {path.name} ({fmt or 'system'}) -> exit {res.returncode}")
+        print(f"$ wickitprobe {path.name} ({fmt or 'system'}) -> exit {res.returncode}")
         print(res.stdout + res.stderr)
         return res
 

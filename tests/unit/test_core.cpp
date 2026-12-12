@@ -1,4 +1,4 @@
-// Unit tests for omni_core. Minimal harness: no external test framework needed.
+// Unit tests for wickit_core. Minimal harness: no external test framework needed.
 
 #include <windows.h>
 #include <shlwapi.h>
@@ -13,11 +13,11 @@
 
 #include <wil/com.h>
 
-#include "omni/core/byte_reader.h"
-#include "omni/core/image.h"
-#include "omni/core/orientation.h"
-#include "omni/core/stream_reader.h"
-#include "omni/core/text.h"
+#include "wickit/core/byte_reader.h"
+#include "wickit/core/image.h"
+#include "wickit/core/orientation.h"
+#include "wickit/core/stream_reader.h"
+#include "wickit/core/text.h"
 
 namespace
 {
@@ -57,7 +57,7 @@ void testByteReader()
 {
     const unsigned char raw[] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 'R', 'I', 'F', 'F'};
     const auto data = bytes(raw);
-    omni::ByteReader r(data);
+    wickit::ByteReader r(data);
 
     EXPECT(r.size() == 12);
     EXPECT(r.u16le() == 0x0201);
@@ -86,7 +86,7 @@ void testByteReader()
     EXPECT(tail.has_value() && tail->size() == 4);
     EXPECT(!r.startsWith(std::string_view("x")));
 
-    omni::ByteReader empty;
+    wickit::ByteReader empty;
     EXPECT(empty.size() == 0 && !empty.u8().has_value() && empty.startsWith(std::string_view()));
 }
 
@@ -105,7 +105,7 @@ void testStreamReader()
     ten.QuadPart = 10;
     EXPECT(SUCCEEDED(stream->Seek(ten, STREAM_SEEK_SET, nullptr)));
 
-    omni::StreamReader reader;
+    wickit::StreamReader reader;
     EXPECT(!reader.valid());
     EXPECT(reader.init(nullptr) == E_INVALIDARG);
     EXPECT(SUCCEEDED(reader.init(stream.get())));
@@ -148,26 +148,26 @@ void testStreamReader()
 
 void testImage()
 {
-    omni::PixelFormat f{};
-    EXPECT(omni::fromWicGuid(GUID_WICPixelFormat64bppRGBAHalf, f) && f == omni::PixelFormat::RgbaHalf);
-    EXPECT(!omni::fromWicGuid(GUID_WICPixelFormat24bppBGR, f));
-    EXPECT(IsEqualGUID(omni::toWicGuid(omni::PixelFormat::Bgra8), GUID_WICPixelFormat32bppBGRA));
-    EXPECT(omni::bytesPerPixel(omni::PixelFormat::RgbaFloat) == 16);
+    wickit::PixelFormat f{};
+    EXPECT(wickit::fromWicGuid(GUID_WICPixelFormat64bppRGBAHalf, f) && f == wickit::PixelFormat::RgbaHalf);
+    EXPECT(!wickit::fromWicGuid(GUID_WICPixelFormat24bppBGR, f));
+    EXPECT(IsEqualGUID(wickit::toWicGuid(wickit::PixelFormat::Bgra8), GUID_WICPixelFormat32bppBGRA));
+    EXPECT(wickit::bytesPerPixel(wickit::PixelFormat::RgbaFloat) == 16);
 
     uint32_t stride = 0;
     size_t size = 0;
-    EXPECT(SUCCEEDED(omni::checkedImageSize(3, 2, omni::PixelFormat::Rgba16, omni::kDefaultMaxPixels, stride, size)));
+    EXPECT(SUCCEEDED(wickit::checkedImageSize(3, 2, wickit::PixelFormat::Rgba16, wickit::kDefaultMaxPixels, stride, size)));
     EXPECT(stride == 24 && size == 48);
-    EXPECT(omni::checkedImageSize(0, 2, omni::PixelFormat::Bgra8, omni::kDefaultMaxPixels, stride, size) ==
+    EXPECT(wickit::checkedImageSize(0, 2, wickit::PixelFormat::Bgra8, wickit::kDefaultMaxPixels, stride, size) ==
            WINCODEC_ERR_IMAGESIZEOUTOFRANGE);
-    EXPECT(omni::checkedImageSize(10001, 10000, omni::PixelFormat::Bgra8, omni::kDefaultMaxPixels, stride, size) ==
+    EXPECT(wickit::checkedImageSize(10001, 10000, wickit::PixelFormat::Bgra8, wickit::kDefaultMaxPixels, stride, size) ==
            WINCODEC_ERR_IMAGESIZEOUTOFRANGE);
     // Header lying about its size: 2^32-1 wide must be refused even with no pixel limit.
-    EXPECT(omni::checkedImageSize(0xFFFFFFFFu, 1, omni::PixelFormat::RgbaFloat, UINT64_MAX, stride, size) ==
+    EXPECT(wickit::checkedImageSize(0xFFFFFFFFu, 1, wickit::PixelFormat::RgbaFloat, UINT64_MAX, stride, size) ==
            WINCODEC_ERR_IMAGESIZEOUTOFRANGE);
 
-    omni::ImageBuffer image;
-    EXPECT(SUCCEEDED(image.allocate(4, 3, omni::PixelFormat::Bgra8)));
+    wickit::ImageBuffer image;
+    EXPECT(SUCCEEDED(image.allocate(4, 3, wickit::PixelFormat::Bgra8)));
     for (size_t i = 0; i < image.pixels.size(); ++i)
     {
         image.pixels[i] = static_cast<std::byte>(i);
@@ -186,14 +186,14 @@ void testImage()
 
 void testText()
 {
-    EXPECT(omni::toUtf8(L"café") == "caf\xc3\xa9");
-    EXPECT(omni::toUtf16("caf\xc3\xa9") == L"café");
+    EXPECT(wickit::toUtf8(L"café") == "caf\xc3\xa9");
+    EXPECT(wickit::toUtf16("caf\xc3\xa9") == L"café");
     GUID g{};
-    EXPECT(omni::guidFromString(L"{1B7CFAF4-713F-473C-BBCD-6137425FAEAF}", g));
+    EXPECT(wickit::guidFromString(L"{1B7CFAF4-713F-473C-BBCD-6137425FAEAF}", g));
     EXPECT(IsEqualGUID(g, GUID_ContainerFormatPng));
-    EXPECT(omni::guidToString(g) == "{1B7CFAF4-713F-473C-BBCD-6137425FAEAF}");
-    EXPECT(!omni::guidFromString(L"1B7CFAF4-713F-473C-BBCD-6137425FAEAF", g));
-    EXPECT(omni::hresultToString(E_INVALIDARG).starts_with("0x80070057"));
+    EXPECT(wickit::guidToString(g) == "{1B7CFAF4-713F-473C-BBCD-6137425FAEAF}");
+    EXPECT(!wickit::guidFromString(L"1B7CFAF4-713F-473C-BBCD-6137425FAEAF", g));
+    EXPECT(wickit::hresultToString(E_INVALIDARG).starts_with("0x80070057"));
 }
 
 } // namespace
@@ -251,9 +251,9 @@ std::vector<std::byte> tiff(bool big, uint16_t orientation, bool withTag = true,
     return v;
 }
 
-HRESULT locateIn(const std::vector<std::byte>& file, omni::orientation::Location& loc)
+HRESULT locateIn(const std::vector<std::byte>& file, wickit::orientation::Location& loc)
 {
-    const omni::orientation::ReadFn read = [&](uint64_t off, std::span<std::byte> out) -> HRESULT {
+    const wickit::orientation::ReadFn read = [&](uint64_t off, std::span<std::byte> out) -> HRESULT {
         if (off > file.size() || out.size() > file.size() - off)
         {
             return E_FAIL;
@@ -261,13 +261,13 @@ HRESULT locateIn(const std::vector<std::byte>& file, omni::orientation::Location
         std::memcpy(out.data(), file.data() + off, out.size());
         return S_OK;
     };
-    return omni::orientation::locate(read, file.size(), loc);
+    return wickit::orientation::locate(read, file.size(), loc);
 }
 
 void testOrientation()
 {
-    using omni::orientation::Op;
-    using omni::orientation::apply;
+    using wickit::orientation::Op;
+    using wickit::orientation::apply;
     // Known EXIF cases: right = 90 CW, from normal -> 6; left from normal -> 8; 180 -> 3; flips -> 2 and 4.
     EXPECT(apply(1, Op::Right) == 6);
     EXPECT(apply(1, Op::Left) == 8);
@@ -292,7 +292,7 @@ void testOrientation()
         EXPECT(apply(o, Op::Right) >= 1 && apply(o, Op::Right) <= 8);
     }
 
-    omni::orientation::Location loc;
+    wickit::orientation::Location loc;
     for (const bool big : {false, true})
     {
         auto f = tiff(big, 6);

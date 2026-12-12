@@ -1,10 +1,10 @@
 // pro_dump — test tool (never installed): decodes a file through a module DLL loaded unregistered
-// (DllGetClassObject, like omniprobe --dll) and writes the frame in its native pixel format, so
+// (DllGetClassObject, like wickitprobe --dll) and writes the frame in its native pixel format, so
 // that the tests can compare exact float / half / 16-bit values (a PNG would clip HDR values).
 //
 //   pro_dump <module.dll> {decoder-clsid} <input> <output.bin> [--frame <n>]
 //
-// Output: "OMNIDUMP", then little-endian uint32 width, height, format (0 BGRA8, 1 RGBA16,
+// Output: "WICKDUMP", then little-endian uint32 width, height, format (0 BGRA8, 1 RGBA16,
 // 2 RGBA half, 3 RGBA float), bytes per pixel, then the rows top-down without padding.
 // Exit codes: 0 success, 1 usage, 2 decoding failure, 3 output failure.
 
@@ -22,7 +22,7 @@
 #include <wil/resource.h>
 #include <wil/result.h>
 
-#include "omni/core/text.h"
+#include "wickit/core/text.h"
 
 namespace
 {
@@ -50,7 +50,7 @@ int run(int argc, wchar_t** argv)
         return 1;
     }
     CLSID clsid{};
-    if (!omni::guidFromString(argv[2], clsid))
+    if (!wickit::guidFromString(argv[2], clsid))
     {
         std::println(stderr, "error: invalid CLSID");
         return 1;
@@ -128,7 +128,7 @@ int run(int argc, wchar_t** argv)
         check(E_ACCESSDENIED, "open output", 3);
     }
     const uint32_t header[4] = {width, height, code, bpp};
-    bool ok = std::fwrite("OMNIDUMP", 1, 8, out) == 8;
+    bool ok = std::fwrite("WICKDUMP", 1, 8, out) == 8;
     ok = ok && std::fwrite(header, sizeof(header), 1, out) == 1;
     ok = ok && std::fwrite(pixels.data(), 1, pixels.size(), out) == pixels.size();
     ok = (std::fclose(out) == 0) && ok;
@@ -147,7 +147,7 @@ int wmain(int argc, wchar_t** argv)
     }
     catch (const Failure& f)
     {
-        std::println(stderr, "error: {} failed: {}", f.step, omni::hresultToString(f.hr));
+        std::println(stderr, "error: {} failed: {}", f.step, wickit::hresultToString(f.hr));
         return f.code;
     }
     catch (const std::exception& e)

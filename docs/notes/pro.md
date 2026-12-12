@@ -13,13 +13,13 @@ Document de travail pour le coordinateur (fusion de `PROGRESS.md`, `DECISIONS.md
 
 Total e2e (`pro.e2e`) : 43 fichiers valides, 115 fichiers corrompus/tronqués (tous en code 2), 0 échec.
 Build `dev` (ASan) : 12/12 tests CTest verts (pro.e2e, pro.backends, 5 fuzzers, pro.registration.e2e,
-core.unit, core.registration, formats.table, omniprobe.e2e).
+core.unit, core.registration, formats.table, wickitprobe.e2e).
 Build `release` (/W4, LTCG) : 0 avertissement, 7/7 tests verts (les fuzzers ne sont construits qu'en `dev`).
 
 Pour chaque format : enregistrement vérifié dans la racine de test HKCU (`pro.registration.e2e`), décodeur WIC
-chargé sans enregistrement (`omniprobe --dll`), valeurs natives comparées par `pro_dump` (outil de test qui
+chargé sans enregistrement (`wickitprobe --dll`), valeurs natives comparées par `pro_dump` (outil de test qui
 écrit les pixels dans le format natif : flottant, half, 16 bits ; un PNG écrêterait les valeurs HDR).
-**Windows n'a aucun décodeur** pour ces formats sur la machine de développement (`omniprobe --list-decoders` :
+**Windows n'a aucun décodeur** pour ces formats sur la machine de développement (`wickitprobe --list-decoders` :
 BMP, GIF, ICO, CUR, JPEG, PNG, TIFF, DNG, WMPhoto, DDS, HEIF, WebP, RAW, JPEG XL) ; le test e2e essaie aussi
 le mode `system` sur chaque fichier : aucun n'est décodé par Windows. Tous les formats restent cochés par défaut.
 
@@ -52,7 +52,7 @@ raccourcis rapides (§7.2) branchés sur WIC.
 
 - OpenEXR 3.5.5 (vcpkg, BSD-3) et ses dépendances Imath (BSD-3), libdeflate (MIT), OpenJPH (BSD-2), zstd (BSD-3),
   liés statiquement.
-- Lecture par un `Imf::IStream` sur `omni::StreamReader` (pas de copie du fichier), taille fournie (`size()`)
+- Lecture par un `Imf::IStream` sur `wickit::StreamReader` (pas de copie du fichier), taille fournie (`size()`)
   pour que le cœur vérifie les offsets des blocs.
 - **Limites par fichier** : `Imf::ContextInitializer` (`setMaxImageSize(65536, 65536)`, `setMaxTileSize(16384,
   16384)`, gestionnaire d'erreurs muet) passé à `Imf::InputFile`. Aucun réglage global d'OpenEXR n'est modifié.

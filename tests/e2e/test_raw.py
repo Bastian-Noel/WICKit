@@ -2,24 +2,24 @@
 """End-to-end test of the camera RAW decoders of img_raw.dll, loaded unregistered (inproc).
 
 There is no RAW encoder: the samples are real camera files from raw.pixls.us (CC0), downloaded by
-tests/corpus/fetch_raw.ps1 into <work folder>\\donnees\\corpus\\raw (OMNI_RAW_CORPUS). Without them the test
+tests/corpus/fetch_raw.ps1 into <work folder>\\donnees\\corpus\\raw (WICKIT_RAW_CORPUS). Without them the test
 reports SKIP (exit 77) after writing the synthetic fuzz seeds.
 
 For every sample, through the decoder CLSID of its extension (formats.toml):
-  - omniprobe decodes it: QueryCapability accepts it, 1 frame, 32bpp BGRA, expected container;
+  - wickitprobe decodes it: QueryCapability accepts it, 1 frame, 32bpp BGRA, expected container;
   - raw_reference (LibRaw used directly, same settings, file path) gives the developed size and
-    compares its pixels with omniprobe's PNG (max difference 1 allowed, 0 expected);
+    compares its pixels with wickitprobe's PNG (max difference 1 allowed, 0 expected);
   - the embedded thumbnail (IWICBitmapDecoder and frame GetThumbnail) has the orientation and
     roughly the aspect ratio of the developed image;
   - the decoder of another brand family refuses it.
 TIFF-based samples are also rewritten with Orientation = 6 and 8 (IFD0 tag 0x0112): the decoder
 must turn the image like LibRaw, and the thumbnail with it.
-Corrupt, truncated and non-RAW files (a plain TIFF, junk) must fail cleanly (omniprobe exit 2).
+Corrupt, truncated and non-RAW files (a plain TIFF, junk) must fail cleanly (wickitprobe exit 2).
 Every case seeds the fuzz corpus (<work>/fuzz_raw, first 64 KB of each file).
-The samples are checked in parallel (OMNI_TEST_WORKERS, default 6); each sample's log is printed in one
+The samples are checked in parallel (WICKIT_TEST_WORKERS, default 6); each sample's log is printed in one
 piece, in corpus order.
 
-Usage: python -I test_raw.py <omniprobe.exe> <img_raw.dll> <formats.toml> <raw_reference.exe>
+Usage: python -I test_raw.py <wickitprobe.exe> <img_raw.dll> <formats.toml> <raw_reference.exe>
        <corpus dir> <work dir>
 """
 
@@ -43,7 +43,7 @@ FUZZ_SEED_BYTES = 64 * 1024
 UNSUPPORTED = {"samsung_smg973u.dng"}
 
 # EXIF / XMP read from the containers that are not TIFF files (CR3: CMT1/2/4 boxes + XMP uuid box, RAF:
-# embedded JPEG), as dumped by `omniprobe --metadata`. Rationals are shown packed (denominator << 32 | numerator):
+# embedded JPEG), as dumped by `wickitprobe --metadata`. Rationals are shown packed (denominator << 32 | numerator):
 # 17179869185 = 1/4 s, 4294967321 = 25/1, 4294967496 = 200/1 (focal length), 29205777612810 = 10/6800 s (1/680).
 # The orientation is reported as 1: the developed image is already turned.
 EXPECTED_METADATA = {
@@ -151,7 +151,7 @@ def main() -> int:
             out.unlink(missing_ok=True)
             args += ["--out", str(out)]
         res = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
-        say(f"$ omniprobe {path.name} ({fmt['id']}) -> exit {res.returncode}")
+        say(f"$ wickitprobe {path.name} ({fmt['id']}) -> exit {res.returncode}")
         say(res.stdout + res.stderr)
         return res
 
@@ -202,7 +202,7 @@ def main() -> int:
         if name in EXPECTED_METADATA:
             meta = subprocess.run([str(exe), str(src), "--dll", str(dll), "--clsid", fmt["clsid"], "--metadata"],
                                   capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
-            say(f"$ omniprobe {name} --metadata -> exit {meta.returncode}")
+            say(f"$ wickitprobe {name} --metadata -> exit {meta.returncode}")
             lines = {line.strip() for line in meta.stdout.splitlines()}
             for want in EXPECTED_METADATA[name]:
                 expect(want in lines or want + " " in {ln[: len(want) + 1] for ln in lines},
@@ -287,7 +287,7 @@ def main() -> int:
             _log.lines = None
         return lines, lines_rotated
 
-    workers = max(1, min(len(samples), int(os.environ.get("OMNI_TEST_WORKERS", "6"))))
+    workers = max(1, min(len(samples), int(os.environ.get("WICKIT_TEST_WORKERS", "6"))))
     rotated_checked = 0
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for lines, rotated in pool.map(check_sample, samples):

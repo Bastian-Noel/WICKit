@@ -1,4 +1,4 @@
-"""Draws the OmniCodec app icon (Assets/OmniCodec.ico): rounded square, diagonal gradient, image ring.
+"""Draws the WICKit app icon (Assets/WICKit.ico): rounded square, diagonal gradient, image ring.
 
 Usage: python ui/tools/make_icon.py   (needs Pillow; the .ico is committed, so this only runs to change it)
 """
@@ -31,6 +31,6 @@ def draw(size: int = SIZE) -> Image.Image:
 
 
 if __name__ == "__main__":
-    out = Path(__file__).resolve().parents[1] / "src" / "OmniCodec.App" / "Assets" / "OmniCodec.ico"
+    out = Path(__file__).resolve().parents[1] / "src" / "WICKit.App" / "Assets" / "WICKit.ico"
     draw().save(out, sizes=[(16, 16), (20, 20), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     print(out)

@@ -73,7 +73,7 @@ jobs:
         run: |
           ./tools/collect-licenses.ps1 -VcpkgInstalled out/build/release/vcpkg_installed/x64-windows-static -Destination out/release/package
 
-      - name: Publish the single OmniCodec.exe
+      - name: Publish the single WICKit.exe
         shell: pwsh
         run: |
           # No window in a CI session: skip the start-up smoke test.
@@ -84,9 +84,9 @@ jobs:
         run: |
           $v = '${{ steps.version.outputs.version }}'
           New-Item -ItemType Directory -Force dist/assets | Out-Null
-          Copy-Item dist/app/OmniCodec.exe dist/assets/OmniCodec.exe
+          Copy-Item dist/app/WICKit.exe dist/assets/WICKit.exe
           # Runtime package: CLI, codecs, icons, licences (what the exe embeds, plus the licence texts).
-          Compress-Archive -Path out/release/package/* -DestinationPath "dist/assets/OmniCodec-runtime-$v-x64.zip" -CompressionLevel Optimal
+          Compress-Archive -Path out/release/package/* -DestinationPath "dist/assets/WICKit-runtime-$v-x64.zip" -CompressionLevel Optimal
 
       - name: Sample files pack
         id: samples
@@ -114,10 +114,10 @@ jobs:
           $body = if ($end) { $rest[0..($end - 2)] } else { $rest }
           $footer = @(
             '', '---', '',
-            '**Download `OmniCodec.exe`** (single file: app, command line and codecs). Verify it with `SHA256SUMS` (`Get-FileHash OmniCodec.exe -Algorithm SHA256`).',
+            '**Download `WICKit.exe`** (single file: app, command line and codecs). Verify it with `SHA256SUMS` (`Get-FileHash WICKit.exe -Algorithm SHA256`).',
             'The executable is **not code-signed**: Windows SmartScreen may warn on first launch.',
-            '`OmniCodec-runtime-*-x64.zip` holds the same CLI and codecs with the licence texts (`licenses\`); `exemples-*.zip` is the optional sample-file pack used by the Preview page.',
-            'OmniCodec is GPL-3.0-or-later; third-party licences: `THIRD_PARTY_NOTICES.md` and `docs/LICENSING.md`. The public package contains no software HEVC decoder.'
+            '`WICKit-runtime-*-x64.zip` holds the same CLI and codecs with the licence texts (`licenses\`); `exemples-*.zip` is the optional sample-file pack used by the Preview page.',
+            'WICKit is GPL-3.0-or-later; third-party licences: `THIRD_PARTY_NOTICES.md` and `docs/LICENSING.md`. The public package contains no software HEVC decoder.'
           )
           if (-not (Test-Path dist/assets/exemples-$v.zip)) { $footer += '', '_The sample pack could not be built for this release._' }
           Set-Content dist/release-notes.md -Value (($body -join "`n").Trim() + "`n" + ($footer -join "`n")) -Encoding utf8
@@ -140,4 +140,4 @@ jobs:
         run: |
           $v = '${{ steps.version.outputs.version }}'
           $files = Get-ChildItem dist/assets -File | Where-Object { $_.Name -notmatch '\.sha256$' } | ForEach-Object FullName
-          gh release create "${{ steps.version.outputs.tag }}" @files --draft --prerelease --verify-tag --title "OmniCodec $v" --notes-file dist/release-notes.md
+          gh release create "${{ steps.version.outputs.tag }}" @files --draft --prerelease --verify-tag --title "WICKit $v" --notes-file dist/release-notes.md

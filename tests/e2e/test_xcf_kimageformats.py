@@ -2,10 +2,10 @@
 """Compares the XCF decoder of img_layers.dll with the expected images of the KImageFormats autotests.
 
 The KImageFormats test files (autotests/read/xcf, LGPL-2.1-or-later) are read from the reference clone
-(<work folder>/donnees/reference, OMNI_KIMAGEFORMATS_DIR; never built, never bundled). Without
+(<work folder>/donnees/reference, WICKIT_KIMAGEFORMATS_DIR; never built, never bundled). Without
 the clone the test is skipped (exit 77).
 
-For each <name>.xcf with a <name>.png, omniprobe decodes the file through the DLL (inproc mode) and writes
+For each <name>.xcf with a <name>.png, wickitprobe decodes the file through the DLL (inproc mode) and writes
 a PNG; both images are compared at 8 bits:
 - KImageFormats writes the raw values of the image, without color conversion: for linear images (half /
   float precisions, decoded here to linear scRGB that WIC writes as sRGB) our pixels are converted back to
@@ -15,7 +15,7 @@ KImageFormats composites the layers with QPainter on 8-bit perceptual values whi
 decoder) composites "Normal" layers of XCF 12+ files in linear light: semi-transparent overlaps differ.
 LIMITS gives, per file, the share of pixels allowed beyond the tolerance (docs/notes/xcf.md explains each).
 
-Usage: python -I test_xcf_kimageformats.py <omniprobe.exe> <img_layers.dll> <formats.toml> <xcf dir> <work dir>
+Usage: python -I test_xcf_kimageformats.py <wickitprobe.exe> <img_layers.dll> <formats.toml> <xcf dir> <work dir>
 """
 
 from __future__ import annotations
@@ -75,7 +75,7 @@ def main() -> int:
                              capture_output=True, text=True, encoding="utf-8", timeout=300)
         if res.returncode != 0 or not out.exists():
             print(res.stdout + res.stderr)
-            failures.append(f"{src.name}: omniprobe exit {res.returncode}")
+            failures.append(f"{src.name}: wickitprobe exit {res.returncode}")
             print(f"FAILED: {failures[-1]}")
             continue
         w, h, depth, got = read_png(out)

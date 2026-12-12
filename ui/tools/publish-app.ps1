@@ -1,20 +1,20 @@
 <#
 .SYNOPSIS
-    Publishes the single OmniCodec.exe (docs/INSTALLER.md §10.1): the WinUI app, self-contained, with the
-    runtime package (omnicodec.exe + module DLLs) embedded as a resource.
+    Publishes the single WICKit.exe (docs/INSTALLER.md §10.1): the WinUI app, self-contained, with the
+    runtime package (wickit.exe + module DLLs) embedded as a resource.
 
 .DESCRIPTION
     1. Takes the C++ package built by tools\build.ps1 (<BuildRoot>\<preset>\package: tools\, modules\).
-       Kept: tools\omnicodec.exe, tools\omniconvert.exe and every file of modules\ (omniprobe.exe, a development tool, is left out).
+       Kept: tools\wickit.exe, tools\wickitconvert.exe and every file of modules\ (wickitprobe.exe, a development tool, is left out).
     2. Writes package.zip and package.json (version of the app, SHA-256 of every file) in the work folder.
-    3. dotnet publish of OmniCodec.App as one self-contained exe, with both files embedded
-       (OmniCodec.Core.EmbeddedPackage reads, extracts and checks them).
+    3. dotnet publish of WICKit.App as one self-contained exe, with both files embedded
+       (WICKit.Core.EmbeddedPackage reads, extracts and checks them).
     4. Checks the result: the exe exists, holds the package, starts and shows a window.
 
 .PARAMETER Package
-    C++ package folder (holds tools\omnicodec.exe and modules\).
+    C++ package folder (holds tools\wickit.exe and modules\).
 .PARAMETER Output
-    Folder of the published OmniCodec.exe. Default: <work folder>\builds\app\<Arch>.
+    Folder of the published WICKit.exe. Default: <work folder>\builds\app\<Arch>.
 .PARAMETER Arch
     x64 (default) or arm64.
 .PARAMETER AllowAsan
@@ -45,15 +45,15 @@ if (-not $Output) { $Output = Join-Path $WorkFolder "builds\app\$Arch" }
 $Work = Join-Path $WorkFolder "builds\app\work-$Arch"
 
 $Package = (Resolve-Path $Package).Path
-$cli = Join-Path $Package 'tools\omnicodec.exe'
+$cli = Join-Path $Package 'tools\wickit.exe'
 $modules = Join-Path $Package 'modules'
-if (-not (Test-Path $cli) -or -not (Test-Path $modules)) { throw "Not a package folder (tools\omnicodec.exe, modules\): $Package" }
+if (-not (Test-Path $cli) -or -not (Test-Path $modules)) { throw "Not a package folder (tools\wickit.exe, modules\): $Package" }
 
 # Files of the embedded package, by their path in the zip.
-$files = [ordered]@{ 'tools/omnicodec.exe' = $cli }
+$files = [ordered]@{ 'tools/wickit.exe' = $cli }
 $toolsDir = Join-Path $Package 'tools'
-$convert = Join-Path $toolsDir 'omniconvert.exe' # windowless converter run by the Explorer context menu (§6.5)
-if (Test-Path $convert) { $files['tools/omniconvert.exe'] = $convert }
+$convert = Join-Path $toolsDir 'wickitconvert.exe' # windowless converter run by the Explorer context menu (§6.5)
+if (Test-Path $convert) { $files['tools/wickitconvert.exe'] = $convert }
 foreach ($f in Get-ChildItem $toolsDir -File -Filter '*.dll') { $files["tools/$($f.Name)"] = $f.FullName } # e.g. the ASan runtime
 foreach ($f in Get-ChildItem $modules -File -Recurse) {
     $rel = $f.FullName.Substring($modules.Length + 1).Replace('\', '/')
@@ -92,16 +92,16 @@ try {
 Write-Host ("    package.zip: {0:N1} MB" -f ((Get-Item $zipPath).Length / 1MB))
 
 Write-Host "==> dotnet publish (single file, $Arch)"
-$proj = Join-Path $Repo 'ui\src\OmniCodec.App\OmniCodec.App.csproj'
+$proj = Join-Path $Repo 'ui\src\WICKit.App\WICKit.App.csproj'
 $publishArgs = @('publish', $proj, '-c', 'Release', '-r', "win-$Arch", "-p:Platform=$Arch", '--self-contained', 'true',
     '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=true',
-    "-p:OmniPackageZip=$zipPath", "-p:OmniPackageManifest=$manifestPath", '-o', $Output, '-nologo', '-v', 'quiet')
+    "-p:WickitPackageZip=$zipPath", "-p:WickitPackageManifest=$manifestPath", '-o', $Output, '-nologo', '-v', 'quiet')
 & dotnet @publishArgs
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
 
-$exe = Join-Path $Output 'OmniCodec.exe'
-if (-not (Test-Path $exe)) { throw "OmniCodec.exe not produced in $Output" }
-$others = @(Get-ChildItem $Output -File | Where-Object { $_.Extension -in '.dll', '.exe' -and $_.Name -ne 'OmniCodec.exe' })
+$exe = Join-Path $Output 'WICKit.exe'
+if (-not (Test-Path $exe)) { throw "WICKit.exe not produced in $Output" }
+$others = @(Get-ChildItem $Output -File | Where-Object { $_.Extension -in '.dll', '.exe' -and $_.Name -ne 'WICKit.exe' })
 if ($others) { Write-Host "    Warning: files next to the exe (not single-file): $($others.Name -join ', ')" -ForegroundColor Yellow }
 Write-Host ("    {0} ({1:N1} MB)" -f $exe, ((Get-Item $exe).Length / 1MB))
 
@@ -111,8 +111,8 @@ if (-not $NoSmokeTest -and $Arch -eq 'x64') {
     try {
         $deadline = (Get-Date).AddSeconds(30)
         while ((Get-Date) -lt $deadline -and -not $p.HasExited -and $p.MainWindowHandle -eq 0) { Start-Sleep -Milliseconds 500; $p.Refresh() }
-        if ($p.HasExited) { throw "OmniCodec.exe exited at startup (code $($p.ExitCode))" }
-        if ($p.MainWindowHandle -eq 0) { throw 'OmniCodec.exe shows no window after 30 s' }
+        if ($p.HasExited) { throw "WICKit.exe exited at startup (code $($p.ExitCode))" }
+        if ($p.MainWindowHandle -eq 0) { throw 'WICKit.exe shows no window after 30 s' }
         Write-Host "    window '$($p.MainWindowTitle)' shown"
     } finally {
         if (-not $p.HasExited) { [void]$p.CloseMainWindow(); if (-not $p.WaitForExit(5000)) { $p.Kill() } }

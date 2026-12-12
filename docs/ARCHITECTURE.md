@@ -31,7 +31,7 @@
 | `plugins/hevc_mf.dll` | (HEVC pour HEIC) | Media Foundation | Plugin de décodage libheif |
 | `plugins/hevc_ffmpeg.dll` | (HEVC pour HEIC) | libavcodec (décodeur hevc seul) | Plugin de décodage libheif |
 | `plugins/hevc_de265.dll` | (HEVC pour HEIC) | libde265 | Plugin de décodage libheif (dernier recours) |
-| `omnicodec.exe` | — | — | CLI : install, uninstall, doctor, probe, clear-cache |
+| `wickit.exe` | — | — | CLI : install, uninstall, doctor, probe, clear-cache |
 
 ### 3.3 Décodage HEVC (pour HEIC)
 
@@ -102,7 +102,7 @@ Détection du CPU à l'exécution conservée (Highway dans libjxl, dav1d) : pas 
 ## 12. Structure du dépôt
 
 ```
-omnicodec/
+wickit/
 ├─ CLAUDE.md
 ├─ formats.toml                 table extension → module, MIME, motifs, options
 ├─ vcpkg.json                   features par module
@@ -115,14 +115,14 @@ omnicodec/
 ├─ modules/
 │  ├─ heif/  web/  raw/  pro/  layers/  legacy/  vector/  video/  video_pro/
 ├─ plugins/hevc/                mf/  ffmpeg/  de265/
-├─ app/omnicodec/               CLI : install, uninstall, doctor, probe, clear-cache
+├─ app/wickit/               CLI : install, uninstall, doctor, probe, clear-cache
 ├─ ui/                          application WinUI 3 portable (§10)
 ├─ tools/
 │  ├─ build.ps1
 │  ├─ make-icons.py             pack d'icônes (.ico) depuis assets/icons/source (§6.4)
 │  ├─ gen_ffmpeg_config.py       (prévu : FFmpeg minimal, module vidéo)
 │  ├─ check_formats.py          vérifie l'unicité des extensions
-│  └─ sandbox/omnicodec.wsb     configuration du Bac à sable Windows
+│  └─ sandbox/wickit.wsb     configuration du Bac à sable Windows
 ├─ tests/
 │  ├─ corpus/                   fichiers de test (non versionnés, script de téléchargement)
 │  ├─ golden/                   images de référence
@@ -148,4 +148,4 @@ omnicodec/
 - `WicDecoder<Backend>` / `WicFrame<Backend>` : implémentation WIC générique.
 - `Resize` (qualité élevée, SIMD), `Color` (lcms2), `Exif` (offsets, orientation).
 - `Registry` : écriture/sauvegarde/restauration des clés, lecture de `install.json`.
-- `Log` : journal ETW ou fichier dans `%LOCALAPPDATA%\OmniCodec\logs` (désactivé par défaut).
+- `Log` : journal ETW ou fichier dans `%LOCALAPPDATA%\WICKit\logs` (désactivé par défaut).

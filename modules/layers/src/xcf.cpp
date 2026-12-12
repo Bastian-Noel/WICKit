@@ -40,10 +40,10 @@
 #include <wil/result.h>
 #include <zlib.h>
 
-#include "omni/core/byte_reader.h"
-#include "omni/core/exif.h"
+#include "wickit/core/byte_reader.h"
+#include "wickit/core/exif.h"
 
-namespace omni::layers
+namespace wickit::layers
 {
 
 namespace
@@ -2795,4 +2795,4 @@ std::unique_ptr<Backend> createXcfBackend()
     return std::make_unique<XcfBackend>();
 }
 
-} // namespace omni::layers
+} // namespace wickit::layers

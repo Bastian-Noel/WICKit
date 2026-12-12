@@ -32,7 +32,7 @@
 namespace
 {
 
-using namespace omni::vector::worker;
+using namespace wickit::vector::worker;
 
 // A PNG of W x H RGBA is at most a little larger than the raw pixels (filter bytes, zlib stored
 // blocks): anything bigger is refused.
@@ -116,11 +116,11 @@ HRESULT runGhostscript(const std::wstring& exe, const RequestHeader& request, co
     // BeginEPSF / EndEPSF from the EPSF 3.0 specification (Adobe TN 5002, appendix), then the
     // drawing from standard input; errors in the drawing are caught so that what was drawn is kept.
     const std::wstring code =
-        L"/BeginEPSF { /omni_state save def /omni_dicts countdictstack def /omni_ops count 1 sub def "
+        L"/BeginEPSF { /wickit_state save def /wickit_dicts countdictstack def /wickit_ops count 1 sub def "
         L"userdict begin /showpage { } def 0 setgray 0 setlinecap 1 setlinewidth 0 setlinejoin 10 setmiterlimit "
         L"[ ] 0 setdash newpath /languagelevel where { pop languagelevel 1 ne { false setstrokeadjust false "
         L"setoverprint } if } if } bind def "
-        L"/EndEPSF { count omni_ops sub { pop } repeat countdictstack omni_dicts sub { end } repeat omni_state "
+        L"/EndEPSF { count wickit_ops sub { pop } repeat countdictstack wickit_dicts sub { end } repeat wickit_state "
         L"restore } bind def "
         L"BeginEPSF " + number(request.llx) + L" neg " + number(request.lly) + L" neg translate "
         L"(%stdin) (r) file cvx stopped pop { EndEPSF } stopped pop showpage";

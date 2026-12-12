@@ -9,10 +9,10 @@
 #include <vector>
 #include <string>
 
-#include "omni/core/backend.h"
+#include "wickit/core/backend.h"
 #include "vector/backends.h"
 
-namespace omni::vector
+namespace wickit::vector
 {
 
 inline constexpr uint32_t kPsMaxLongSide = 4096;
@@ -71,4 +71,4 @@ class PostScriptDrawing
     std::vector<std::byte> m_xmpJpeg;  // Preview::Xmp: the JPEG found by probePreview
 };
 
-} // namespace omni::vector
+} // namespace wickit::vector

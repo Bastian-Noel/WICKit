@@ -27,10 +27,10 @@
 
 #include <wil/result_macros.h>
 
-#include "omni/core/buffered_reader.h"
+#include "wickit/core/buffered_reader.h"
 #include "pro/backends.h"
 
-namespace omni::pro
+namespace wickit::pro
 {
 namespace
 {
@@ -435,4 +435,4 @@ std::unique_ptr<Backend> createHdrBackend()
     return std::make_unique<HdrBackend>();
 }
 
-} // namespace omni::pro
+} // namespace wickit::pro

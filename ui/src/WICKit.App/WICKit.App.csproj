@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Portable WinUI 3 app WICKit.exe (CLAUDE.md §10): unpackaged, Windows App SDK self-contained.
+       All actions go through wickit.exe (WICKit.Core.CliRunner). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(WickitTargetFramework)</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <RootNamespace>WICKit.App</RootNamespace>
+    <AssemblyName>WICKit</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\WICKit.ico</ApplicationIcon>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <DefaultLanguage>fr-FR</DefaultLanguage>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WICKit.Core\WICKit.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Assets\WICKit.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Logos of the formats on the Formats page: the PNG files of assets\icons\source (jpeg and png left out). -->
+    <Content Include="..\..\..\assets\icons\source\*\*.png" Exclude="..\..\..\assets\icons\source\fichier\jpeg.png;..\..\..\assets\icons\source\fichier\png.png"
+             Link="Assets\Logos\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Licences shown in Paramètres › À propos. -->
+    <Content Include="..\..\..\THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Single WICKit.exe (docs/INSTALLER.md §10.1): the runtime package (wickit.exe + module DLLs) and its
+       manifest, written by ui/tools/publish-app.ps1. Read by WICKit.Core.EmbeddedPackage. -->
+  <ItemGroup Condition="'$(WickitPackageZip)' != ''">
+    <EmbeddedResource Include="$(WickitPackageZip)" LogicalName="WICKit.package.zip" />
+    <EmbeddedResource Include="$(WickitPackageManifest)" LogicalName="WICKit.package.json" />
+  </ItemGroup>
+</Project>

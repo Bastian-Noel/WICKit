@@ -2,7 +2,7 @@
 """End-to-end test of a decoder DLL loaded unregistered: img_web (WebP, JPEG XL, FLIF), img_heif (AVIF, HEIC, BPG).
 
 make_web_samples (libwebp / libjxl encoders) writes the test files and manifest.json with the
-expected pixels. For each file omniprobe decodes every frame through the DLL (inproc mode) and
+expected pixels. For each file wickitprobe decodes every frame through the DLL (inproc mode) and
 writes a PNG that must match:
   - exactly for lossless files (within "tolerance" when the manifest gives one);
   - for lossy files ("frames" empty): within "source_tolerance" of the encoded pixels, and within
@@ -10,11 +10,11 @@ writes a PNG that must match:
 When Windows has its own decoder for the format (WebP, JPEG XL on Windows 11), every file is also
 compared with it, which checks the generator as well. Corrupt and truncated files must fail cleanly.
 Tiled images ("tiled": true: HEIC / AVIF grids) are also decoded reduced through IWICBitmapSourceTransform
-(omniprobe --size): the size must be the one asked and the pixels close to the source averaged by blocks.
+(wickitprobe --size): the size must be the one asked and the pixels close to the source averaged by blocks.
 The container thumbnail size is checked when the manifest gives one ("thumbnail": "WxH").
 Files also seed the fuzz corpora (<work>/fuzz_<format>).
 
-Usage: python -I test_web.py <omniprobe.exe> <module.dll> <formats.toml> <sample generator.exe> <work dir>
+Usage: python -I test_web.py <wickitprobe.exe> <module.dll> <formats.toml> <sample generator.exe> <work dir>
 """
 
 from __future__ import annotations
@@ -135,7 +135,7 @@ def main() -> int:
             args += ["--frame", str(frame)]
         res = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=60)
         mode = fmt or "system"
-        print(f"$ omniprobe {path.name} ({mode}, frame {frame}) -> exit {res.returncode}")
+        print(f"$ wickitprobe {path.name} ({mode}, frame {frame}) -> exit {res.returncode}")
         print(res.stdout + res.stderr)
         return res
 
@@ -147,7 +147,7 @@ def main() -> int:
             out.unlink(missing_ok=True)
             res = subprocess.run([str(exe), str(src), "--dll", str(dll), "--clsid", clsid[fmt], "--size", str(side),
                                   "--out", str(out)], capture_output=True, text=True, encoding="utf-8", timeout=120)
-            print(f"$ omniprobe {name} --size {side} -> exit {res.returncode}")
+            print(f"$ wickitprobe {name} --size {side} -> exit {res.returncode}")
             print(res.stdout + res.stderr)
             expect(res.returncode == 0, f"{name}: --size {side} exit 0")
             want_w, want_h = side, round(height * side / width)

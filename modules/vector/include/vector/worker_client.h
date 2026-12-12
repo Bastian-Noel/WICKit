@@ -13,10 +13,10 @@
 #include <span>
 #include <string>
 
-#include "omni/core/image.h"
+#include "wickit/core/image.h"
 #include "vector/backends.h"
 
-namespace omni::vector
+namespace wickit::vector
 {
 
 inline constexpr DWORD kWorkerTimeoutMs = 10'000;
@@ -40,4 +40,4 @@ struct WorkerRequest
 // <folder of img_vector.dll>\vector_worker.exe
 [[nodiscard]] std::wstring defaultWorkerPath();
 
-} // namespace omni::vector
+} // namespace wickit::vector

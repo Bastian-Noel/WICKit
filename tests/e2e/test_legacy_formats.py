@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """End-to-end test of the TGA, PCX and XPM decoders of img_legacy.dll, loaded unregistered.
 
-Each case is written here by an independent encoder from a list of RGBA pixels; omniprobe
+Each case is written here by an independent encoder from a list of RGBA pixels; wickitprobe
 decodes it through the DLL (inproc mode, CLSID from formats.toml) and writes a PNG that must
 match the pixels exactly. Corrupt files must fail cleanly. Files also seed the fuzz corpora
 (<work>/fuzz_<format>).
 
-Usage: python -I test_legacy_formats.py <omniprobe.exe> <img_legacy.dll> <formats.toml> <work dir>
+Usage: python -I test_legacy_formats.py <wickitprobe.exe> <img_legacy.dll> <formats.toml> <work dir>
 """
 
 from __future__ import annotations
@@ -354,7 +354,7 @@ def main() -> int:
         if out:
             args += ["--out", str(out)]
         res = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=60)
-        print(f"$ omniprobe {path.name} ({fmt}) -> exit {res.returncode}")
+        print(f"$ wickitprobe {path.name} ({fmt}) -> exit {res.returncode}")
         print(res.stdout + res.stderr)
         return res
 

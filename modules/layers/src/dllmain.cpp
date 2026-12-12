@@ -5,16 +5,16 @@
 #include <array>
 
 #include "layers/backends.h"
-#include "omni/core/com_module.h"
-#include "omni/core/self_registration.h"
-#include "omni/core/wic_decoder.h"
-#include "omni/formats_generated.h"
+#include "wickit/core/com_module.h"
+#include "wickit/core/self_registration.h"
+#include "wickit/core/wic_decoder.h"
+#include "wickit/formats_generated.h"
 
 namespace
 {
 
-using omni::DecoderDescription;
-namespace formats = omni::formats;
+using wickit::DecoderDescription;
+namespace formats = wickit::formats;
 
 constexpr const formats::Format& format(std::string_view id)
 {
@@ -22,16 +22,16 @@ constexpr const formats::Format& format(std::string_view id)
     return *formats::find(id);
 }
 
-constexpr DecoderDescription kPsd{&format("psd").clsid, &format("psd").container, &omni::layers::createPsdBackend};
-constexpr DecoderDescription kOra{&format("ora").clsid, &format("ora").container, &omni::layers::createOraBackend};
-constexpr DecoderDescription kKra{&format("kra").clsid, &format("kra").container, &omni::layers::createKraBackend};
-constexpr DecoderDescription kXcf{&format("xcf").clsid, &format("xcf").container, &omni::layers::createXcfBackend};
+constexpr DecoderDescription kPsd{&format("psd").clsid, &format("psd").container, &wickit::layers::createPsdBackend};
+constexpr DecoderDescription kOra{&format("ora").clsid, &format("ora").container, &wickit::layers::createOraBackend};
+constexpr DecoderDescription kKra{&format("kra").clsid, &format("kra").container, &wickit::layers::createKraBackend};
+constexpr DecoderDescription kXcf{&format("xcf").clsid, &format("xcf").container, &wickit::layers::createXcfBackend};
 
 constexpr std::array kClasses{
-    omni::com::ClassEntry{kPsd.clsid, &omni::createDecoder<kPsd>},
-    omni::com::ClassEntry{kOra.clsid, &omni::createDecoder<kOra>},
-    omni::com::ClassEntry{kKra.clsid, &omni::createDecoder<kKra>},
-    omni::com::ClassEntry{kXcf.clsid, &omni::createDecoder<kXcf>},
+    wickit::com::ClassEntry{kPsd.clsid, &wickit::createDecoder<kPsd>},
+    wickit::com::ClassEntry{kOra.clsid, &wickit::createDecoder<kOra>},
+    wickit::com::ClassEntry{kKra.clsid, &wickit::createDecoder<kKra>},
+    wickit::com::ClassEntry{kXcf.clsid, &wickit::createDecoder<kXcf>},
 };
 
 } // namespace
@@ -47,12 +47,12 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) noexcept
 
 STDAPI DllGetClassObject(REFCLSID clsid, REFIID riid, void** object)
 {
-    return omni::com::getClassObject(kClasses, clsid, riid, object);
+    return wickit::com::getClassObject(kClasses, clsid, riid, object);
 }
 
 STDAPI DllCanUnloadNow()
 {
-    return omni::com::canUnloadNow();
+    return wickit::com::canUnloadNow();
 }
 
 HMODULE thisModule() noexcept
@@ -64,13 +64,13 @@ HMODULE thisModule() noexcept
 }
 
 // Writes the real machine (HKLM): used by the installer and regsvr32, never by the tests,
-// which go through `omnicodec install --test-root` (docs/DECISIONS.md).
+// which go through `wickit install --test-root` (docs/DECISIONS.md).
 STDAPI DllRegisterServer()
 {
-    return omni::registration::registerModule("layers", thisModule());
+    return wickit::registration::registerModule("layers", thisModule());
 }
 
 STDAPI DllUnregisterServer()
 {
-    return omni::registration::unregisterModule("layers", thisModule());
+    return wickit::registration::unregisterModule("layers", thisModule());
 }

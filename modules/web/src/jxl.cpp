@@ -25,10 +25,10 @@
 
 #include <wil/result_macros.h>
 
-#include "omni/core/exif.h"
+#include "wickit/core/exif.h"
 #include "web/backends.h"
 
-namespace omni::web
+namespace wickit::web
 {
 namespace
 {
@@ -532,4 +532,4 @@ std::unique_ptr<Backend> createJxlBackend()
     return std::make_unique<JxlBackend>();
 }
 
-} // namespace omni::web
+} // namespace wickit::web

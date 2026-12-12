@@ -11,7 +11,7 @@ CMakeUserPresets.json
 !/tests/corpus/README.md
 !/tests/corpus/fetch_raw.ps1
 # Generated sandbox config (contains absolute host paths)
-/tools/sandbox/omnicodec.wsb
+/tools/sandbox/wickit.wsb
 # Python
 __pycache__/
 *.pyc

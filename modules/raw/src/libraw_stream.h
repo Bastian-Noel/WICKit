@@ -1,4 +1,4 @@
-// LibRaw datastream over omni::StreamReader (CLAUDE.md §7.1: no full copy of the file).
+// LibRaw datastream over wickit::StreamReader (CLAUDE.md §7.1: no full copy of the file).
 //
 // LibRaw parses headers with many tiny reads (get_char, 2/4-byte reads, seeks): a 64 KB
 // window is cached; reads larger than the window go straight to the stream. A stream
@@ -13,9 +13,9 @@
 #include <cstdint>
 #include <vector>
 
-#include "omni/core/stream_reader.h"
+#include "wickit/core/stream_reader.h"
 
-namespace omni::raw
+namespace wickit::raw
 {
 
 class StreamDatastream final : public LibRaw_abstract_datastream
@@ -76,4 +76,4 @@ class StreamDatastream final : public LibRaw_abstract_datastream
     uint64_t m_missing = 0;
 };
 
-} // namespace omni::raw
+} // namespace wickit::raw

@@ -17,9 +17,9 @@
 
 #include <wil/result.h>
 
-#include "omni/core/buffered_reader.h"
+#include "wickit/core/buffered_reader.h"
 
-namespace omni::legacy
+namespace wickit::legacy
 {
 
 namespace
@@ -383,4 +383,4 @@ std::unique_ptr<Backend> createPnmBackend()
     return std::make_unique<PnmBackend>();
 }
 
-} // namespace omni::legacy
+} // namespace wickit::legacy

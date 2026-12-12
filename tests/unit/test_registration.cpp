@@ -1,6 +1,6 @@
 // Unit tests of the registration layer: plan contents (values relevés in
 // docs/WINDOWS_REFERENCE.md), registry primitives on a test key under HKCU, install.json round trip.
-// Nothing is written outside HKCU\Software\OmniCodecTest-unit-<pid>.
+// Nothing is written outside HKCU\Software\WICKitTest-unit-<pid>.
 
 #include <windows.h>
 
@@ -12,13 +12,13 @@
 #include <print>
 #include <string>
 
-#include "omni/core/installer.h"
-#include "omni/core/registration.h"
-#include "omni/core/registry.h"
-#include "omni/core/text.h"
-#include "omni/core/wic_inventory.h"
+#include "wickit/core/installer.h"
+#include "wickit/core/registration.h"
+#include "wickit/core/registry.h"
+#include "wickit/core/text.h"
+#include "wickit/core/wic_inventory.h"
 
-using namespace omni;
+using namespace wickit;
 using reg::Hive;
 using reg::Value;
 
@@ -61,7 +61,7 @@ void testValues()
 
 void testPlan()
 {
-    const auto defaults = registration::defaultExtensions("legacy", L"C:\\OmniCodec\\modules\\img_legacy.dll");
+    const auto defaults = registration::defaultExtensions("legacy", L"C:\\WICKit\\modules\\img_legacy.dll");
     EXPECT(std::ranges::find(defaults, L".tga") != defaults.end());
     EXPECT(std::ranges::find(defaults, L".pbm") != defaults.end());
 
@@ -73,7 +73,7 @@ void testPlan()
 
     // HEIC needs an HEVC plugin next to the module DLL (formats.toml requires_any, CLAUDE.md §3.3):
     // none in a folder that does not exist, so it is neither selected nor planned.
-    const std::wstring noPlugin = L"C:\\OmniCodec-no-such-folder\\modules\\img_heif.dll";
+    const std::wstring noPlugin = L"C:\\WICKit-no-such-folder\\modules\\img_heif.dll";
     const formats::Format* heic = formats::find("heic");
     EXPECT(heic != nullptr && !registration::formatAvailable(*heic, noPlugin));
     EXPECT(registration::formatAvailable(*formats::find("avif"), noPlugin));
@@ -93,7 +93,7 @@ void testPlan()
         // With the plugin file next to the module, .bpg is selected and planned (one decoder).
         wchar_t temp[MAX_PATH] = {};
         EXPECT(GetTempPathW(MAX_PATH, temp) > 0);
-        const std::wstring folder = std::wstring(temp) + L"omni_bpg_plan_" + std::to_wstring(GetCurrentProcessId()) + L"\\";
+        const std::wstring folder = std::wstring(temp) + L"wickit_bpg_plan_" + std::to_wstring(GetCurrentProcessId()) + L"\\";
         CreateDirectoryW(folder.c_str(), nullptr);
         const std::wstring pluginPath = folder + L"heif-ffmpegdec.dll";
         const HANDLE file = CreateFileW(pluginPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -119,13 +119,13 @@ void testPlan()
     EXPECT(formats::find("raw_dng") != nullptr && formats::find("raw_dng")->replaceWindows);
     {
         const auto rawDefaults =
-            registration::defaultExtensionsForMachine("raw", L"C:\\OmniCodec\\modules\\img_raw.dll", nullptr);
+            registration::defaultExtensionsForMachine("raw", L"C:\\WICKit\\modules\\img_raw.dll", nullptr);
         EXPECT(std::ranges::find(rawDefaults, std::wstring(L".dng")) != rawDefaults.end());
     }
 
     // TGA with two of its four extensions, plus PGM: two decoders, four extensions.
     const std::vector<std::wstring> exts{L".tga", L".VST", L".pgm"};
-    EXPECT(SUCCEEDED(registration::planModule("legacy", L"C:\\OmniCodec\\modules\\img_legacy.dll", exts, plan)));
+    EXPECT(SUCCEEDED(registration::planModule("legacy", L"C:\\WICKit\\modules\\img_legacy.dll", exts, plan)));
     EXPECT(plan.ownedKeys.size() == 4); // 2 x (CLSID key + category instance)
     EXPECT(plan.extensions.size() == 3);
 
@@ -137,7 +137,7 @@ void testPlan()
     const auto* fe = findValue(dec.values, dec.key, L"FileExtensions");
     EXPECT(fe != nullptr && fe->value == Value::sz(L".tga,.vst"));
     const auto* server = findValue(dec.values, dec.key + L"\\InprocServer32", L"");
-    EXPECT(server != nullptr && server->value == Value::sz(L"C:\\OmniCodec\\modules\\img_legacy.dll"));
+    EXPECT(server != nullptr && server->value == Value::sz(L"C:\\WICKit\\modules\\img_legacy.dll"));
     const auto* tm = findValue(dec.values, dec.key + L"\\InprocServer32", L"ThreadingModel");
     EXPECT(tm != nullptr && tm->value == Value::sz(L"Both"));
     const auto* anim = findValue(dec.values, dec.key, L"SupportAnimation");
@@ -259,8 +259,8 @@ void testState(const std::filesystem::path& dir)
 
 int main()
 {
-    const std::wstring prefix = std::format(L"Software\\OmniCodecTest-unit-{}", GetCurrentProcessId());
-    const auto dir = std::filesystem::temp_directory_path() / std::format(L"omni-unit-{}", GetCurrentProcessId());
+    const std::wstring prefix = std::format(L"Software\\WICKitTest-unit-{}", GetCurrentProcessId());
+    const auto dir = std::filesystem::temp_directory_path() / std::format(L"wickit-unit-{}", GetCurrentProcessId());
     std::filesystem::create_directories(dir);
 
     testValues();

@@ -12,7 +12,7 @@
 
 #include <cstdint>
 
-namespace omni::vector::worker
+namespace wickit::vector::worker
 {
 
 inline constexpr uint32_t kRequestMagic = 0x3151564F;  // "OVQ1"
@@ -44,4 +44,4 @@ struct ResponseHeader
 static_assert(sizeof(RequestHeader) == 56);
 static_assert(sizeof(ResponseHeader) == 16);
 
-} // namespace omni::vector::worker
+} // namespace wickit::vector::worker

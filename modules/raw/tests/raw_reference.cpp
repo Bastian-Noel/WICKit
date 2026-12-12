@@ -1,9 +1,9 @@
 // Test-only tool (never installed): develops a RAW file with LibRaw directly, from a file path
 // (LibRaw's own file datastream), with the same settings as the img_raw backend, and compares
-// the result with a PNG written by omniprobe (decoded with the Windows PNG decoder).
+// the result with a PNG written by wickitprobe (decoded with the Windows PNG decoder).
 // The e2e test uses it as the pixel reference: Python is too slow for 24-megapixel images.
 //
-// Usage: raw_reference <file.raw> [<omniprobe output.png>]
+// Usage: raw_reference <file.raw> [<wickitprobe output.png>]
 // Prints one JSON line: camera, orientation, embedded thumbnails, developed size and, with a
 // PNG, {"compare": {"width", "height", "max_diff", "differing"}} (differing = samples whose
 // difference is above 1). Exit 2 when LibRaw cannot develop the file.
@@ -81,7 +81,7 @@ int main(int argc, char** argv)
     }
     auto coinit = wil::CoInitializeEx_failfast(COINIT_MULTITHREADED);
     auto lr = std::make_unique<LibRaw>(LIBRAW_OPTIONS_NO_DATAERR_CALLBACK);
-    omni::raw::applyDevelopParams(*lr);
+    wickit::raw::applyDevelopParams(*lr);
 
     nlohmann::json info;
     int rc = lr->open_file(argv[1]);

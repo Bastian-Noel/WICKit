@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <memory>
 
-#include "omni/core/backend.h"
+#include "wickit/core/backend.h"
 
-namespace omni::raw
+namespace wickit::raw
 {
 
 // Brand family served by one decoder CLSID of formats.toml (raw_canon, raw_nikon...).
@@ -43,4 +43,4 @@ inline std::unique_ptr<Backend> createAnyRawBackend()
     return createRawBackend(RawFamily::Any);
 }
 
-} // namespace omni::raw
+} // namespace wickit::raw

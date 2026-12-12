@@ -10,9 +10,9 @@
 #include <mutex>
 #include <string>
 
-#include "omni/core/side_by_side.h"
+#include "wickit/core/side_by_side.h"
 
-namespace omni::heif
+namespace wickit::heif
 {
 namespace
 {
@@ -110,4 +110,4 @@ const heif_decoder_plugin* hevcDecoderPlugin() noexcept
     return g_library.hevc;
 }
 
-} // namespace omni::heif
+} // namespace wickit::heif

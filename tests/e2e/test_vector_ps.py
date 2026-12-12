@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end test of the AI and EPS decoders of img_vector.dll, loaded unregistered (omniprobe inproc).
+"""End-to-end test of the AI and EPS decoders of img_vector.dll, loaded unregistered (wickitprobe inproc).
 
 The script writes its own samples with shapes of known colors at known places:
   - AI (PDF-compatible): hand-written PDF with Illustrator XMP metadata (CreatorTool, xmpGImg
@@ -9,12 +9,12 @@ The script writes its own samples with shapes of known colors at known places:
     "%%BoundingBox: (atend)", EPSI preview, PostScript errors, -dSAFER file access attempts, output on
     PostScript %stdout, an infinite loop (killed at the worker deadline), a huge bounding box.
 EPS rendering needs Ghostscript (found like core/external_tools.h does); without it those checks are
-skipped with a message. In every case the files are also decoded with OMNICODEC_GHOSTSCRIPT=none:
+skipped with a message. In every case the files are also decoded with WICKIT_GHOSTSCRIPT=none:
 the embedded preview is then the image, files without preview fail cleanly.
 Corrupt and truncated files fail cleanly (exit 2). Samples seed the fuzz corpora (<work>/fuzz_eps,
 fuzz_ai, fuzz_parsers).
 
-Usage: python -I test_vector_ps.py <omniprobe.exe> <img_vector.dll> <formats.toml> <make_vector_previews.exe> <work dir>
+Usage: python -I test_vector_ps.py <wickitprobe.exe> <img_vector.dll> <formats.toml> <make_vector_previews.exe> <work dir>
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ def expect(cond: bool, message: str) -> None:
 
 def find_ghostscript() -> str | None:
     """Same search as core/external_tools.cpp (environment, then registry)."""
-    env = os.environ.get("OMNICODEC_GHOSTSCRIPT")
+    env = os.environ.get("WICKIT_GHOSTSCRIPT")
     if env:
         return None if env.lower() == "none" or not Path(env).is_file() else env
     for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
@@ -124,7 +124,7 @@ TWO_SQUARES = "1 0 0 setrgbcolor 10 20 36 36 rectfill 0 0 1 setrgbcolor 46 20 36
 
 
 def eps(body: str, box: str = EPS_BOX, extra_header: str = "", trailer: str = "") -> bytes:
-    return (f"%!PS-Adobe-3.0 EPSF-3.0\n{box}\n%%Creator: OmniCodec test\n{extra_header}%%EndComments\n"
+    return (f"%!PS-Adobe-3.0 EPSF-3.0\n{box}\n%%Creator: WICKit test\n{extra_header}%%EndComments\n"
             f"{body}\nshowpage\n{trailer}%%EOF\n").encode()
 
 
@@ -167,12 +167,12 @@ def main() -> int:
             args += ["--out", str(out)]
         env = dict(os.environ)
         if no_gs:
-            env["OMNICODEC_GHOSTSCRIPT"] = "none"
+            env["WICKIT_GHOSTSCRIPT"] = "none"
         start = time.perf_counter()
         res = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=120, env=env)
         elapsed = time.perf_counter() - start
         mode = "system" if system else ("inproc, no Ghostscript" if no_gs else "inproc")
-        print(f"$ omniprobe {path.name} ({mode}) -> exit {res.returncode} in {elapsed:.2f} s")
+        print(f"$ wickitprobe {path.name} ({mode}) -> exit {res.returncode} in {elapsed:.2f} s")
         print(res.stdout + res.stderr)
         return res, elapsed
 
@@ -246,7 +246,7 @@ def main() -> int:
          "no_gs": ((8, 2), [(0, 0, (0, 0, 0, 255), 0), (7, 0, (255, 255, 255, 255), 0)])},
         # An error in the drawing keeps what was drawn before it.
         {"name": "eps_error.eps", "fmt": "eps", "size": (96, 48), "pixels": [(24, 24, RED, 0)], "no_gs": None,
-         "thumb": None, "data": eps("1 0 0 setrgbcolor 10 20 36 36 rectfill omni_undefined_operator")},
+         "thumb": None, "data": eps("1 0 0 setrgbcolor 10 20 36 36 rectfill wickit_undefined_operator")},
         # -dSAFER: reading another file and writing a file are refused (red = refused).
         {"name": "eps_safer.eps", "fmt": "eps", "size": (96, 48), "pixels": [(24, 24, RED, 0), (72, 24, RED, 0)],
          "no_gs": None, "thumb": None,

@@ -1,4 +1,4 @@
-# Documentation technique d'OmniCodec
+# Documentation technique d'WICKit
 
 La documentation est en **français** ; le code, les identifiants et les commentaires sont en anglais. Les numéros de
 section (§) viennent de `CLAUDE.md` d'origine et sont cités tels quels dans le code : une référence « §7.2 » se retrouve
@@ -22,7 +22,7 @@ grâce à l'index ci-dessous. Pour une présentation du projet : [README.md](../
 | [`WINDOWS_INTEGRATION.md`](WINDOWS_INTEGRATION.md) | Interfaces WIC et Shell, enregistrement, icônes, performance, couleur/HDR/métadonnées (§6, 7, 8, 17) |
 | [`WINDOWS_REFERENCE.md`](WINDOWS_REFERENCE.md) | Valeurs de registre et GUID vérifiés, avec leurs sources |
 | [`INSTALLER.md`](INSTALLER.md) | Application WinUI 3, exe unique, modes Portable et Installer, runtime, désinstallation (§10) |
-| [`CLI_JSON.md`](CLI_JSON.md) | Contrat JSON entre `omnicodec.exe` et l'application |
+| [`CLI_JSON.md`](CLI_JSON.md) | Contrat JSON entre `wickit.exe` et l'application |
 | [`ROADMAP.md`](ROADMAP.md) | Jalons et formats cibles (§15, 18) |
 
 ## Suivi et décisions

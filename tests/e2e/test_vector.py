@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""End-to-end test of the SVG/SVGZ decoder of img_vector.dll, loaded unregistered (omniprobe inproc).
+"""End-to-end test of the SVG/SVGZ decoder of img_vector.dll, loaded unregistered (wickitprobe inproc).
 
 The test writes its own samples (SVG text, gzip for SVGZ) with shapes of known colors at known
-pixels, then checks the PNG omniprobe writes (tolerance for antialiasing). It also checks that:
+pixels, then checks the PNG wickitprobe writes (tolerance for antialiasing). It also checks that:
   - external resources are never read: <image> pointing to an existing file (relative, absolute,
     file: URL) renders nothing, and nothing connects to a local HTTP server named by <image>,
     <use>, <feImage> or a CSS @import;
@@ -10,7 +10,7 @@ pixels, then checks the PNG omniprobe writes (tolerance for antialiasing). It al
   - corrupt, truncated, non-SVG and oversized (gzip bomb) files fail cleanly with exit 2.
 Every sample seeds the fuzz corpus (<work>/fuzz_svg). The Windows decoder (if any) is reported.
 
-Usage: python -I test_vector.py <omniprobe.exe> <img_vector.dll> <formats.toml> <work dir>
+Usage: python -I test_vector.py <wickitprobe.exe> <img_vector.dll> <formats.toml> <work dir>
 """
 
 from __future__ import annotations
@@ -189,7 +189,7 @@ def main() -> int:
         start = time.perf_counter()
         res = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=120)
         mode = "system" if system else "inproc"
-        print(f"$ omniprobe {path.name} ({mode}) -> exit {res.returncode} in {time.perf_counter() - start:.2f} s")
+        print(f"$ wickitprobe {path.name} ({mode}) -> exit {res.returncode} in {time.perf_counter() - start:.2f} s")
         print(res.stdout + res.stderr)
         return res
 

@@ -8,7 +8,7 @@ Rédigé par l'agent du module RAW, à fusionner par le coordinateur (`PROGRESS.
 | Élément | État | Tests | Remarques |
 |---|---|---|---|
 | `img_raw.dll` : 10 décodeurs WIC (CLSID de `formats.toml` : `raw_canon`, `raw_nikon`, `raw_sony`, `raw_olympus`, `raw_fuji`, `raw_dng`, `raw_panasonic`, `raw_pentax`, `raw_sigma`, `raw_other`) | ✅ | `raw.e2e` | Un seul backend LibRaw, paramétré par famille de marque |
-| Lecture par `LibRaw_abstract_datastream` sur `omni::StreamReader` (sans copie du fichier) | ✅ | `raw.e2e`, `raw.fuzz` | Fenêtre de 64 Ko, lectures > 64 Ko directes |
+| Lecture par `LibRaw_abstract_datastream` sur `wickit::StreamReader` (sans copie du fichier) | ✅ | `raw.e2e`, `raw.fuzz` | Fenêtre de 64 Ko, lectures > 64 Ko directes |
 | Développement complet (`dcraw_process`), orientation appliquée, BGRA 8 bits | ✅ | pixels identiques à LibRaw seul | Voir §3 |
 | Miniature / aperçu embarqués (JPEG décodé par le décodeur JPEG de Windows, ou bitmap 8 bits) | ✅ | `raw.e2e` | Nécessite le changement de `core` du §5 |
 | `DllRegisterServer` / `DllUnregisterServer` | ✅ | `raw.registration.e2e` (racine HKCU de test) | Jamais exécuté sur HKLM (règle 6) |
@@ -20,7 +20,7 @@ Rédigé par l'agent du module RAW, à fusionner par le coordinateur (`PROGRESS.
 ### Résultats des tests (2026-12-10)
 
 - Preset `dev` (Debug + ASan + fuzzers), `-Modules raw` : **7/7** (`raw.e2e` 243 s, `raw.registration.e2e`,
-  `raw.fuzz` 20 s ≈ 3 750 exécutions, `core.unit`, `core.registration`, `formats.table`, `omniprobe.e2e`),
+  `raw.fuzz` 20 s ≈ 3 750 exécutions, `core.unit`, `core.registration`, `formats.table`, `wickitprobe.e2e`),
   aucun avertissement à /W4.
 - Preset `release` (`/GL /LTCG /guard:cf`), `-Modules raw` : **6/6** (`raw.e2e` 77 s).
 - `raw.e2e` : 11 fichiers du corpus (CR2, CR3, NEF, ARW, DNG, ORF, RAF SuperCCD, RW2, PEF, SRW, plus un JPEG
@@ -32,7 +32,7 @@ Rédigé par l'agent du module RAW, à fusionner par le coordinateur (`PROGRESS.
 - Sans corpus : `raw.e2e` exécute les cas synthétiques puis sort en 77 (« SKIP », affiché comme ignoré par
   `ctest`) ; `raw.registration.e2e` fait les étapes 1, 3, 4 et sort en 77 (étape 2 ignorée, dit pourquoi).
 - Fuzzing prolongé : `fuzz_raw` (Debug + ASan) 600 s, 50 241 exécutions, aucun plantage ni erreur ASan (corpus amorcé par `raw.e2e`, `-max_len=65536`). Le critère « 1 h » de §14.4 reste à faire.
-- Temps (Release, `omniprobe` inproc) : `Initialize` 2 à 5 ms ; développement complet 0,8 s (CR2 8 Mpx),
+- Temps (Release, `wickitprobe` inproc) : `Initialize` 2 à 5 ms ; développement complet 0,8 s (CR2 8 Mpx),
   1,0 s (NEF 12 Mpx), 1,2 s (DNG iPhone 12 Mpx), 2,4 s (SRW 28 Mpx). Debug + ASan : ×3 à ×4.
 
 ## 2. Fichiers ajoutés ou modifiés
@@ -45,7 +45,7 @@ Rédigé par l'agent du module RAW, à fusionner par le coordinateur (`PROGRESS.
 - `formats.toml` (entrées `module = "raw"` seulement) : `.x3f` et son motif `FOVb` retirés de `raw_other` (puis ajoutés à `raw_sigma` le 2026-12-12, voir §4). Aucun CLSID ni GUID de conteneur changé.
 - `vcpkg.json` : inchangé (la feature `raw` déclarait déjà `libraw`, sans fonctions par défaut : ni OpenMP
   ni `dng-lossy`).
-- `core/` et `app/omniprobe/` : voir §5.
+- `core/` et `app/wickitprobe/` : voir §5.
 
 ## 3. Choix de développement (pixels)
 
@@ -129,7 +129,7 @@ WIC choisit le décodeur par motif, pas par extension, donc c'est le comportemen
 
 ## 5. Changements hors du module (à fusionner avec soin)
 
-1. **`core/include/omni/core/backend.h`** (additif) : `enum class Backend::EmbeddedImage { Thumbnail, Preview }`
+1. **`core/include/wickit/core/backend.h`** (additif) : `enum class Backend::EmbeddedImage { Thumbnail, Preview }`
    et `virtual HRESULT embeddedImage(StreamReader&, EmbeddedImage, ImageBuffer&)`, qui renvoie
    `WINCODEC_ERR_CODECNOTHUMBNAIL` par défaut. Aucun autre backend n'a besoin de changer.
 2. **`core/src/wic_decoder.cpp`** : `WicDecoder::GetThumbnail`, `GetPreview` et `WicFrame::GetThumbnail`
@@ -138,7 +138,7 @@ WIC choisit le décodeur par motif, pas par extension, donc c'est le comportemen
    (miniatures, comme avant) et `WINCODEC_ERR_UNSUPPORTEDOPERATION` (`GetPreview`, comme avant) :
    comportement inchangé pour legacy et web. Le module heif (miniatures HEIF/AVIF) peut l'utiliser tel quel ;
    **risque de conflit de fusion** si la branche `module/heif` a ajouté un mécanisme équivalent.
-3. **`app/omniprobe/main.cpp`** (correctif) : l'affichage des miniatures appelait
+3. **`app/wickitprobe/main.cpp`** (correctif) : l'affichage des miniatures appelait
    `printThumbnail(label, decoder->GetThumbnail(&thumb), thumb.get())` ; l'ordre d'évaluation des arguments
    n'étant pas spécifié, MSVC évaluait `thumb.get()` (nul) avant l'appel et affichait « none (0x00000000) »
    même quand la miniature existait. Le `HRESULT` est maintenant stocké avant. Invisible jusqu'ici (aucun
@@ -159,7 +159,7 @@ et deux motifs masqués à la position 8 (`IIII\0wR` / `MMMMRaw` de Leaf/Mamiya)
 Le décodeur RAW de Microsoft se met donc volontairement derrière le décodeur TIFF de Windows (priorité 0)
 et laisse `QueryCapability` trancher.
 
-Observé sur cette machine (`omniprobe` en mode `system`, img_raw non enregistrée, extension « Raw Image »
+Observé sur cette machine (`wickitprobe` en mode `system`, img_raw non enregistrée, extension « Raw Image »
 du Store présente) : NEF, ARW, PEF, SRW et CR2 sont attribués au « Microsoft Raw Image Decoder » malgré
 sa priorité 10 et la présence du décodeur TIFF (priorité 0, même motif `II*\0`) : le décodeur TIFF de
 Windows refuse donc ces fichiers à l'arbitrage, et un décodeur à motif TIFF strict peut gagner. C'est un

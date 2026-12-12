@@ -76,7 +76,7 @@ jobs:
       - name: Upload the dev package
         uses: actions/upload-artifact@v4
         with:
-          name: omnicodec-dev-package-x64
+          name: wickit-dev-package-x64
           path: out/dev/package
           retention-days: 7
 
@@ -90,7 +90,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: dotnet test
-        run: dotnet test ui/tests/OmniCodec.Core.Tests -c Release --logger "trx;LogFileName=app-tests.trx" --results-directory test-results
+        run: dotnet test ui/tests/WICKit.Core.Tests -c Release --logger "trx;LogFileName=app-tests.trx" --results-directory test-results
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4

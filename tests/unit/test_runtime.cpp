@@ -1,5 +1,5 @@
-// Unit tests of the runtime layer of omnicodec: Settings > Apps entry through the installer (test
-// root HKCU\Software\OmniCodecTest-runtime-<pid>, never HKLM), install.json "runtime" round trip,
+// Unit tests of the runtime layer of wickit: Settings > Apps entry through the installer (test
+// root HKCU\Software\WICKitTest-runtime-<pid>, never HKLM), install.json "runtime" round trip,
 // file replacement with a file in use, deletions.
 
 #include <windows.h>
@@ -11,10 +11,10 @@
 #include <string>
 
 #include "files.h"
-#include "omni/core/installer.h"
-#include "omni/core/registry.h"
+#include "wickit/core/installer.h"
+#include "wickit/core/registry.h"
 
-using namespace omni;
+using namespace wickit;
 namespace fs = std::filesystem;
 
 namespace
@@ -48,21 +48,21 @@ std::string readFile(const fs::path& p)
 
 void testAppsEntry(const fs::path& work)
 {
-    const std::wstring prefix = L"Software\\OmniCodecTest-runtime-" + std::to_wstring(GetCurrentProcessId());
+    const std::wstring prefix = L"Software\\WICKitTest-runtime-" + std::to_wstring(GetCurrentProcessId());
     reg::deleteTestRoot(prefix);
     const reg::Root root = reg::Root::test(prefix);
     // The hive roots exist on a real machine.
     EXPECT(SUCCEEDED(reg::writeValue(root, reg::Hive::Software, L"Unrelated", L"", reg::Value::sz(L"x"))));
     const fs::path state = work / L"install.json";
-    const std::wstring key = L"Microsoft\\Windows\\CurrentVersion\\Uninstall\\OmniCodec";
+    const std::wstring key = L"Microsoft\\Windows\\CurrentVersion\\Uninstall\\WICKit";
 
     installer::RuntimeState rt;
     rt.path = work.wstring();
     rt.version = L"1.2.3";
-    rt.files = {L"tools\\omnicodec.exe", L"modules\\img_legacy.dll"};
+    rt.files = {L"tools\\wickit.exe", L"modules\\img_legacy.dll"};
     rt.appsEntry = installer::OwnedKeyRef{reg::Hive::Software, key};
     const std::vector<registration::ValueWrite> values{
-        {reg::Hive::Software, key, L"DisplayName", reg::Value::sz(L"OmniCodec")},
+        {reg::Hive::Software, key, L"DisplayName", reg::Value::sz(L"WICKit")},
         {reg::Hive::Software, key, L"NoModify", reg::Value::dword(1)},
     };
     {
@@ -75,7 +75,7 @@ void testAppsEntry(const fs::path& work)
         EXPECT(SUCCEEDED(inst.applyRuntime(rt, values)));
     }
     std::optional<reg::Value> v;
-    EXPECT(SUCCEEDED(reg::readValue(root, reg::Hive::Software, key, L"DisplayName", v)) && v && *v == reg::Value::sz(L"OmniCodec"));
+    EXPECT(SUCCEEDED(reg::readValue(root, reg::Hive::Software, key, L"DisplayName", v)) && v && *v == reg::Value::sz(L"WICKit"));
     EXPECT(SUCCEEDED(reg::readValue(root, reg::Hive::Software, key, L"NoModify", v)) && v && *v == reg::Value::dword(1));
 
     installer::InstallState loaded;
@@ -176,7 +176,7 @@ int wmain()
 {
     wchar_t temp[MAX_PATH + 1]{};
     GetTempPathW(MAX_PATH + 1, temp);
-    const fs::path work = fs::path(temp) / (L"omnicodec-runtime-test-" + std::to_wstring(GetCurrentProcessId()));
+    const fs::path work = fs::path(temp) / (L"wickit-runtime-test-" + std::to_wstring(GetCurrentProcessId()));
     fs::remove_all(work);
     fs::create_directories(work);
     testAppsEntry(work);

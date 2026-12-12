@@ -3,12 +3,12 @@
 
 make_xcf_samples writes the test files (its own XCF writer: versions, pointer sizes, compressions, layer
 modes, masks, groups, precisions, gray / indexed, ICC) and manifest.json with the pixels of a reference
-compositor. For each file omniprobe decodes the image through the DLL (inproc mode) and writes a PNG that
+compositor. For each file wickitprobe decodes the image through the DLL (inproc mode) and writes a PNG that
 must match within the manifest tolerance. Pixel format, ICC profile, resolution and the absence of an
 embedded thumbnail are checked. Refused files ("bad" in the manifest) and truncated copies of every sample
 must fail cleanly (exit 2). Every file also seeds the fuzz corpus (<work>/fuzz_xcf).
 
-Usage: python -I test_xcf.py <omniprobe.exe> <img_layers.dll> <formats.toml> <make_xcf_samples.exe> <work dir>
+Usage: python -I test_xcf.py <wickitprobe.exe> <img_layers.dll> <formats.toml> <make_xcf_samples.exe> <work dir>
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ def main() -> int:
             out.unlink(missing_ok=True)
             args += ["--out", str(out)]
         res = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=120)
-        print(f"$ omniprobe {path.name} ({fmt or 'system'}) -> exit {res.returncode}")
+        print(f"$ wickitprobe {path.name} ({fmt or 'system'}) -> exit {res.returncode}")
         print(res.stdout + res.stderr)
         return res
 

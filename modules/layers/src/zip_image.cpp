@@ -33,7 +33,7 @@ extern "C"
 }
 #include <spng.h>
 
-namespace omni::layers
+namespace wickit::layers
 {
 
 namespace
@@ -496,4 +496,4 @@ std::unique_ptr<Backend> createKraBackend()
     return std::make_unique<ZipImageBackend>(kKra);
 }
 
-} // namespace omni::layers
+} // namespace wickit::layers

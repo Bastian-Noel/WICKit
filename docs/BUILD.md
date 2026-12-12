@@ -13,10 +13,10 @@
 | `full` | Tout, y compris HEVC logiciel et encodeurs |
 | `minimal` | `core` + `img_legacy` + `img_web` (validation rapide) |
 
-Options : `OMNI_MODULE_HEIF`, `OMNI_MODULE_WEB`, `OMNI_MODULE_RAW`, `OMNI_MODULE_PRO`,
-`OMNI_MODULE_LAYERS`, `OMNI_MODULE_LEGACY`, `OMNI_MODULE_VECTOR`, `OMNI_MODULE_VIDEO`,
-`OMNI_MODULE_VIDEO_PRO`, `OMNI_HEVC_SOFTWARE`, `OMNI_ENCODERS`, `OMNI_FUZZERS`.
-`OMNI_FUZZ_SECONDS` (20 par défaut) : durée de chaque test de fuzz ; `tools/build.ps1 -Tests quick|full|long|none`
+Options : `WICKIT_MODULE_HEIF`, `WICKIT_MODULE_WEB`, `WICKIT_MODULE_RAW`, `WICKIT_MODULE_PRO`,
+`WICKIT_MODULE_LAYERS`, `WICKIT_MODULE_LEGACY`, `WICKIT_MODULE_VECTOR`, `WICKIT_MODULE_VIDEO`,
+`WICKIT_MODULE_VIDEO_PRO`, `WICKIT_HEVC_SOFTWARE`, `WICKIT_ENCODERS`, `WICKIT_FUZZERS`.
+`WICKIT_FUZZ_SECONDS` (20 par défaut) : durée de chaque test de fuzz ; `tools/build.ps1 -Tests quick|full|long|none`
 choisit le niveau de tests (`docs/TESTING.md` §14.5).
 Chaque option active la *feature* vcpkg correspondante dans `vcpkg.json`.
 

@@ -11,7 +11,7 @@
 
 .PARAMETER Target
     Destination folder (default: <work folder>\donnees\corpus\raw, the work folder being the first parent of
-    the repository that holds "donnees"; else <repository>\out\work\donnees\corpus\raw, like OMNI_WORKSPACE).
+    the repository that holds "donnees"; else <repository>\out\work\donnees\corpus\raw, like WICKIT_WORKSPACE).
 #>
 [CmdletBinding()]
 param(

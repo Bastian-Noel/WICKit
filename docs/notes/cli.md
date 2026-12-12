@@ -1,7 +1,7 @@
 # Notes de l'agent `cli` (branche `feat/cli`)
 
 Rédigé par l'agent CLI, à fusionner par le coordinateur (`PROGRESS.md`, `DECISIONS.md`). Langue : français ;
-code et identifiants en anglais. Périmètre : `omnicodec.exe` pour une première bêta « images seules »
+code et identifiants en anglais. Périmètre : `wickit.exe` pour une première bêta « images seules »
 (`CLAUDE.md` §10.3, §6.3, §6.4, §11.3) et le contrat JSON avec l'app WinUI 3 (`docs/CLI_JSON.md`).
 
 ## 1. État
@@ -10,9 +10,9 @@ code et identifiants en anglais. Périmètre : `omnicodec.exe` pour une premièr
 |---|---|---|---|
 | `--json` sur `list`, `status`, `doctor`, `install`, `uninstall`, `runtime install`, `clear-cache` | ✅ | `cli.e2e` (chaque sortie lue par `json.loads`), Bac à sable (ConvertFrom-Json) à lancer | Contrat recopié dans `docs/CLI_JSON.md`, champs en plus documentés |
 | Codes de sortie du contrat : 0 / 1 / 2 | ✅ | `cli.e2e`, tests `*.registration.e2e` mis à jour | **Changement** : avant, 1 = usage, 2 = échec, 4 = `doctor` en défaut |
-| `status` (`windows_decoder` via `wic_inventory`, `wic_choice` via `CreateDecoderFromStream` sur un échantillon) | ✅ | `cli.e2e` (forme), Bac à sable (`wic_choice` = OmniCodec pour les extensions legacy) | `wic_choice` = `null` sans échantillon (§3) |
-| `runtime install --from <paquet>` → `C:\Program Files\OmniCodec` (`tools\`, `modules\`, `install.json`) | ✅ | `cli.e2e` (dossier de travail), `cli.runtime` | Mise à jour idempotente, fichiers en cours d'utilisation (§4) |
-| Entrée Paramètres › Applications (clé `Uninstall\OmniCodec`) | ✅ | `cli.e2e` (racine de test), `cli.runtime`, Bac à sable | Valeurs vérifiées : `docs/WINDOWS_REFERENCE.md` |
+| `status` (`windows_decoder` via `wic_inventory`, `wic_choice` via `CreateDecoderFromStream` sur un échantillon) | ✅ | `cli.e2e` (forme), Bac à sable (`wic_choice` = WICKit pour les extensions legacy) | `wic_choice` = `null` sans échantillon (§3) |
+| `runtime install --from <paquet>` → `C:\Program Files\WICKit` (`tools\`, `modules\`, `install.json`) | ✅ | `cli.e2e` (dossier de travail), `cli.runtime` | Mise à jour idempotente, fichiers en cours d'utilisation (§4) |
+| Entrée Paramètres › Applications (clé `Uninstall\WICKit`) | ✅ | `cli.e2e` (racine de test), `cli.runtime`, Bac à sable | Valeurs vérifiées : `docs/WINDOWS_REFERENCE.md` |
 | `uninstall --all` : modules, clés restaurées, entrée Applications, fichiers et dossier | ✅ | `cli.e2e` : arbre de registre identique, dossier supprimé après la fin du processus | DLL verrouillées : au redémarrage (§4) |
 | `clear-cache` (gestionnaire de nettoyage + `thumbcache_*.db`, `--restart-explorer`) | ✅ écrit | `cli.e2e` sur un faux dossier (fichier verrouillé signalé) | Gestionnaire et Restart Manager **jamais exécutés ici** (vrai cache de l'utilisateur) : Bac à sable |
 | Élévation : `elevation_required`, aucune invite UAC | ✅ | `cli.e2e` (non élevé) | Exception : `uninstall --all --elevate` (§5) |
@@ -41,7 +41,7 @@ d'arguments (code 2, document `"ok": false`).
 - `windows_decoder` : premier décodeur WIC qui n'est pas à nous, déclare l'extension et démarre
   (`core/wic_inventory`, une seule énumération pour tous les modules : surcharge de
   `defaultExtensionsForMachine` qui prend l'inventaire).
-- `wic_choice` : `CreateDecoderFromStream` + `GetDecoderInfo` comme `omniprobe` en mode système. Un flux
+- `wic_choice` : `CreateDecoderFromStream` + `GetDecoderInfo` comme `wickitprobe` en mode système. Un flux
   construit à partir des seuls motifs ne marche pas (WIC appelle ensuite `QueryCapability`, qui valide tout
   l'en-tête). Il faut donc un vrai fichier : `--samples DIR`, sinon `<dossier d'installation>\samples`.
   **Le paquet ne contient pas d'échantillons** : tant que l'app n'en fournit pas, `wic_choice` est `null`.
@@ -51,12 +51,12 @@ d'arguments (code 2, document `"ok": false`).
 ## 4. Runtime, mise à jour, fichiers en cours d'utilisation
 
 - `runtime install --from <paquet>` copie `tools\*` et `modules\*` du paquet (sans `.pdb`/`.ilk`) dans
-  `--runtime-dir`, sinon `FOLDERID_ProgramFiles\OmniCodec` ; écrit `install.json` (section `runtime` : dossier,
+  `--runtime-dir`, sinon `FOLDERID_ProgramFiles\WICKit` ; écrit `install.json` (section `runtime` : dossier,
   version, liste des fichiers, clé de l'entrée Applications) puis l'entrée Applications.
 - Idempotent : un fichier identique (taille + octets) n'est pas réécrit ; un fichier retiré du paquet est
   supprimé du runtime ; les modules déjà enregistrés sont réenregistrés depuis les nouveaux fichiers (nouvelles
   clés, motifs…) ; des modules enregistrés depuis le dossier du paquet (ou de l'exe) sont déplacés vers le runtime.
-- Une fois le runtime installé, toute copie d'`omnicodec.exe` travaille sur lui : le dossier d'installation par
+- Une fois le runtime installé, toute copie d'`wickit.exe` travaille sur lui : le dossier d'installation par
   défaut est lu dans `InstallLocation` de l'entrée Applications de la racine (HKLM ou racine de test).
 - Fichier en cours d'utilisation (DLL chargée par l'Explorateur, exe lancé) : on ne peut ni l'écraser ni le
   supprimer, mais on peut le **renommer** (la section d'image garde le fichier ouvert avec
@@ -70,7 +70,7 @@ d'arguments (code 2, document `"ok": false`).
   redémarrage (dossiers aussi, après leurs fichiers : `PendingFileRenameOperations` est traité dans l'ordre),
   `"reboot_required": true`. Option `--restart-explorer` : Restart Manager sur ces fichiers.
 - L'exe lancé depuis le runtime (cas de l'entrée Applications) ne peut pas se supprimer lui-même : une copie
-  temporaire (`%TEMP%\OmniCodec-cleanup-<pid>`, commande interne `cleanup-after <pid> <chemins>`) attend la fin
+  temporaire (`%TEMP%\WICKit-cleanup-<pid>`, commande interne `cleanup-after <pid> <chemins>`) attend la fin
   du processus puis supprime exactement les chemins restants (dossiers seulement s'ils sont vides). Elle
   programme sa propre suppression au redémarrage (administrateur) ou reste dans `%TEMP%`. Vérifié dans
   `cli.e2e` : le dossier du runtime disparaît.
@@ -111,7 +111,7 @@ Conséquences : `"reboot_required"` dans le JSON ; l'app peut proposer `--restar
 
 ## 2026-12-10 — Entrée Paramètres › Applications : valeurs écrites
 Contexte : règle 9 ; pages Microsoft de Windows Installer (seule documentation de la clé `Uninstall`).
-Décision : `DisplayName`, `DisplayVersion`, `Publisher` (« OmniCodec »), `InstallLocation`, `UninstallString`,
+Décision : `DisplayName`, `DisplayVersion`, `Publisher` (« WICKit »), `InstallLocation`, `UninstallString`,
 `EstimatedSize` (DWORD, Ko), `NoModify` (DWORD 1). Pas de `NoRepair`, `DisplayIcon`, `InstallDate`,
 `VersionMajor/Minor` : nom, type ou format absents des pages consultées. La clé est une clé possédée
 (`install.json`, section `runtime`), supprimée en bloc par `uninstall --all`.
@@ -133,14 +133,14 @@ Conséquences : sans `--restart-explorer`, le JSON peut dire `restart_explorer_n
 sont lancées par le script hôte avec `wsb exec -r ExistingLogin`). Les deux scripts passent
 `Parser::ParseFile` sans erreur (PowerShell 7 et Windows PowerShell 5.1). Points nouveaux :
 
-1. `runtime install --from C:\OmniCodec\package --json` depuis le paquet (dossier en lecture seule) :
-   `ok`, chemin `C:\Program Files\OmniCodec`, fichiers copiés ; second appel : aucun fichier copié.
+1. `runtime install --from C:\WICKit\package --json` depuis le paquet (dossier en lecture seule) :
+   `ok`, chemin `C:\Program Files\WICKit`, fichiers copiés ; second appel : aucun fichier copié.
 2. Entrée Applications : `DisplayName`, `InstallLocation`, `UninstallString`, `EstimatedSize` > 0, `NoModify`
    = 1, `DisplayVersion`, `Publisher`. Le journal note si `Get-Package -ProviderName Programs` la voit.
 3. `install --json` depuis le runtime, `doctor` texte et `--json`, DLL enregistrées sous Program Files.
-4. `status --json --samples …` : `runtime.installed`, et `wic_choice` contient « OmniCodec » pour les extensions
-   legacy cochées (mécanisme du mode système d'omniprobe). Les autres valeurs sont dans le journal.
-5. `uninstall --all --json` lancé depuis `C:\Program Files\OmniCodec\tools\omnicodec.exe` : registre identique
+4. `status --json --samples …` : `runtime.installed`, et `wic_choice` contient « WICKit » pour les extensions
+   legacy cochées (mécanisme du mode système d'wickitprobe). Les autres valeurs sont dans le journal.
+5. `uninstall --all --json` lancé depuis `C:\Program Files\WICKit\tools\wickit.exe` : registre identique
    à l'instantané (clés des codecs), entrée Applications absente, `install.json` absent, **dossier supprimé
    en moins de 30 s** (sinon le détail donne `reboot_required` et les fichiers restants).
 6. Session utilisateur : `clear-cache --json` analysable, `ok`, gestionnaire exécuté (`handler.run` = true,
@@ -152,21 +152,21 @@ sont lancées par le script hôte avec `wsb exec -r ExistingLogin`). Les deux sc
    sélection par défaut) restent valables : `doctor` et `install` lisent maintenant le runtime.
 
 Tests manuels à ajouter à `docs/MANUAL_TESTS.md` (non modifié) : Paramètres › Applications affiche
-« OmniCodec », sans bouton « Modifier » ; « Désinstaller » lance une invite UAC puis retire tout (dossier compris).
+« WICKit », sans bouton « Modifier » ; « Désinstaller » lance une invite UAC puis retire tout (dossier compris).
 
 ## 8. Fichiers touchés
 
-Dans le périmètre : `app/omnicodec/` (`main.cpp` réécrit, `files.*`, `thumbcache.*`, `CMakeLists.txt` :
-bibliothèque `omnicodec_cli`, liens `rstrtmgr`, `shlwapi`), `docs/CLI_JSON.md`, `docs/notes/cli.md`,
+Dans le périmètre : `app/wickit/` (`main.cpp` réécrit, `files.*`, `thumbcache.*`, `CMakeLists.txt` :
+bibliothèque `wickit_cli`, liens `rstrtmgr`, `shlwapi`), `docs/CLI_JSON.md`, `docs/notes/cli.md`,
 `tests/e2e/test_cli.py`, `tests/unit/test_runtime.cpp`, `tools/sandbox/test-registration.ps1`,
 `tools/sandbox/guest-registration-test.ps1`.
 
 Changements hors du module (additifs) :
-- `core/include/omni/core/installer.h`, `core/src/installer.cpp` : `RuntimeState`, `InstallState::runtime`
+- `core/include/wickit/core/installer.h`, `core/src/installer.cpp` : `RuntimeState`, `InstallState::runtime`
   (lu seulement s'il est présent : anciens `install.json` acceptés), `Installer::applyRuntime`, `removeRuntime`,
   `empty()` ; `Issue` gagne `code`, `severity`, `extension`, `messageFr` (initialisation agrégée existante
   inchangée) ; `check()` vérifie aussi les fichiers du runtime et l'entrée Applications.
-- `core/include/omni/core/wic_inventory.h`, `core/src/wic_inventory.cpp` : surcharge de
+- `core/include/wickit/core/wic_inventory.h`, `core/src/wic_inventory.cpp` : surcharge de
   `defaultExtensionsForMachine` prenant l'inventaire (l'ancienne l'appelle).
 - `tests/CMakeLists.txt` : `cli.e2e` (si `img_legacy` existe), `cli.runtime`.
 - `tests/e2e/test_registration.py`, `test_web_registration.py`, `test_raw_registration.py`,
@@ -175,9 +175,9 @@ Changements hors du module (additifs) :
 
 ## 9. Non fait / non vérifié
 
-- Pack d'icônes (§6.4) : pas commencé (ProgID `OmniCodec.<ext>`, `DefaultIcon`, `FriendlyTypeName`,
+- Pack d'icônes (§6.4) : pas commencé (ProgID `WICKit.<ext>`, `DefaultIcon`, `FriendlyTypeName`,
   `OpenWithProgids`, test `AssocQueryStringW(ASSOCSTR_DEFAULTICON)`) ; noms de valeurs à vérifier avant.
-- `fetch` (écrit sur la branche `feat/ui`, `app/omnicodec/fetch.cpp`) : catalogue réduit à Ghostscript. **À
+- `fetch` (écrit sur la branche `feat/ui`, `app/wickit/fetch.cpp`) : catalogue réduit à Ghostscript. **À
   confirmer sur un vrai téléchargement** : l'adresse de la page (`https://ghostscript.com/releases/gsdnld.html`),
   le motif du nom (`gs*w64.exe`) et le nom du signataire (on attend qu'il contienne « Artifex »). Testé seulement
   avec des fichiers non signés (`signature_invalid`) : le cas d'un fichier correctement signé n'est pas couvert

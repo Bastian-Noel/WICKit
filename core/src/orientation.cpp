@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "omni/core/orientation.h"
+#include "wickit/core/orientation.h"
 
 #include <algorithm>
 #include <array>
@@ -9,7 +9,7 @@
 #include <wil/resource.h>
 #include <wil/result.h>
 
-namespace omni::orientation
+namespace wickit::orientation
 {
 
 namespace
@@ -285,7 +285,7 @@ try
 
     // Temporary copy in the same folder (same volume: ReplaceFileW is then an atomic swap).
     std::filesystem::path tmp = path;
-    tmp += L".omnirot-" + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+    tmp += L".wickitrot-" + std::to_wstring(GetCurrentProcessId()) + L".tmp";
     RETURN_IF_WIN32_BOOL_FALSE(CopyFileW(path.c_str(), tmp.c_str(), TRUE));
     auto cleanup = wil::scope_exit([&] { DeleteFileW(tmp.c_str()); });
     {
@@ -311,4 +311,4 @@ try
 }
 CATCH_RETURN()
 
-} // namespace omni::orientation
+} // namespace wickit::orientation

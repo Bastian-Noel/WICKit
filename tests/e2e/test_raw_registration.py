@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Registration of img_raw in a test root (HKCU\\Software\\OmniCodecTest-raw-<pid>): nothing written to HKLM.
+"""Registration of img_raw in a test root (HKCU\\Software\\WICKitTest-raw-<pid>): nothing written to HKLM.
 
 Same logic as test_web_registration.py:
   1. an unknown extension is refused and nothing is written;
@@ -8,10 +8,10 @@ Same logic as test_web_registration.py:
      corpus samples (decoded in "system" mode, i.e. by whatever Windows picks);
   3. forced install of every RAW extension: decoder keys of the 9 RAW CLSIDs, pixel formats,
      InprocServer32, patterns of formats.toml;
-  4. uninstall leaves no OmniCodec CLSID in the test root.
+  4. uninstall leaves no WICKit CLSID in the test root.
 Steps 1, 3 and 4 do not need the corpus; step 2 is skipped (and said so) without it.
 
-Usage: python -I test_raw_registration.py <omnicodec.exe> <modules dir> <formats.toml> <omniprobe.exe>
+Usage: python -I test_raw_registration.py <wickit.exe> <modules dir> <formats.toml> <wickitprobe.exe>
        <corpus dir> <work dir>
 """
 
@@ -24,7 +24,7 @@ import tomllib
 import winreg
 from pathlib import Path
 
-ROOT = rf"Software\OmniCodecTest-raw-{os.getpid()}"
+ROOT = rf"Software\WICKitTest-raw-{os.getpid()}"
 CLASSES = ROOT + r"\Classes"
 PIXEL_FORMATS = {
     "bgra8": "{6FDDC324-4E03-4BFE-B185-3D77768DC90F}",
@@ -86,9 +86,9 @@ def main() -> int:
     def run(*args: str, code: int = 0) -> subprocess.CompletedProcess[str]:
         cmd = [str(exe), *args, "--test-root", ROOT, "--install-dir", str(work), "--modules-dir", str(modules_dir)]
         res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
-        print(f"$ omnicodec {' '.join(args)} -> exit {res.returncode}")
+        print(f"$ wickit {' '.join(args)} -> exit {res.returncode}")
         print(res.stdout + res.stderr)
-        expect(res.returncode == code, f"omnicodec {' '.join(args)}: exit {res.returncode}, expected {code}")
+        expect(res.returncode == code, f"wickit {' '.join(args)}: exit {res.returncode}, expected {code}")
         return res
 
     skipped_defaults = False
@@ -130,7 +130,7 @@ def main() -> int:
         run("install", "--modules", "raw", "--ext", ",".join("+" + e for e in all_exts))
         for fid, f in fmts.items():
             key = CLASSES + r"\CLSID" + "\\" + f["clsid"]
-            expect(value(key, "FriendlyName") == f"OmniCodec {f['name']} Decoder", f"{fid}: decoder key written")
+            expect(value(key, "FriendlyName") == f"WICKit {f['name']} Decoder", f"{fid}: decoder key written")
             got = sorted(s.upper() for s in subkeys(key + r"\Formats") or [])
             want = sorted(PIXEL_FORMATS[p] for p in f.get("pixel_formats", ["bgra8"]))
             expect(got == want, f"{fid}: pixel formats {got}, expected {want}")
@@ -143,7 +143,7 @@ def main() -> int:
         # 4. Uninstall: the test root holds nothing of ours.
         run("uninstall")
         left = subkeys(CLASSES + r"\CLSID") or []
-        expect(not any(f["clsid"].lower() == k.lower() for f in fmts.values() for k in left), "no OmniCodec CLSID left")
+        expect(not any(f["clsid"].lower() == k.lower() for f in fmts.values() for k in left), "no WICKit CLSID left")
         expect(not (work / "install.json").exists(), "install.json removed")
     finally:
         delete_tree(ROOT)

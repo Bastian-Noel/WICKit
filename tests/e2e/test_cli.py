@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""omnicodec CLI: --json contract (docs/CLI_JSON.md), runtime install, Settings > Apps entry,
-uninstall --all, clear-cache. Everything happens in a test root (HKCU\\Software\\OmniCodecTest-cli-<pid>)
+"""wickit CLI: --json contract (docs/CLI_JSON.md), runtime install, Settings > Apps entry,
+uninstall --all, clear-cache. Everything happens in a test root (HKCU\\Software\\WICKitTest-cli-<pid>)
 and in <work>: nothing on the machine changes.
 
   1. argument errors (exit 2), list --json;
@@ -14,9 +14,9 @@ and in <work>: nothing on the machine changes.
      registers the DLL of <work>\\rt;
   4. status / doctor --json; runtime install again changes nothing; a stale file is removed; a DLL
      in use (mapped as an image) is replaced by rename;
-  5. uninstall --all from <work>\\rt\\tools\\omnicodec.exe: registry tree identical to the snapshot taken
+  5. uninstall --all from <work>\\rt\\tools\\wickit.exe: registry tree identical to the snapshot taken
      before, runtime folder gone once the CLI has exited;
-  5b. Installer mode (--app, --shortcut-dir): app copied as OmniCodec.exe, Start menu shortcut, mode in
+  5b. Installer mode (--app, --shortcut-dir): app copied as WICKit.exe, Start menu shortcut, mode in
      install.json and status, Apps DisplayIcon; a later runtime install without --app keeps it; uninstall
      --all removes app and shortcut;
   5c. rollback: a first runtime install whose copy fails (package file locked) leaves no folder and no
@@ -25,7 +25,7 @@ and in <work>: nothing on the machine changes.
   7. without elevation, a write to the real machine fails with "elevation_required" (skipped when
      elevated: it would write HKLM).
 
-Usage: python -I test_cli.py <omnicodec.exe> <img_legacy.dll> <formats.toml> <work dir>
+Usage: python -I test_cli.py <wickit.exe> <img_legacy.dll> <formats.toml> <work dir>
 """
 
 from __future__ import annotations
@@ -41,9 +41,9 @@ import tomllib
 import winreg
 from pathlib import Path
 
-ROOT = rf"Software\OmniCodecTest-cli-{os.getpid()}"
+ROOT = rf"Software\WICKitTest-cli-{os.getpid()}"
 CLASSES = ROOT + r"\Classes"
-APPS = ROOT + r"\Software\Microsoft\Windows\CurrentVersion\Uninstall\OmniCodec"
+APPS = ROOT + r"\Software\Microsoft\Windows\CurrentVersion\Uninstall\WICKit"
 
 failures: list[str] = []
 
@@ -117,15 +117,15 @@ def run(exe: Path, *args: str, code: int = 0, test_root: bool = True,
     cmd = [str(exe), *args, "--json"] + (["--test-root", ROOT] if test_root else [])
     res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=120,
                          env={**os.environ, **env} if env else None)
-    print(f"$ omnicodec {' '.join(args)} --json -> exit {res.returncode}")
+    print(f"$ wickit {' '.join(args)} --json -> exit {res.returncode}")
     print(res.stdout[:3000] + ("..." if len(res.stdout) > 3000 else ""))
     print(res.stderr[:2000])
-    expect(res.returncode == code, f"omnicodec {' '.join(args)}: exit {res.returncode}, expected {code}")
+    expect(res.returncode == code, f"wickit {' '.join(args)}: exit {res.returncode}, expected {code}")
     doc = None
     try:
         doc = json.loads(res.stdout)
     except json.JSONDecodeError as e:
-        expect(False, f"omnicodec {' '.join(args)}: stdout is not one JSON document ({e})")
+        expect(False, f"wickit {' '.join(args)}: stdout is not one JSON document ({e})")
     return res, doc
 
 
@@ -157,7 +157,7 @@ def main() -> int:
         shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
 
-    # Package laid out as tools\build.ps1 installs it: tools\omnicodec.exe, modules\img_legacy.dll,
+    # Package laid out as tools\build.ps1 installs it: tools\wickit.exe, modules\img_legacy.dll,
     # with the DLLs the build tree has next to them (ASan runtime in the dev preset).
     package = work / "package"
     (package / "tools").mkdir(parents=True)
@@ -194,7 +194,7 @@ def main() -> int:
         # A Ghostscript older than 10.03.1 (-dSAFER bypasses) is reported and never used. whoami.exe stands in:
         # its file version (10.0.x) is below the minimum and it does not exist as a gs copy.
         whoami = os.path.expandvars(r"%SystemRoot%\System32\whoami.exe")
-        _, doc = run(pkg_exe, "fetch", "--list", env={"OMNICODEC_GHOSTSCRIPT": whoami})
+        _, doc = run(pkg_exe, "fetch", "--list", env={"WICKIT_GHOSTSCRIPT": whoami})
         old = next((s for s in (doc or {}).get("sdks", []) if s["id"] == "ghostscript"), None)
         expect(old is not None and old["installed"] is False and old["too_old"] is True, "too old Ghostscript: not installed, too_old")
         expect(old is not None and "trop ancienne" in (old.get("detail") or ""), "too old Ghostscript: message")
@@ -277,24 +277,24 @@ def main() -> int:
         before = snapshot(ROOT)
         _, doc = run(pkg_exe, "runtime", "install", "--from", str(package), "--runtime-dir", str(rt), "--progress")
         check_write_result(doc, "runtime install")
-        for rel in ("tools/omnicodec.exe", "modules/img_legacy.dll"):
+        for rel in ("tools/wickit.exe", "modules/img_legacy.dll"):
             expect((rt / rel).is_file(), f"runtime: {rel} copied")
-        expect(get_value(APPS, "DisplayName") == ("OmniCodec", winreg.REG_SZ), "Apps: DisplayName")
-        expect(get_value(APPS, "Publisher") == ("OmniCodec", winreg.REG_SZ), "Apps: Publisher")
+        expect(get_value(APPS, "DisplayName") == ("WICKit", winreg.REG_SZ), "Apps: DisplayName")
+        expect(get_value(APPS, "Publisher") == ("WICKit", winreg.REG_SZ), "Apps: Publisher")
         expect(doc is not None and get_value(APPS, "DisplayVersion") == (doc["runtime"]["version"], winreg.REG_SZ),
                "Apps: DisplayVersion = runtime version")
         expect(get_value(APPS, "InstallLocation") == (str(rt), winreg.REG_SZ), "Apps: InstallLocation")
         expect(get_value(APPS, "UninstallString") ==
-               (f'"{rt / "tools" / "omnicodec.exe"}" uninstall --all --elevate', winreg.REG_SZ), "Apps: UninstallString")
+               (f'"{rt / "tools" / "wickit.exe"}" uninstall --all --elevate', winreg.REG_SZ), "Apps: UninstallString")
         size = get_value(APPS, "EstimatedSize")
         expect(size is not None and size[1] == winreg.REG_DWORD and size[0] > 0, "Apps: EstimatedSize (DWORD, KB)")
         expect(get_value(APPS, "NoModify") == (1, winreg.REG_DWORD), "Apps: NoModify")
         state = json.loads((rt / "install.json").read_text(encoding="utf-8"))
         expect(state.get("runtime", {}).get("path") == str(rt), "install.json: runtime.path")
-        expect("tools\\omnicodec.exe" in state["runtime"]["files"], "install.json: runtime.files")
+        expect("tools\\wickit.exe" in state["runtime"]["files"], "install.json: runtime.files")
         expect(state["runtime"].get("mode") == "portable" and "shortcut" not in state["runtime"],
                "install.json: portable mode, no shortcut")
-        expect(get_value(APPS, "DisplayIcon") == (f'{rt / "tools" / "omnicodec.exe"},0', winreg.REG_SZ),
+        expect(get_value(APPS, "DisplayIcon") == (f'{rt / "tools" / "wickit.exe"},0', winreg.REG_SZ),
                "Apps: DisplayIcon (portable: the CLI)")
 
         # install without --install-dir: the runtime is found through the Apps entry of the root.
@@ -348,7 +348,7 @@ def main() -> int:
         expect(doc is not None and doc.get("ok") is True, "doctor OK after the upgrade")
 
         # 5. uninstall --all from the runtime itself (what Settings > Apps runs, minus --elevate).
-        _, doc = run(rt / "tools" / "omnicodec.exe", "uninstall", "--all")
+        _, doc = run(rt / "tools" / "wickit.exe", "uninstall", "--all")
         check_write_result(doc, "uninstall --all")
         expect(doc is not None and doc.get("runtime_removed") is True, "uninstall --all: runtime removed")
         after = snapshot(ROOT)
@@ -363,30 +363,30 @@ def main() -> int:
         expect(not rt.exists(), "runtime folder deleted once the CLI has exited")
 
         # 5b. Installer mode.
-        fake_app = work / "downloads-app" / "OmniCodec.exe"
+        fake_app = work / "downloads-app" / "WICKit.exe"
         fake_app.parent.mkdir()
         fake_app.write_bytes(b"MZ fake app")
         start_menu = work / "startmenu"
         _, doc = run(pkg_exe, "runtime", "install", "--from", str(package), "--runtime-dir", str(rt),
                      "--app", str(fake_app), "--shortcut-dir", str(start_menu))
         check_write_result(doc, "runtime install --app")
-        lnk = start_menu / "OmniCodec.lnk"
-        expect((rt / "OmniCodec.exe").is_file() and (rt / "OmniCodec.exe").read_bytes() == fake_app.read_bytes(),
+        lnk = start_menu / "WICKit.lnk"
+        expect((rt / "WICKit.exe").is_file() and (rt / "WICKit.exe").read_bytes() == fake_app.read_bytes(),
                "installer: app copied")
         expect(lnk.is_file(), "installer: Start menu shortcut")
         if doc:
             expect(doc["runtime"]["mode"] == "installer" and doc["runtime"]["shortcut"] == str(lnk), "installer: JSON mode, shortcut")
         state = json.loads((rt / "install.json").read_text(encoding="utf-8"))["runtime"]
-        expect(state.get("mode") == "installer" and state.get("shortcut") == str(lnk) and "OmniCodec.exe" in state["files"],
+        expect(state.get("mode") == "installer" and state.get("shortcut") == str(lnk) and "WICKit.exe" in state["files"],
                "install.json: installer mode, shortcut, app in files")
-        expect(get_value(APPS, "DisplayIcon") == (f'{rt / "OmniCodec.exe"},0', winreg.REG_SZ), "Apps: DisplayIcon (the app)")
+        expect(get_value(APPS, "DisplayIcon") == (f'{rt / "WICKit.exe"},0', winreg.REG_SZ), "Apps: DisplayIcon (the app)")
         _, doc = run(pkg_exe, "status")
         expect(doc is not None and doc["runtime"]["mode"] == "installer", "status: mode installer")
         _, doc = run(pkg_exe, "runtime", "install", "--from", str(package), "--runtime-dir", str(rt))
         check_write_result(doc, "runtime install without --app over an Installer install")
         expect(doc is not None and doc["runtime"]["mode"] == "installer", "update from a portable exe keeps Installer mode")
-        expect((rt / "OmniCodec.exe").is_file() and lnk.is_file(), "update keeps the app and the shortcut")
-        _, doc = run(rt / "tools" / "omnicodec.exe", "uninstall", "--all")
+        expect((rt / "WICKit.exe").is_file() and lnk.is_file(), "update keeps the app and the shortcut")
+        _, doc = run(rt / "tools" / "wickit.exe", "uninstall", "--all")
         check_write_result(doc, "uninstall --all (installer)")
         expect(not lnk.exists(), "uninstall --all: shortcut removed")
         deadline = time.time() + 20

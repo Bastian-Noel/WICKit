@@ -1,6 +1,6 @@
-# Contrat JSON entre `omnicodec.exe` et l'application WinUI 3
+# Contrat JSON entre `wickit.exe` et l'application WinUI 3
 
-L'application ne réimplémente jamais la logique d'enregistrement : elle lance seulement `omnicodec.exe` et lit
+L'application ne réimplémente jamais la logique d'enregistrement : elle lance seulement `wickit.exe` et lit
 sa sortie (`CLAUDE.md` §10.1). Les deux côtés implémentent exactement ce contrat. Tout champ supplémentaire est
 permis ; en retirer ou en renommer un ne l'est pas.
 
@@ -11,18 +11,18 @@ permis ; en retirer ou en renommer un ne l'est pas.
   `2` = arguments invalides (avec `--json`, un document `"ok": false` est aussi écrit, `"error"` vaut
   `"bad_arguments"`, `"unknown_extension"`, `"unknown_module"` ou `"unknown_sdk"`).
 - Élévation : les commandes qui écrivent dans HKLM ou Program Files échouent avec le code 1 et
-  `"error": "elevation_required"` quand le processus n'est pas élevé ; l'app relance alors `omnicodec.exe`
+  `"error": "elevation_required"` quand le processus n'est pas élevé ; l'app relance alors `wickit.exe`
   élevé (`runas`) pour cette seule commande. La CLI n'affiche jamais elle-même d'invite UAC, sauf
   `uninstall --all --elevate`, la ligne de commande de l'entrée Paramètres › Applications (voir plus bas).
 - Les messages (`"message"`) sont en français, destinés à être affichés tels quels.
 
-## `omnicodec status --json` (lecture seule, sans élévation)
+## `wickit status --json` (lecture seule, sans élévation)
 
 ```json
 {
   "schema": 1,
   "version": "0.x.y",
-  "runtime": { "installed": true, "path": "C:\\Program Files\\OmniCodec", "version": "0.x.y", "mode": "installer" },
+  "runtime": { "installed": true, "path": "C:\\Program Files\\WICKit", "version": "0.x.y", "mode": "installer" },
   "modules": [
     {
       "id": "web", "name": "WebP, JPEG XL, FLIF", "dll": "img_web.dll",
@@ -34,7 +34,7 @@ permis ; en retirer ou en renommer un ne l'est pas.
           "extensions": [
             { "ext": ".webp", "default": false, "selected": true,
               "windows_decoder": "WebP Decoder",   // other working decoder already on this machine, or null
-              "wic_choice": "OmniCodec WebP Decoder" // decoder WIC really picks now (omniprobe system mode), or null
+              "wic_choice": "WICKit WebP Decoder" // decoder WIC really picks now (wickitprobe system mode), or null
             }
           ]
         }
@@ -64,7 +64,7 @@ Précisions sur l'implémentation :
 - `runtime.update_available` : le runtime installé a une version plus ancienne que celle de cette CLI, et cette CLI
   n'est pas la copie du runtime (elle vient d'un paquet plus récent) : l'app propose « Mettre à jour »
   (`runtime install --from <paquet>`). `runtime.running_from_runtime` : cette CLI est celle du runtime.
-- `other_installs` : décodeurs OmniCodec enregistrés **hors de l'installation actuelle**, groupés par dossier
+- `other_installs` : décodeurs WICKit enregistrés **hors de l'installation actuelle**, groupés par dossier
   d'installation (dossier de la DLL, ou son parent si elle est dans `modules\`) :
   `[ { "kind": "previous|orphan", "install_dir", "install_json", "runtime_version", "modules": ["heif"],
   "extensions": [".heic"], "dlls": [...], "dlls_present" } ]`. `previous` : le dossier a un `install.json`
@@ -78,7 +78,7 @@ Précisions sur l'implémentation :
   absente, la valeur de `formats.toml`.
 - `windows_decoder` : nom du premier décodeur WIC qui n'est pas à nous, déclare l'extension **et** démarre
   (`core/wic_inventory`), sinon `null`.
-- `wic_choice` : décodeur que WIC choisit réellement, par le même mécanisme que le mode système d'`omniprobe`
+- `wic_choice` : décodeur que WIC choisit réellement, par le même mécanisme que le mode système d'`wickitprobe`
   (`CreateDecoderFromStream` puis `GetDecoderInfo`). Il faut un **fichier échantillon** de l'extension : pris
   dans `--samples DIR`, sinon dans `<dossier d'installation>\samples`. Sans échantillon (ou si aucun décodeur
   ne l'accepte), `null`. Le paquet ne contient pas encore d'échantillons : `wic_choice` est donc `null` tant
@@ -86,12 +86,12 @@ Précisions sur l'implémentation :
 - Champs supplémentaires : `install_dir`, `root`, `wic_inventory` (énumération WIC réussie), par module `wic`,
   par extension `wic_choice_sample` (fichier utilisé, ou `null`).
 - `icons` (2026-12-12) : `enabled` vrai quand le pack d'icônes (WINDOWS_INTEGRATION §6.4) est enregistré ;
-  `extensions` : extensions qui ont une icône OmniCodec ; `dir` : dossier des `.ico` (`null` si non enregistré) ;
+  `extensions` : extensions qui ont une icône WICKit ; `dir` : dossier des `.ico` (`null` si non enregistré) ;
   `excluded` : extensions que l'utilisateur écarte du pack (`--icons-exclude`) ; `replaced` : extensions dont l'icône d'un programme a été remplacée par la nôtre, sur demande
   (`--replace-icons`) ; `replace` : `{ "all": bool, "extensions": [...] }`, la demande enregistrée.
 - `context_menu` (2026-12-12) : `{ "enabled", "extensions": [...], "exe" }`, menu « Convertir en PNG / JPEG » (§6.5).
 
-## `omnicodec doctor --json`
+## `wickit doctor --json`
 
 ```json
 { "schema": 1, "ok": true, "issues": [ { "severity": "error|warning|info", "code": "string", "message": "French text", "ext": ".heic or null" } ] }
@@ -114,10 +114,10 @@ Chacune écrit :
 { "schema": 1, "ok": true, "error": null, "message": "...", "changed": [ ".webp" ] }
 ```
 
-- `omnicodec install --modules web,heif --ext +.jxl,-.flif --json` (sélection ; sans `--ext` = sélection par
+- `wickit install --modules web,heif --ext +.jxl,-.flif --json` (sélection ; sans `--ext` = sélection par
   défaut). `changed` : extensions ajoutées ou retirées. Champs en plus : `not_selected` (extensions laissées à un
   décodeur déjà présent), `warnings`, `dry_run` (avec `--dry-run`, qui n'exige pas l'élévation).
-- `omnicodec install --icons --json` : enregistre le pack d'icônes pour les extensions installées qui n'en ont
+- `wickit install --icons --json` : enregistre le pack d'icônes pour les extensions installées qui n'en ont
   aucune (jamais de remplacement d'une icône existante), puis `SHChangeNotify`. Champ en plus : `icons` =
   `{ "registered": [".psd", …], "skipped": [ { "ext": ".svg", "reason": "has_icon|associated|no_logo|missing_file",
   "message": "texte français" } ], "replaced": [ { "ext", "progId", "previous" } ], "notInstalled": [...] }`
@@ -127,25 +127,25 @@ Chacune écrit :
   l'option le choix précédent est gardé ; `none` rend les icônes d'origine. Sans `--icons`, un pack déjà enregistré est seulement remis à jour
   (modules ajoutés ou retirés). Erreur `icons_not_found` : pas de dossier `icons\` à côté de `modules\`.
 - `--icons-exclude[=none|.pcx,.tga]` (avec `--icons`, ou pack déjà enregistré ; extension inconnue : exit 2) : extensions
-  écartées du pack, sans icône OmniCodec (celles qui en avaient une la perdent, valeurs d'origine rétablies). Mémorisé dans
+  écartées du pack, sans icône WICKit (celles qui en avaient une la perdent, valeurs d'origine rétablies). Mémorisé dans
   `install.json` (`icons.excluded`) et appliqué à chaque mise à jour du pack (`install`, `uninstall --modules`,
   `runtime install`) ; sans l'option le choix précédent reste ; `none` (ou sans valeur) vide la liste.
 - `status` : chaque extension porte `has_icon` (le pack a un logo pour elle) ; `requires_external` / `external_missing`
   du format donnent les composants nécessaires et ceux qui manquent (pièce de puzzle de la page Formats).
-- `omnicodec install --context-menu --json` : enregistre les verbes « Convertir en PNG / JPEG » pour les extensions
-  installées (champ `context_menu` : `extensions`, `exe`). Erreur `converter_not_found` : pas de `tools\omniconvert.exe`.
-  `omnicodec uninstall --context-menu --json` : les retire seulement.
-- `omnicodec uninstall --icons --json` : retire seulement le pack d'icônes (modules et runtime restent) et rétablit
+- `wickit install --context-menu --json` : enregistre les verbes « Convertir en PNG / JPEG » pour les extensions
+  installées (champ `context_menu` : `extensions`, `exe`). Erreur `converter_not_found` : pas de `tools\wickitconvert.exe`.
+  `wickit uninstall --context-menu --json` : les retire seulement.
+- `wickit uninstall --icons --json` : retire seulement le pack d'icônes (modules et runtime restent) et rétablit
   les valeurs d'origine, icônes remplacées comprises ; sans effet (`ok`) s'il n'est pas enregistré.
-- `omnicodec uninstall --modules web --json` / `omnicodec uninstall --all --json`. Sans `--modules` ni `--all` :
+- `wickit uninstall --modules web --json` / `wickit uninstall --all --json`. Sans `--modules` ni `--all` :
   tous les modules, le runtime reste. `--all` retire aussi l'entrée Applications et les fichiers du runtime.
   Champs en plus avec `--all` : `runtime_removed`, `files` (voir ci-dessous), `deleted_after_exit` (fichiers en
   cours d'utilisation par la CLI elle-même, supprimés par une copie temporaire dès qu'elle s'est terminée),
   `reboot_required`. Option `--restart-explorer` : redémarre l'Explorateur (Restart Manager) s'il garde des DLL
   ouvertes.
-- `omnicodec runtime install --from <dossier du paquet> --json` (copie du runtime dans Program Files + entrée
-  Applications). Option `--runtime-dir DIR` (tests ; défaut `C:\Program Files\OmniCodec`). Option `--app EXE` :
-  mode Installer (l'app copiée en `<runtime>\OmniCodec.exe` + raccourci `OmniCodec.lnk`, `--shortcut-dir DIR`
+- `wickit runtime install --from <dossier du paquet> --json` (copie du runtime dans Program Files + entrée
+  Applications). Option `--runtime-dir DIR` (tests ; défaut `C:\Program Files\WICKit`). Option `--app EXE` :
+  mode Installer (l'app copiée en `<runtime>\WICKit.exe` + raccourci `WICKit.lnk`, `--shortcut-dir DIR`
   pour les tests) ; sans `--app`, une installation déjà en mode Installer le reste. Champs en plus :
   `runtime` (`installed`, `path`, `version`, `mode`, `shortcut` ou `null`), `files` = `{ "copied": [...], "unchanged": n, "removed": [...],
   "replaced_in_use": [...], "pending_reboot": [...], "left": [...] }`, `reboot_required`. Les modules déjà
@@ -153,7 +153,7 @@ Chacune écrit :
   sont déplacés vers le runtime (leurs extensions apparaissent alors dans `changed`). Si une copie échoue :
   `"ok": false`, `"rolled_back": true` ; les fichiers ajoutés par cette exécution sont retirés, et une première
   installation ne laisse ni dossier ni entrée Applications.
-- `omnicodec clear-cache --json` (cache des miniatures ; peut signaler qu'un redémarrage de l'Explorateur est
+- `wickit clear-cache --json` (cache des miniatures ; peut signaler qu'un redémarrage de l'Explorateur est
   nécessaire). **N'exige pas l'élévation** : le cache appartient à l'utilisateur (une élévation avec un autre
   compte viderait le cache de ce compte). Champs en plus : `cache_dir`, `handler` (`run`, `clsid`, `result`,
   `space_bytes`), `deleted`, `locked`, `restart_explorer_needed`, `explorer_restarted`. Option
@@ -167,9 +167,9 @@ Autres codes d'erreur possibles : `access_denied`, `install_json_invalid`, `inst
 Avec `--json --progress`, la CLI peut écrire sur stderr des lignes `{"progress": 0.42, "step": "texte en
 français"}` (actuellement : `runtime install`, `uninstall` et `fetch`). Les autres lignes de stderr sont du texte libre.
 
-## `omnicodec convert` (2026-12-12, sans élévation)
+## `wickit convert` (2026-12-12, sans élévation)
 
-`omnicodec convert <fichier...> --to png|jpeg [--out dossier] [--quality 1-100] [--json]` (qualité JPEG, 90 par défaut ;
+`wickit convert <fichier...> --to png|jpeg [--out dossier] [--quality 1-100] [--json]` (qualité JPEG, 90 par défaut ;
 dossier de sortie : celui du fichier). Réponse : `{ "schema": 1, "ok", "error", "message", "changed": [],
 "converted": [ { "input", "ok", "output", "width", "height", "icc": bool, "metadata": "kept|partial|none",
 "notes": [...] } ] }`. Notes : `16bit_to_8bit`, `hdr_clipped`, `alpha_flattened`, `orientation_applied`,
@@ -178,9 +178,9 @@ dossier de sortie : celui du fichier). Réponse : `{ "schema": 1, "ok", "error",
 tout est converti ; 1 sinon (`error: "convert_failed"`, les autres fichiers sont quand même convertis) ; 2 arguments.
 Options d'essai : `--decoder-dll` + `--decoder-clsid` (décodeur d'un module non enregistré).
 
-## `omnicodec rotate` et `omnicodec props` (2026-12-12, sans élévation)
+## `wickit rotate` et `wickit props` (2026-12-12, sans élévation)
 
-`omnicodec rotate <fichier...> --left|--right|--180|--flip-h|--flip-v [--dry-run] [--json]` : rotation **sans perte**,
+`wickit rotate <fichier...> --left|--right|--180|--flip-h|--flip-v [--dry-run] [--json]` : rotation **sans perte**,
 seule la valeur d'orientation (étiquette TIFF/Exif 274 de l'IFD0, 2 octets, plus le chiffre de `tiff:Orientation` d'un paquet
 XMP quand il y en a un) change ; les pixels ne sont jamais touchés. Le fichier est copié à côté, modifié, relu et vérifié,
 puis substitué par `ReplaceFileW` (jamais d'écriture en place). L'opération s'applique à l'image telle qu'elle est affichée
@@ -193,7 +193,7 @@ seule), `failed` ; `detail` = HRESULT. Un fichier refusé n'est jamais modifié 
 Exit 0 si tout est pivoté ; 1 sinon (`error: "rotate_failed"`, les autres fichiers sont quand même pivotés) ; 2 arguments
 (une seule opération par appel).
 
-`omnicodec props <fichier...> [--json]` : propriétés telles que le système de propriétés du Shell les voit (celles que
+`wickit props <fichier...> [--json]` : propriétés telles que le système de propriétés du Shell les voit (celles que
 l'Explorateur affiche : colonnes, volet Détails, info-bulle), lues par `SHGetPropertyStoreFromParsingName`. Réponse :
 `"files": [ { "input", "ok", "properties": { "System.Image.Dimensions": { "present", "value", "display" }, … } } ]` pour
 `System.Image.Dimensions`, `HorizontalSize`, `VerticalSize`, `BitDepth`, `HorizontalResolution`, `VerticalResolution`,
@@ -204,14 +204,14 @@ Fichier illisible : `ok: false`, `error` (HRESULT) ; exit 1 (`props_failed`).
 
 ## Autres commandes
 
-- `omnicodec list --json` : `{ "schema": 1, "version", "modules": [ { "id", "dll", "wic", "formats": [ { "id",
+- `wickit list --json` : `{ "schema": 1, "version", "modules": [ { "id", "dll", "wic", "formats": [ { "id",
   "name", "implemented", "default", "extensions": [".tga", …] } ] } ] }` (contenu de `formats.toml`, sans rien lire
   sur la machine).
-- `omnicodec uninstall --orphans --json` : retire les enregistrements `orphan` de `other_installs` (clé
+- `wickit uninstall --orphans --json` : retire les enregistrements `orphan` de `other_installs` (clé
   `CLSID\{clsid}` et instance de la catégorie des décodeurs WIC). Les clés d'extension qu'ils avaient écrites
   n'ont pas de sauvegarde : elles restent. Champ en plus : `removed` (CLSID retirés). Élévation requise.
 
-## `omnicodec fetch` (composants externes, jalon 4)
+## `wickit fetch` (composants externes, jalon 4)
 
 La CLI **n'exécute jamais** le fichier téléchargé : elle le trouve, le vérifie et rend la main ; l'app demande
 l'accord de l'utilisateur puis lance l'installateur. Pas d'élévation.
@@ -223,7 +223,7 @@ l'accord de l'utilisateur puis lance l'installateur. Pas d'élévation.
   `installed: false`, `too_old: true`, `version` = la version trouvée, `detail` en français (« trop ancienne… »),
   `doctor` et le refus de `install --ext +.eps` le disent aussi. `fetch ghostscript` continue alors normalement
   (téléchargement de la version à jour). La version vient de la clé de registre `GPL Ghostscript\<version>` ou, hors
-  registre (`OMNICODEC_GHOSTSCRIPT`, dossier du module), de la version du fichier ; illisible = acceptée.
+  registre (`WICKIT_GHOSTSCRIPT`, dossier du module), de la version du fichier ; illisible = acceptée.
 - `fetch <sdk> [--downloads DIR] [--timeout S] [--no-open] --json [--progress]` : si le composant est déjà
   installé, `"ok": true, "already_installed": true, "next": null`. Sinon, un fichier complet qui correspond
   au motif et se trouve déjà dans Téléchargements (ou `DIR`) est pris tout de suite (`"found_existing": true`) ;
@@ -241,6 +241,6 @@ l'accord de l'utilisateur puis lance l'installateur. Pas d'élévation.
 
 ## Entrée Paramètres › Applications
 
-`UninstallString` = `"C:\Program Files\OmniCodec\tools\omnicodec.exe" uninstall --all --elevate`. Paramètres
+`UninstallString` = `"C:\Program Files\WICKit\tools\wickit.exe" uninstall --all --elevate`. Paramètres
 lance cette commande sans élévation ; `--elevate` (seulement avec `uninstall --all`) relance alors la CLI
 élevée (`runas`, une invite UAC) et attend son code de sortie. L'app n'utilise jamais `--elevate`.

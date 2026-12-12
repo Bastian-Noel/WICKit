@@ -8,7 +8,7 @@
 //   float, tables and GIMP's closed forms): a check of the decoder, not a copy of it.
 //
 // <out>/manifest.json lists "cases" (files that must decode, expected pixels at the depth of the PNG
-// omniprobe writes) and "bad" (files that must fail cleanly, omniprobe exit 2), as make_layers_samples.
+// wickitprobe writes) and "bad" (files that must fail cleanly, wickitprobe exit 2), as make_layers_samples.
 //
 // Usage: make_xcf_samples <out dir> <icc profile file>
 

@@ -1,8 +1,8 @@
 # Security policy
 
-## Why this matters for OmniCodec
+## Why this matters for WICKit
 
-OmniCodec adds image decoders that **Windows File Explorer, Photos, Office and other applications load automatically**
+WICKit adds image decoders that **Windows File Explorer, Photos, Office and other applications load automatically**
 for every file they display, including files downloaded from the internet that nobody has opened on purpose. A memory
 corruption bug in a decoder can therefore be reachable by simply browsing to a folder. We treat every decoder as an
 attack surface that parses **untrusted input**.
@@ -12,7 +12,7 @@ attack surface that parses **untrusted input**.
 **Do not open a public issue.** Use GitHub's private reporting: the repository's **Security** tab › **Report a
 vulnerability**. If that is unavailable, contact a maintainer privately through the address on their GitHub profile.
 
-Please include: the affected format and module (`img_web`, `img_raw`…), the OmniCodec version, a minimal file that
+Please include: the affected format and module (`img_web`, `img_raw`…), the WICKit version, a minimal file that
 triggers the problem (or the fuzzer artifact), and what you observed (crash, hang, memory use, information leak).
 We aim to acknowledge a report within 7 days and to publish a fix and an advisory within 90 days, crediting the reporter
 if wanted. A crash, an out-of-bounds read or an unbounded allocation/hang on a crafted file is in scope; so are

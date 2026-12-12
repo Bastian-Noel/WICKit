@@ -1,4 +1,4 @@
-#include "omni/core/external_tools.h"
+#include "wickit/core/external_tools.h"
 
 #include <windows.h>
 #include <winver.h>
@@ -8,7 +8,7 @@
 
 #pragma comment(lib, "version.lib")
 
-namespace omni::external
+namespace wickit::external
 {
 namespace
 {
@@ -319,9 +319,9 @@ std::wstring describeMissing(std::wstring_view component, std::wstring_view modu
         return L"Ghostscript (gswin64c.exe) not found: install GPL Ghostscript " +
                std::wstring(kMinGhostscriptVersionText) + L" or later (registry "
                L"Software\\GPL Ghostscript\\<version>, GS_DLL), put it in <modules>\\ghostscript\\bin, or set "
-               L"OMNICODEC_GHOSTSCRIPT";
+               L"WICKIT_GHOSTSCRIPT";
     }
     return std::wstring(L"unknown external component: ") + std::wstring(component);
 }
 
-} // namespace omni::external
+} // namespace wickit::external

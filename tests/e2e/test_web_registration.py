@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Registration of img_web in a test root (HKCU\\Software\\OmniCodecTest-web-<pid>): nothing written to HKLM.
+"""Registration of img_web in a test root (HKCU\\Software\\WICKitTest-web-<pid>): nothing written to HKLM.
 
 Checks what is specific to img_web (the generic round trip is test_registration.py):
   1. an unknown extension is refused and nothing is written;
@@ -9,7 +9,7 @@ Checks what is specific to img_web (the generic round trip is test_registration.
      formats, animation flag;
   4. uninstall leaves the test root empty.
 
-Usage: python -I test_web_registration.py <omnicodec.exe> <modules dir> <formats.toml> <omniprobe.exe>
+Usage: python -I test_web_registration.py <wickit.exe> <modules dir> <formats.toml> <wickitprobe.exe>
        <web.e2e samples dir> <work dir>
 """
 
@@ -22,7 +22,7 @@ import tomllib
 import winreg
 from pathlib import Path
 
-ROOT = rf"Software\OmniCodecTest-web-{os.getpid()}"
+ROOT = rf"Software\WICKitTest-web-{os.getpid()}"
 CLASSES = ROOT + r"\Classes"
 PIXEL_FORMATS = {
     "bgra8": "{6FDDC324-4E03-4BFE-B185-3D77768DC90F}",
@@ -82,9 +82,9 @@ def main() -> int:
     def run(*args: str, code: int = 0) -> subprocess.CompletedProcess[str]:
         cmd = [str(exe), *args, "--test-root", ROOT, "--install-dir", str(work), "--modules-dir", str(modules_dir)]
         res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=60)
-        print(f"$ omnicodec {' '.join(args)} -> exit {res.returncode}")
+        print(f"$ wickit {' '.join(args)} -> exit {res.returncode}")
         print(res.stdout + res.stderr)
-        expect(res.returncode == code, f"omnicodec {' '.join(args)}: exit {res.returncode}, expected {code}")
+        expect(res.returncode == code, f"wickit {' '.join(args)}: exit {res.returncode}, expected {code}")
         return res
 
     delete_tree(ROOT)
@@ -107,7 +107,7 @@ def main() -> int:
         run("install", "--modules", "web", "--ext", "+.webp,+.jxl,+.flif")
         for fid in ("webp", "jxl", "flif"):
             key = CLASSES + r"\CLSID" + "\\" + fmts[fid]["clsid"]
-            expect(value(key, "FriendlyName") == f"OmniCodec {fmts[fid]['name']} Decoder", f"{fid}: decoder key written")
+            expect(value(key, "FriendlyName") == f"WICKit {fmts[fid]['name']} Decoder", f"{fid}: decoder key written")
             expect(value(key, "SupportAnimation") == 1, f"{fid}: SupportAnimation = 1")
             got = sorted(s.upper() for s in subkeys(key + r"\Formats") or [])
             want = sorted(PIXEL_FORMATS[p] for p in fmts[fid].get("pixel_formats", ["bgra8"]))
@@ -119,7 +119,7 @@ def main() -> int:
         # 4. Uninstall: the test root holds nothing of ours.
         run("uninstall")
         left = subkeys(CLASSES + r"\CLSID") or []
-        expect(not any(fmts[f]["clsid"].lower() == k.lower() for f in fmts for k in left), "no OmniCodec CLSID left")
+        expect(not any(fmts[f]["clsid"].lower() == k.lower() for f in fmts for k in left), "no WICKit CLSID left")
         expect(not (work / "install.json").exists(), "install.json removed")
     finally:
         delete_tree(ROOT)

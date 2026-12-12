@@ -3,7 +3,7 @@
 Dernière mise à jour : 2026-12-12 (les tableaux des jalons ci-dessous datent des dates indiquées ; pour l'application, la CLI et
 l'installateur, l'état à jour est dans `docs/INSTALLER.md` §10.5 ; pour les formats, dans `formats.toml` et les notes `docs/notes/`).
 
-État vérifié : presets `dev` (Debug + ASan) et `minimal` (Release, /GL /LTCG /guard:cf) compilés sans avertissement à /W4, 3/3 tests verts (`core.unit` 77 vérifications, `formats.table`, `omniprobe.e2e`).
+État vérifié : presets `dev` (Debug + ASan) et `minimal` (Release, /GL /LTCG /guard:cf) compilés sans avertissement à /W4, 3/3 tests verts (`core.unit` 77 vérifications, `formats.table`, `wickitprobe.e2e`).
 
 ## Jalon 0 — socle
 
@@ -12,10 +12,10 @@ l'installateur, l'état à jour est dans `docs/INSTALLER.md` §10.5 ; pour les f
 | Structure du dépôt, `.gitignore`, `CLAUDE.md` | ✅ fait | — | — |
 | `formats.toml` (9 modules, 49 formats, 87 extensions) | ✅ fait | `formats.table` | Motifs relus avec `--dump` |
 | `tools/check_formats.py` | ✅ fait | `formats.table` + test négatif (doublon) | — |
-| CMake, options `OMNI_*`, presets `dev`/`release`/`full`/`minimal` | ✅ fait | build `dev` | Voir DECISIONS (modules non écrits) |
+| CMake, options `WICKIT_*`, presets `dev`/`release`/`full`/`minimal` | ✅ fait | build `dev` | Voir DECISIONS (modules non écrits) |
 | `vcpkg.json` / `vcpkg-configuration.json` | ✅ fait | build `dev` | Baseline `cdf9806d` |
 | `core` : `ByteReader`, `StreamReader`, `ImageBuffer`, limites, texte | ✅ fait | `core.unit` | ASan dans le preset `dev` |
-| `omniprobe` (system, inproc, `--list-decoders`, sortie PNG) | ✅ fait | `omniprobe.e2e` (pixels vérifiés) | — |
+| `wickitprobe` (system, inproc, `--list-decoders`, sortie PNG) | ✅ fait | `wickitprobe.e2e` (pixels vérifiés) | — |
 | `tools/build.ps1` | ✅ fait | builds `dev` et `minimal` | `-Arch arm64` et `-InstallMissing` non testés ; bundles : jalon 3 |
 | `tools/fetch_references.ps1` | ✅ écrit | non exécuté | — |
 | `tools/sandbox/new-sandbox.ps1` | ✅ écrit | non exécuté (aucun paquet à tester) | — |
@@ -30,12 +30,12 @@ l'installateur, l'état à jour est dans `docs/INSTALLER.md` §10.5 ; pour les f
 | Élément | État | Tests | Remarques |
 |---|---|---|---|
 | CLSID + GUID de conteneur par format WIC dans `formats.toml` | ✅ fait | `formats.table` (unicité) | Générés une fois, ne jamais les changer |
-| `tools/gen_formats_header.py` → `omni/formats_generated.h` | ✅ fait | build | Régénéré quand `formats.toml` change |
+| `tools/gen_formats_header.py` → `wickit/formats_generated.h` | ✅ fait | build | Régénéré quand `formats.toml` change |
 | `core` : `com_module` (fabrique multi-CLSID, `DllCanUnloadNow`) | ✅ fait | via `legacy.pnm.e2e` | — |
 | `core` : `BufferedReader`, `Backend`, `WicDecoder`/`WicFrame` génériques | ✅ fait | via `legacy.pnm.e2e` | Voir limites ci-dessous |
 | `img_legacy.dll` : décodage + `DllRegisterServer`/`DllUnregisterServer` | ✅ fait | e2e, fuzz, Bac à sable (`regsvr32` aller-retour) | — |
 | `core` : `registry` (racine redirigeable), `registration` (plan), `installer` (`install.json`, sauvegarde/restauration) | ✅ fait | `core.registration`, `legacy.registration.e2e` | Valeurs relevées dans `docs/WINDOWS_REFERENCE.md` |
-| CLI `omnicodec` : `list`, `install` (`--modules`, `--ext ±`, `--dry-run`), `uninstall`, `doctor` | ✅ fait | `legacy.registration.e2e` (racine de test HKCU), Bac à sable (HKLM) | `clear-cache` : pas encore écrit |
+| CLI `wickit` : `list`, `install` (`--modules`, `--ext ±`, `--dry-run`), `uninstall`, `doctor` | ✅ fait | `legacy.registration.e2e` (racine de test HKCU), Bac à sable (HKLM) | `clear-cache` : pas encore écrit |
 | Test réel automatisé dans le Bac à sable (`wsb`) | ✅ fait | 61 vérifications : WIC choisit nos décodeurs (34 fichiers, pixels identiques), formats Windows intacts (12 fichiers), registre identique après désinstallation | — |
 | Miniatures et volet de détails dans l'Explorateur | ⏳ test manuel à faire | `docs/MANUAL_TESTS.md` | `test-registration.ps1 -KeepInstalled` |
 | `img_web.dll` : WebP (libwebp 1.6.0), JPEG XL (libjxl 0.13.0), FLIF (libflif 0.4) + `DllRegisterServer` | ✅ fait | `web.e2e`, fuzz, `web.registration.e2e`, Bac à sable (`regsvr32` aller-retour sur les deux DLL) | — |
@@ -85,7 +85,7 @@ Repli commun (cœur) : vignette JPEG de l'IFD1 EXIF, pivotée comme l'image prin
 
 ### Fonctions renvoyant `E_NOTIMPL` ou non prises en charge
 
-- `omnicodec clear-cache` : non écrit (vidage du cache des miniatures, jalon 3 avec l'installeur).
+- `wickit clear-cache` : non écrit (vidage du cache des miniatures, jalon 3 avec l'installeur).
 - `WicDecoder` : métadonnées (`WINCODEC_ERR_UNSUPPORTEDOPERATION`), miniature embarquée (`WINCODEC_ERR_CODECNOTHUMBNAIL`),
   `IWICBitmapSourceTransform` absent (inutile pour les formats legacy, prioritaire pour web/heif).
 - FLIF : tout le fichier est lu et décodé (toutes les images d'une animation) au premier `CopyPixels` ;
@@ -105,7 +105,7 @@ Repli commun (cœur) : vignette JPEG de l'IFD1 EXIF, pivotée comme l'image prin
   à origine non nulle sont rares ; à confirmer sur un corpus réel.
 - **TGA** : pas de signature ; 14 motifs masqués (type d'image + profondeur) couvrent les combinaisons
   courantes. Un TGA à combinaison rare (ex. palette + type 2) ne sera pas proposé à notre décodeur par WIC
-  (il reste lisible par `omniprobe --dll`). Les curseurs Windows (`00 00 02 00`) sont refusés par `QueryCapability`.
+  (il reste lisible par `wickitprobe --dll`). Les curseurs Windows (`00 00 02 00`) sont refusés par `QueryCapability`.
 - Aucun format legacy n'a encore été testé sur des fichiers réels (corpus à constituer, `tests/corpus/`).
 
 ### Limites connues (web)
@@ -137,7 +137,7 @@ de Windows (sélection par défaut), HEIC décodé par le nôtre, TIFF ordinaire
 | Port overlay `ports/libheif` (1.23.7, `heif.dll` LGPL, plugin `heif-dav1d.dll`) | ✅ fait | build `dev` | Correctif : `LIBHEIF_PLUGIN_PATH` ignoré ; plugins chargés par chemin complet |
 | `img_heif.dll` : AVIF | ⏳ décodage + enregistrement OK | `heif.e2e` 9 fichiers + 2 corrompus, `heif.avif.fuzz` 20 s, Bac à sable 159/159 | Voir format ci-dessous |
 | `img_heif.dll` : HEIC / HEIF | ⏳ décodage OK | `heif.e2e` 3 fichiers + troncatures, `heif.heic.fuzz` 20 s, `core.unit` (plugin absent → non enregistré) | Plugin HEVC `heif-ffmpegdec.dll` (libavcodec seul) du preset `full`/`dev` ; sans lui `.heic`/`.heif` ne sont ni cochés ni enregistrés (`requires_any`). Bac à sable : à faire avec un paquet qui contient le plugin |
-| `formats.toml` : champ `requires_any` (plugins requis à côté de la DLL) | ✅ fait | `core.unit`, `formats.table` | `omnicodec install --ext +.heic` sans plugin : erreur explicite |
+| `formats.toml` : champ `requires_any` (plugins requis à côté de la DLL) | ✅ fait | `core.unit`, `formats.table` | `wickit install --ext +.heic` sans plugin : erreur explicite |
 | `img_heif.dll` : BPG | ❌ pas commencé | — | `implemented = false` : port overlay libbpg à écrire |
 
 | Module | Format | État | Tests | Remarques |

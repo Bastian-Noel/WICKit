@@ -7,11 +7,11 @@ corrigés par nos ports et le corpus de régression.
 ## FLIF (libflif 0.4, port overlay `ports/libflif`)
 
 - Format abandonné (dernière version 0.4, projet archivé) : **décoché par défaut** dans `formats.toml`
-  (`default = false`), activable à la main (`omnicodec install --ext +.flif`, case de l'application). Ce n'est pas
+  (`default = false`), activable à la main (`wickit install --ext +.flif`, case de l'application). Ce n'est pas
   parce que Windows le décode (il ne le fait pas) mais parce que la bibliothèque est fragile et le format mort.
 - Seule `flif_dec` (décodeur, Apache-2.0) est liée dans la DLL. L'encodeur (`flif`, LGPL) ne sert qu'à
   `make_web_samples`.
-- Le port applique deux correctifs, chacun commenté « OmniCodec » dans le code corrigé. Le projet amont est
+- Le port applique deux correctifs, chacun commenté « WICKit » dans le code corrigé. Le projet amont est
   archivé : il n'y a aucun correctif à attendre, et aucun défaut amont n'a été retrouvé (le dépôt `FLIF-hub/FLIF`
   est en lecture seule). Le lien vers le défaut est donc ce fichier, le message du commit et le fichier de
   régression correspondant.

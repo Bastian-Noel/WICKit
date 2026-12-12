@@ -3,7 +3,7 @@
 
 make_pro_samples writes the test files and manifest.json with the expected pixels in the native
 output format. For each file:
-  - omniprobe (inproc) must accept it in QueryCapability, report 1 frame and the expected pixel
+  - wickitprobe (inproc) must accept it in QueryCapability, report 1 frame and the expected pixel
     format, and convert the frame to PNG through WIC (exit 0);
   - pro_dump decodes it through the DLL and dumps the native pixels (float / half / 16-bit / 8-bit),
     compared with the manifest: exactly, or within "tolerance" (absolute) plus "rel_tolerance"
@@ -12,7 +12,7 @@ Corrupt files from the manifest, plus the first half and the first 16 bytes of e
 must fail cleanly (exit 2). Every file also seeds the fuzz corpus of its format (<work>/fuzz_<id>).
 Windows' own decoder is tried on every sample and reported (none is expected for these formats).
 
-Usage: python -I test_pro.py <omniprobe.exe> <img_pro.dll> <formats.toml> <make_pro_samples.exe>
+Usage: python -I test_pro.py <wickitprobe.exe> <img_pro.dll> <formats.toml> <make_pro_samples.exe>
        <pro_dump.exe> <work dir>
 """
 
@@ -44,7 +44,7 @@ def expect(cond: bool, message: str) -> None:
 
 def read_dump(path: Path):
     data = path.read_bytes()
-    if data[:8] != b"OMNIDUMP":
+    if data[:8] != b"WICKDUMP":
         raise ValueError("not a dump")
     width, height, code, bpp = struct.unpack_from("<4I", data, 8)
     body = data[24:]
@@ -96,7 +96,7 @@ def main() -> int:
             out.unlink(missing_ok=True)
             args += ["--out", str(out)]
         res = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=60)
-        print(f"$ omniprobe {path.name} ({fmt or 'system'}) -> exit {res.returncode}")
+        print(f"$ wickitprobe {path.name} ({fmt or 'system'}) -> exit {res.returncode}")
         print(res.stdout + res.stderr)
         return res
 
@@ -110,7 +110,7 @@ def main() -> int:
 
         out = work / f"{name}.png"
         res = probe(src, fmt, out)
-        expect(res.returncode == 0, f"{name}: omniprobe exit 0")
+        expect(res.returncode == 0, f"{name}: wickitprobe exit 0")
         expect("capability    : 0x2 all-images" in res.stdout, f"{name}: QueryCapability accepts the file")
         expect("frames        : 1" in res.stdout, f"{name}: 1 frame")
         expect(f"pixel format  : {PIXEL_FORMAT[native]}" in res.stdout, f"{name}: pixel format {PIXEL_FORMAT[native]}")

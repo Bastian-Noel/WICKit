@@ -21,7 +21,7 @@
     Leave the sandbox running at the end.
 .PARAMETER KeepInstalled
     Skip the uninstall phase and leave the sandbox open with the codecs installed, for the
-    manual Explorer check of docs/MANUAL_TESTS.md (samples in C:\OmniCodec\input\samples).
+    manual Explorer check of docs/MANUAL_TESTS.md (samples in C:\WICKit\input\samples).
 #>
 [CmdletBinding()]
 param(
@@ -38,7 +38,7 @@ $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if (-not $BuildRoot) { $BuildRoot = Join-Path $Root 'out' }
 $package = Join-Path $BuildRoot "$Preset\package"
 $build = Join-Path $BuildRoot "build\$Preset"
-if (-not (Test-Path (Join-Path $package 'tools\omnicodec.exe'))) {
+if (-not (Test-Path (Join-Path $package 'tools\wickit.exe'))) {
     throw "Package not found: $package (run tools\build.ps1 -Preset $Preset first)"
 }
 if (-not (Get-Command wsb -ErrorAction SilentlyContinue)) { throw 'wsb (Windows Sandbox CLI) not found' }
@@ -110,10 +110,10 @@ $config = @"
 <Configuration>
   <Networking>Disable</Networking>
   <MappedFolders>
-    <MappedFolder><HostFolder>$(ConvertTo-XmlText $package)</HostFolder><SandboxFolder>C:\OmniCodec\package</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
-    <MappedFolder><HostFolder>$(ConvertTo-XmlText $inputDir)</HostFolder><SandboxFolder>C:\OmniCodec\input</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
-    <MappedFolder><HostFolder>$(ConvertTo-XmlText $PSScriptRoot)</HostFolder><SandboxFolder>C:\OmniCodec\scripts</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
-    <MappedFolder><HostFolder>$(ConvertTo-XmlText $results)</HostFolder><SandboxFolder>C:\OmniCodec\results</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>$(ConvertTo-XmlText $package)</HostFolder><SandboxFolder>C:\WICKit\package</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>$(ConvertTo-XmlText $inputDir)</HostFolder><SandboxFolder>C:\WICKit\input</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>$(ConvertTo-XmlText $PSScriptRoot)</HostFolder><SandboxFolder>C:\WICKit\scripts</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>$(ConvertTo-XmlText $results)</HostFolder><SandboxFolder>C:\WICKit\results</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
   </MappedFolders>
 </Configuration>
 "@
@@ -125,7 +125,7 @@ if (-not $id) { throw "wsb start failed: $start" }
 Write-Host "sandbox $id"
 try {
     # The sandbox accepts commands once booted: retry the launch for up to 3 minutes.
-    $cmd = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\OmniCodec\scripts\guest-registration-test.ps1' + $(if ($KeepInstalled) { ' -KeepInstalled' } else { '' })
+    $cmd = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\WICKit\scripts\guest-registration-test.ps1' + $(if ($KeepInstalled) { ' -KeepInstalled' } else { '' })
     $deadline = (Get-Date).AddMinutes(3)
     do {
         wsb exec --id $id -c $cmd -r System *> $null
@@ -142,15 +142,15 @@ try {
     # In the user's session (the guest script runs as System, whose profile and thumbnail cache are not
     # the user's): clear-cache, then clear-cache --restart-explorer, then, informative only, whether a
     # non-elevated `install` reports elevation_required.
-    $cli = 'C:\OmniCodec\package\tools\omnicodec.exe'
+    $cli = 'C:\WICKit\package\tools\wickit.exe'
     $userRuns = @(
         @{ name = 'clear-cache'; args = 'clear-cache' },
         @{ name = 'clear-cache-restart'; args = 'clear-cache --restart-explorer' }
     )
     if (-not $KeepInstalled) { $userRuns += @{ name = 'install-user'; args = 'install --modules legacy' } }
     foreach ($u in $userRuns) {
-        $outFile = "C:\OmniCodec\results\$($u.name).json"
-        wsb exec --id $id -c "cmd.exe /c $cli $($u.args) --json > $outFile 2> C:\OmniCodec\results\$($u.name).err" -r ExistingLogin *> $null
+        $outFile = "C:\WICKit\results\$($u.name).json"
+        wsb exec --id $id -c "cmd.exe /c $cli $($u.args) --json > $outFile 2> C:\WICKit\results\$($u.name).err" -r ExistingLogin *> $null
         $hostFile = Join-Path $results "$($u.name).json"
         $deadline = (Get-Date).AddSeconds(90)
         $doc = $null

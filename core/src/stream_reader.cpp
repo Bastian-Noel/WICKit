@@ -1,11 +1,11 @@
-#include "omni/core/stream_reader.h"
+#include "wickit/core/stream_reader.h"
 
 #include <algorithm>
 #include <limits>
 
 #include <wil/result.h>
 
-namespace omni
+namespace wickit
 {
 
 namespace
@@ -132,4 +132,4 @@ try
 }
 CATCH_RETURN()
 
-} // namespace omni
+} // namespace wickit

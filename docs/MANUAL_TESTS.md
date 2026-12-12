@@ -12,12 +12,12 @@ Rien à tester à la main : aucune DLL n'est enregistrée. La sonde est couverte
 Ce que les tests automatiques ne voient pas : le rendu dans l'Explorateur et les applis.
 
 1. Compiler le paquet Release : `.\tools\build.ps1 -Preset minimal`
-   (dans le dossier de travail, la compilation va dans `builds\<nom>` ; ailleurs, ajouter `-BuildRoot C:\b\omnicodec`
+   (dans le dossier de travail, la compilation va dans `builds\<nom>` ; ailleurs, ajouter `-BuildRoot C:\b\wickit`
    si le dépôt est dans un dossier profond).
 2. Lancer : `.\tools\sandbox\test-registration.ps1 -Preset minimal -KeepInstalled` (même `-BuildRoot`).
    Le Bac à sable reste ouvert, codecs installés ; les vérifications automatiques s'affichent dans la console.
-3. Dans le Bac à sable, ouvrir `C:\OmniCodec\input\samples` (34 petits fichiers TGA, PCX, XPM, PNM) et
-   suivre la checklist ci-dessous. Les images de référence sont dans `C:\OmniCodec\results\png`.
+3. Dans le Bac à sable, ouvrir `C:\WICKit\input\samples` (34 petits fichiers TGA, PCX, XPM, PNM) et
+   suivre la checklist ci-dessous. Les images de référence sont dans `C:\WICKit\results\png`.
 4. Fermer le Bac à sable (tout est effacé).
 
 Points précis à noter :
@@ -30,7 +30,7 @@ Points précis à noter :
 
 Même procédure que pour img_legacy (`test-registration.ps1 -Preset minimal -KeepInstalled`) : le Bac à sable n'a
 pas les extensions WebP/JPEG XL du Store, donc nos décodeurs y sont installés par défaut. Fichiers dans
-`C:\OmniCodec\input\web` (20 fichiers WebP, JXL et FLIF de quelques pixels, et trois dégradés 32×24).
+`C:\WICKit\input\web` (20 fichiers WebP, JXL et FLIF de quelques pixels, et trois dégradés 32×24).
 
 Points précis à noter :
 - `animated.webp`, `animated.jxl`, `animated.flif` : une miniature apparaît (première image) ;
@@ -52,24 +52,24 @@ Pour chaque extension du module :
 - [ ] Fichier corrompu ou tronqué : pas de plantage de l'Explorateur, miniature générique.
 - [ ] Fichier sur un partage réseau.
 - [ ] Fichier dans un dossier OneDrive (fichier en ligne uniquement : pas de téléchargement forcé à l'affichage du dossier).
-- [ ] `omnicodec doctor` indique le décodeur choisi.
+- [ ] `wickit doctor` indique le décodeur choisi.
 - [ ] Désinstallation : plus de miniature, clés restaurées (associations d'origine de retour).
 
 ## Pack d'icônes (Bac à sable, à faire une fois)
 
-- [ ] `omnicodec install --modules legacy --icons` : les `.tga` / `.pbm` / `.ppm` ont leur logo dans l'Explorateur (tailles Petites icônes à Très grandes icônes, thème clair et sombre), sans redémarrer l'Explorateur.
+- [ ] `wickit install --modules legacy --icons` : les `.tga` / `.pbm` / `.ppm` ont leur logo dans l'Explorateur (tailles Petites icônes à Très grandes icônes, thème clair et sombre), sans redémarrer l'Explorateur.
 - [ ] Une extension qui a déjà une icône (par exemple `.svg` avec un navigateur, `.psd` avec Photoshop) la garde ; elle figure dans `icons.skipped` (`has_icon`).
 - [ ] Une extension associée à un programme sans icône garde son association (`associated`).
-- [ ] Clic droit › Ouvrir avec : aucune entrée « OmniCodec.<ext> » inutilisable gênante ; double-clic sur un `.tga` : Windows propose le choix d'un programme comme avant.
-- [ ] `omnicodec uninstall --icons` : les icônes génériques reviennent ; `.tga` retrouve son état d'origine (`reg query HKCR\.tga`).
-- [ ] `runtime install` après `install --icons` : les icônes restent (chemin dans `C:\Program Files\OmniCodec\icons`) ; `uninstall --all` : aucune clé `OmniCodec.*` ne reste.
+- [ ] Clic droit › Ouvrir avec : aucune entrée « WICKit.<ext> » inutilisable gênante ; double-clic sur un `.tga` : Windows propose le choix d'un programme comme avant.
+- [ ] `wickit uninstall --icons` : les icônes génériques reviennent ; `.tga` retrouve son état d'origine (`reg query HKCR\.tga`).
+- [ ] `runtime install` après `install --icons` : les icônes restent (chemin dans `C:\Program Files\WICKit\icons`) ; `uninstall --all` : aucune clé `WICKit.*` ne reste.
 - [ ] App : réglage Paramètres › Icônes pour les fichiers (une seule demande UAC), page Formats avec les logos.
 
 ## Remplacement d'icônes, menu « Convertir » (2026-12-12)
 
-- [ ] Avec Adobe (ou un autre programme) pour `.psd` : `omnicodec install --icons` laisse son icône ; `install --icons --replace-icons=.psd` affiche le logo OmniCodec, le double-clic ouvre toujours le même programme (`UserChoice` inchangé), `status` liste `.psd` dans `icons.replaced`. `--replace-icons=none` ou `uninstall --icons` : l'icône du programme revient (`reg query HKCR\<ProgID>\DefaultIcon`).
+- [ ] Avec Adobe (ou un autre programme) pour `.psd` : `wickit install --icons` laisse son icône ; `install --icons --replace-icons=.psd` affiche le logo WICKit, le double-clic ouvre toujours le même programme (`UserChoice` inchangé), `status` liste `.psd` dans `icons.replaced`. `--replace-icons=none` ou `uninstall --icons` : l'icône du programme revient (`reg query HKCR\<ProgID>\DefaultIcon`).
 - [ ] Une icône choisie pour l'utilisateur seul (`HKCU\Software\Classes`) : l'extension est écartée (`per_user`) et le message l'explique.
-- [ ] Clic droit sur un fichier d'un format OmniCodec après `install --context-menu` : « Convertir en PNG » et « Convertir en JPEG » apparaissent (Windows 11 : sous « Afficher plus d'options » ? à noter), la conversion ne montre aucune fenêtre console, le fichier `nom.png` apparaît à côté ; une seconde fois : `nom (2).png`. Sélection de 16 fichiers : le verbe disparaît (limite Microsoft de 15).
+- [ ] Clic droit sur un fichier d'un format WICKit après `install --context-menu` : « Convertir en PNG » et « Convertir en JPEG » apparaissent (Windows 11 : sous « Afficher plus d'options » ? à noter), la conversion ne montre aucune fenêtre console, le fichier `nom.png` apparaît à côté ; une seconde fois : `nom (2).png`. Sélection de 16 fichiers : le verbe disparaît (limite Microsoft de 15).
 - [ ] Une image 16 bits / HDR (EXR, HDR) convertie en PNG a un aspect correct (pas trop sombre ; les valeurs au-dessus du blanc sont écrêtées) ; un JPEG avec Exif garde marque et date ; un fichier à profil ICC garde son profil.
 - [ ] `uninstall --context-menu` : plus de verbe ; `reg query HKCR\SystemFileAssociations\.tga` ne trouve plus la clé si elle n'existait pas avant.
 
@@ -77,15 +77,15 @@ Pour chaque extension du module :
 
 - [ ] Après `install --modules legacy` : un `.tga` d'exemple affiche dans le volet Détails (Alt+Maj+P) et l'onglet Détails des
   Propriétés : Dimensions (largeur x hauteur), Largeur, Hauteur, Profondeur de couleur, Résolution horizontale/verticale.
-  `omnicodec props exemple.tga` les donne aussi (contrôlé par le script du Bac à sable).
-- [ ] Une photo RAW d'un format OmniCodec (`.nef`, `.arw`, `.cr2`, `.dng`) : l'onglet Détails montre Appareil (fabricant,
+  `wickit props exemple.tga` les donne aussi (contrôlé par le script du Bac à sable).
+- [ ] Une photo RAW d'un format WICKit (`.nef`, `.arw`, `.cr2`, `.dng`) : l'onglet Détails montre Appareil (fabricant,
   modèle), Objectif, Date de prise de vue, Vitesse d'obturation, Ouverture, ISO, Focale ; la vue Détails propose ces colonnes
-  (clic droit sur l'en-tête › Plus…) et elles sont remplies. Si une valeur manque : noter laquelle (`omnicodec props`).
+  (clic droit sur l'en-tête › Plus…) et elles sont remplies. Si une valeur manque : noter laquelle (`wickit props`).
 - [ ] Info-bulle au survol d'un `.dng` : date de prise de vue, dimensions, taille. Volet d'aperçu : mêmes champs que pour un JPEG.
 - [ ] Recherche Windows : `appareil:Canon` ou `ISO:>800` trouve un RAW après indexation (délai normal de l'indexeur).
 - [ ] `uninstall` : les listes `SystemFileAssociations\<ext>` ont disparu (ou la liste d'un autre programme est revenue).
-- [ ] « Faire pivoter à droite » de l'Explorateur sur un RAW OmniCodec : noter ce que Windows fait (grisé, erreur, rien) ; sur
+- [ ] « Faire pivoter à droite » de l'Explorateur sur un RAW WICKit : noter ce que Windows fait (grisé, erreur, rien) ; sur
   une copie seulement.
-- [ ] `omnicodec rotate copie.nef --right` : l'Explorateur (miniature, aperçu) et Photos montrent l'image tournée après
-  rafraîchissement du cache de miniatures (`omnicodec clear-cache`) ; `--left` rend l'image d'origine, octet pour octet.
+- [ ] `wickit rotate copie.nef --right` : l'Explorateur (miniature, aperçu) et Photos montrent l'image tournée après
+  rafraîchissement du cache de miniatures (`wickit clear-cache`) ; `--left` rend l'image d'origine, octet pour octet.
   Toujours sur une copie. Un RAW Canon CR3, un RAF, un JPEG XL : refusés (`unsupported_format`), fichier intact.

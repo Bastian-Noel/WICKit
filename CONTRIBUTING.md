@@ -1,6 +1,6 @@
-# Contributing to OmniCodec
+# Contributing to WICKit
 
-Thank you for helping. OmniCodec adds image decoders that Windows loads automatically, so correctness and safety on
+Thank you for helping. WICKit adds image decoders that Windows loads automatically, so correctness and safety on
 hostile input matter more than speed of delivery. Please read the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Technical documentation is in French (`docs/`); code, identifiers and comments are in English; issues and pull requests
@@ -23,7 +23,7 @@ Prerequisites and presets: see [README.md](README.md#build-from-source) and [`do
 .\tools\build.ps1 -Preset dev                      # build + quick tests (unit, e2e, registration)
 .\tools\build.ps1 -Preset dev -Modules raw         # only the modules you touch
 .\tools\build.ps1 -Preset dev -Tests full          # + 20 s fuzzing, before opening a pull request
-dotnet test ui\tests\OmniCodec.Core.Tests          # app logic
+dotnet test ui\tests\WICKit.Core.Tests          # app logic
 ```
 
 Test levels and what each test checks: [`docs/TESTING.md`](docs/TESTING.md). Never register a decoder on your own

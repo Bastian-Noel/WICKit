@@ -30,10 +30,10 @@
 #include <wil/com.h>
 #include <wil/result.h>
 
-#include "omni/core/byte_reader.h"
-#include "omni/core/embedded.h"
+#include "wickit/core/byte_reader.h"
+#include "wickit/core/embedded.h"
 
-namespace omni::layers
+namespace wickit::layers
 {
 
 namespace
@@ -870,4 +870,4 @@ std::unique_ptr<Backend> createPsdBackend()
     return std::make_unique<PsdBackend>();
 }
 
-} // namespace omni::layers
+} // namespace wickit::layers

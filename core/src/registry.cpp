@@ -1,4 +1,4 @@
-#include "omni/core/registry.h"
+#include "wickit/core/registry.h"
 
 #include <cstring>
 #include <format>
@@ -7,7 +7,7 @@
 #include <wil/resource.h>
 #include <wil/result.h>
 
-namespace omni::reg
+namespace wickit::reg
 {
 
 namespace
@@ -316,4 +316,4 @@ try
 }
 CATCH_RETURN()
 
-} // namespace omni::reg
+} // namespace wickit::reg

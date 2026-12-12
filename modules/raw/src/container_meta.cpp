@@ -9,9 +9,9 @@
 #include <span>
 #include <vector>
 
-#include "omni/core/exif.h"
+#include "wickit/core/exif.h"
 
-namespace omni::raw
+namespace wickit::raw
 {
 namespace
 {
@@ -411,4 +411,4 @@ HRESULT readContainerMetadata(StreamReader& stream, Backend::Metadata& out) noex
     return hr;
 }
 
-} // namespace omni::raw
+} // namespace wickit::raw

@@ -26,7 +26,7 @@ remis en alpha direct, alpha prémultiplié géré). `strict_decoding` : une tui
 - **Même en tuiles, toutes les tuiles doivent être décodées** pour couvrir l'image : on économise de la mémoire (pas d'image
   pleine taille en RGBA, ni de copie de grille, ni de conversion pleine taille) mais **pas de temps**.
 
-## Mesure (4096 × 3072, grille de 512 px, 12,6 Mpx ; miniature 256 px ; preset `release`, `omniprobe --size 256`, 6 essais)
+## Mesure (4096 × 3072, grille de 512 px, 12,6 Mpx ; miniature 256 px ; preset `release`, `wickitprobe --size 256`, 6 essais)
 
 | Fichier | Par tuiles (`IWICBitmapSourceTransform`) | Décodage complet + réduction WIC |
 |---|---|---|

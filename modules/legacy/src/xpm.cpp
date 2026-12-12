@@ -17,9 +17,9 @@
 
 #include <wil/result.h>
 
-#include "omni/core/buffered_reader.h"
+#include "wickit/core/buffered_reader.h"
 
-namespace omni::legacy
+namespace wickit::legacy
 {
 
 namespace
@@ -397,4 +397,4 @@ std::unique_ptr<Backend> createXpmBackend()
     return std::make_unique<XpmBackend>();
 }
 
-} // namespace omni::legacy
+} // namespace wickit::legacy

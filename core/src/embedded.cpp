@@ -1,4 +1,4 @@
-#include "omni/core/embedded.h"
+#include "wickit/core/embedded.h"
 
 #include <shlwapi.h>
 #include <wincodec.h>
@@ -9,9 +9,9 @@
 #include <wil/com.h>
 #include <wil/result.h>
 
-#include "omni/core/resize.h"
+#include "wickit/core/resize.h"
 
-namespace omni
+namespace wickit
 {
 
 HRESULT decodeJpegWithWindows(std::span<const std::byte> jpeg, uint32_t maxSide, ImageBuffer& out, uint32_t minWidth,
@@ -108,4 +108,4 @@ bool sameAspectRatio(uint32_t width, uint32_t height, uint32_t mainWidth, uint32
     return (cross < 0 ? -cross : cross) <= tolerance;
 }
 
-} // namespace omni
+} // namespace wickit

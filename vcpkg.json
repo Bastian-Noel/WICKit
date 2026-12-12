@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
-  "name": "omnicodec",
+  "name": "wickit",
   "version": "0.3.0",
   "description": "WIC codecs and Shell handlers for image and video formats Windows does not support.",
   "dependencies": [

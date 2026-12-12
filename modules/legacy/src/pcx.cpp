@@ -12,10 +12,10 @@
 
 #include <wil/result.h>
 
-#include "omni/core/buffered_reader.h"
-#include "omni/core/byte_reader.h"
+#include "wickit/core/buffered_reader.h"
+#include "wickit/core/byte_reader.h"
 
-namespace omni::legacy
+namespace wickit::legacy
 {
 
 namespace
@@ -262,4 +262,4 @@ std::unique_ptr<Backend> createPcxBackend()
     return std::make_unique<PcxBackend>();
 }
 
-} // namespace omni::legacy
+} // namespace wickit::legacy

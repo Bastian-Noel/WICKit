@@ -1,4 +1,4 @@
-#include "omni/core/icons.h"
+#include "wickit/core/icons.h"
 
 #include <shlwapi.h>
 
@@ -7,9 +7,9 @@
 
 #include <wil/result.h>
 
-#include "omni/core/installer.h"
+#include "wickit/core/installer.h"
 
-namespace omni::icons
+namespace wickit::icons
 {
 
 namespace
@@ -164,7 +164,7 @@ std::wstring_view logoFor(const formats::Format& format, std::wstring_view exten
 
 std::wstring progId(std::wstring_view extension)
 {
-    return L"OmniCodec." + std::wstring(extension.starts_with(L'.') ? extension.substr(1) : extension);
+    return L"WICKit." + std::wstring(extension.starts_with(L'.') ? extension.substr(1) : extension);
 }
 
 Verdict decide(const reg::Root& root, std::wstring_view extension, const std::filesystem::path& iconsDir)
@@ -279,4 +279,4 @@ try
 }
 CATCH_RETURN()
 
-} // namespace omni::icons
+} // namespace wickit::icons

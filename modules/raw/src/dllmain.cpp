@@ -4,19 +4,19 @@
 
 #include <array>
 
-#include "omni/core/com_module.h"
-#include "omni/core/self_registration.h"
-#include "omni/core/wic_decoder.h"
-#include "omni/formats_generated.h"
+#include "wickit/core/com_module.h"
+#include "wickit/core/self_registration.h"
+#include "wickit/core/wic_decoder.h"
+#include "wickit/formats_generated.h"
 #include "raw/backends.h"
 
 namespace
 {
 
-using omni::DecoderDescription;
-using omni::raw::RawFamily;
-using omni::raw::createRawBackendFor;
-namespace formats = omni::formats;
+using wickit::DecoderDescription;
+using wickit::raw::RawFamily;
+using wickit::raw::createRawBackendFor;
+namespace formats = wickit::formats;
 
 constexpr const formats::Format& format(std::string_view id)
 {
@@ -41,16 +41,16 @@ constexpr DecoderDescription kSigma = describe<RawFamily::Sigma>("raw_sigma");
 constexpr DecoderDescription kOther = describe<RawFamily::Other>("raw_other");
 
 constexpr std::array kClasses{
-    omni::com::ClassEntry{kCanon.clsid, &omni::createDecoder<kCanon>},
-    omni::com::ClassEntry{kNikon.clsid, &omni::createDecoder<kNikon>},
-    omni::com::ClassEntry{kSony.clsid, &omni::createDecoder<kSony>},
-    omni::com::ClassEntry{kOlympus.clsid, &omni::createDecoder<kOlympus>},
-    omni::com::ClassEntry{kFuji.clsid, &omni::createDecoder<kFuji>},
-    omni::com::ClassEntry{kDng.clsid, &omni::createDecoder<kDng>},
-    omni::com::ClassEntry{kPanasonic.clsid, &omni::createDecoder<kPanasonic>},
-    omni::com::ClassEntry{kPentax.clsid, &omni::createDecoder<kPentax>},
-    omni::com::ClassEntry{kSigma.clsid, &omni::createDecoder<kSigma>},
-    omni::com::ClassEntry{kOther.clsid, &omni::createDecoder<kOther>},
+    wickit::com::ClassEntry{kCanon.clsid, &wickit::createDecoder<kCanon>},
+    wickit::com::ClassEntry{kNikon.clsid, &wickit::createDecoder<kNikon>},
+    wickit::com::ClassEntry{kSony.clsid, &wickit::createDecoder<kSony>},
+    wickit::com::ClassEntry{kOlympus.clsid, &wickit::createDecoder<kOlympus>},
+    wickit::com::ClassEntry{kFuji.clsid, &wickit::createDecoder<kFuji>},
+    wickit::com::ClassEntry{kDng.clsid, &wickit::createDecoder<kDng>},
+    wickit::com::ClassEntry{kPanasonic.clsid, &wickit::createDecoder<kPanasonic>},
+    wickit::com::ClassEntry{kPentax.clsid, &wickit::createDecoder<kPentax>},
+    wickit::com::ClassEntry{kSigma.clsid, &wickit::createDecoder<kSigma>},
+    wickit::com::ClassEntry{kOther.clsid, &wickit::createDecoder<kOther>},
 };
 
 } // namespace
@@ -66,12 +66,12 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) noexcept
 
 STDAPI DllGetClassObject(REFCLSID clsid, REFIID riid, void** object)
 {
-    return omni::com::getClassObject(kClasses, clsid, riid, object);
+    return wickit::com::getClassObject(kClasses, clsid, riid, object);
 }
 
 STDAPI DllCanUnloadNow()
 {
-    return omni::com::canUnloadNow();
+    return wickit::com::canUnloadNow();
 }
 
 HMODULE thisModule() noexcept
@@ -83,13 +83,13 @@ HMODULE thisModule() noexcept
 }
 
 // Writes the real machine (HKLM): used by the installer and regsvr32, never by the tests,
-// which go through `omnicodec install --test-root` (docs/DECISIONS.md).
+// which go through `wickit install --test-root` (docs/DECISIONS.md).
 STDAPI DllRegisterServer()
 {
-    return omni::registration::registerModule("raw", thisModule());
+    return wickit::registration::registerModule("raw", thisModule());
 }
 
 STDAPI DllUnregisterServer()
 {
-    return omni::registration::unregisterModule("raw", thisModule());
+    return wickit::registration::unregisterModule("raw", thisModule());
 }

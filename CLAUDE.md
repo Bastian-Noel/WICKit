@@ -1,4 +1,4 @@
-# CLAUDE.md — Projet OmniCodec
+# CLAUDE.md — Projet WICKit
 
 > Version courte, chargée à chaque session. Le détail est dans `docs/`, à lire **seulement pour la tâche en cours**
 > (index ci-dessous). Les numéros de section (§) restent ceux d'origine : une référence « CLAUDE.md §7.2 »
@@ -77,9 +77,9 @@ de vidéo modernes, professionnels et anciens que Windows ne gère pas :
    lire le code correspondant dans `reference/` et s'en inspirer. Ne jamais compiler `reference/`.
 4. **Pas de code factice** : pas de `TODO` silencieux, pas de fonction vide qui renvoie `S_OK`.
    Une fonction non implémentée renvoie `E_NOTIMPL` et est listée dans `PROGRESS.md`.
-5. **Vérifier soi-même** avec l'outil de sonde (`omniprobe`) avant de demander un test manuel.
+5. **Vérifier soi-même** avec l'outil de sonde (`wickitprobe`) avant de demander un test manuel.
 6. **Ne jamais enregistrer une DLL sur la machine réelle** sans que la désinstallation
-   fonctionne. Tests d'intégration dans le Bac à sable Windows (`tools/sandbox/omnicodec.wsb`) ou une VM.
+   fonctionne. Tests d'intégration dans le Bac à sable Windows (`tools/sandbox/wickit.wsb`) ou une VM.
 7. **Demander à l'humain** uniquement ce qui exige d'observer Windows (rendu des miniatures,
    couleurs, comportement de l'Explorateur) ou des fichiers réels. Fournir alors une checklist précise.
 8. **Tenir à jour** `PROGRESS.md` (fait / en cours / bloqué) et `DECISIONS.md` (choix et raisons).

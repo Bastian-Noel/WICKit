@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""omnicodec icon pack (docs/WINDOWS_INTEGRATION.md §6.4): install --icons / uninstall --icons, in a test
-root (HKCU\\Software\\OmniCodecTest-icons-<pid>) and <work>; nothing on the machine changes.
+"""wickit icon pack (docs/WINDOWS_INTEGRATION.md §6.4): install --icons / uninstall --icons, in a test
+root (HKCU\\Software\\WICKitTest-icons-<pid>) and <work>; nothing on the machine changes.
 
-  1. install --modules legacy --icons: ProgID OmniCodec.<ext> (FriendlyTypeName, DefaultIcon = <icons>\\<logo>.ico),
+  1. install --modules legacy --icons: ProgID WICKit.<ext> (FriendlyTypeName, DefaultIcon = <icons>\\<logo>.ico),
      OpenWithProgids, extension default; the logo of a family (.icb -> tga, .pnm -> ppm);
   2. an extension that already has an icon (.pcx), and one associated to a program without icon (.xpm), are left
      untouched and reported in "skipped";
@@ -16,7 +16,7 @@ root (HKCU\\Software\\OmniCodecTest-icons-<pid>) and <work>; nothing on the mach
      left alone); the request survives `runtime install`.
   8. --icons-exclude: extensions left out of the pack get no icon; kept by status, later runs and module updates.
 
-Usage: python -I test_icons.py <omnicodec.exe> <img_legacy.dll> <formats.toml> <ico dir> <work dir>
+Usage: python -I test_icons.py <wickit.exe> <img_legacy.dll> <formats.toml> <ico dir> <work dir>
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ import tomllib
 import winreg
 from pathlib import Path
 
-ROOT = rf"Software\OmniCodecTest-icons-{os.getpid()}"
+ROOT = rf"Software\WICKitTest-icons-{os.getpid()}"
 CLASSES = ROOT + r"\Classes"
 
 failures: list[str] = []
@@ -122,14 +122,14 @@ def delete_tree(path: str) -> None:
 def run(exe: Path, *args: str, code: int = 0) -> dict | None:
     cmd = [str(exe), *args, "--json", "--test-root", ROOT]
     res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=120)
-    print(f"$ omnicodec {' '.join(args)} --json -> exit {res.returncode}")
+    print(f"$ wickit {' '.join(args)} --json -> exit {res.returncode}")
     print(res.stdout[:2500])
     print(res.stderr[:1500])
-    expect(res.returncode == code, f"omnicodec {' '.join(args)}: exit {res.returncode}, expected {code}")
+    expect(res.returncode == code, f"wickit {' '.join(args)}: exit {res.returncode}, expected {code}")
     try:
         return json.loads(res.stdout)
     except json.JSONDecodeError as e:
-        expect(False, f"omnicodec {' '.join(args)}: stdout is not one JSON document ({e})")
+        expect(False, f"wickit {' '.join(args)}: stdout is not one JSON document ({e})")
         return None
 
 
@@ -178,7 +178,7 @@ def main() -> int:
 
         # 0. Icons are never registered unless asked for.
         doc = run(pkg_exe, "install", "--modules", "legacy")
-        expect(not key_exists(CLASSES + r"\OmniCodec.tga"), "install without --icons: no ProgID")
+        expect(not key_exists(CLASSES + r"\WICKit.tga"), "install without --icons: no ProgID")
         expect(doc is not None and "icons" not in doc, "install without --icons: no icons field")
         doc = run(pkg_exe, "uninstall")
         expect(same(snapshot(ROOT), before, "after uninstall"), "uninstall: registry identical to the start")
@@ -191,21 +191,21 @@ def main() -> int:
             if ext in (".pcx", ".xpm"):
                 continue
             prog, path = icon_of(ext) or (None, None)
-            expect(prog == "OmniCodec." + ext[1:], f"{ext}: default ProgID is ours")
+            expect(prog == "WICKit." + ext[1:], f"{ext}: default ProgID is ours")
             expect(path is not None and Path(path) == package / "icons" / f"{logo}.ico", f"{ext}: DefaultIcon -> {logo}.ico")
             expect(path is not None and Path(path).is_file(), f"{ext}: the .ico file exists")
-            expect(get_value(CLASSES + r"\OmniCodec." + ext[1:], "FriendlyTypeName") is not None, f"{ext}: FriendlyTypeName")
-            expect(get_value(CLASSES + "\\" + ext + r"\OpenWithProgids", "OmniCodec." + ext[1:]) is not None,
+            expect(get_value(CLASSES + r"\WICKit." + ext[1:], "FriendlyTypeName") is not None, f"{ext}: FriendlyTypeName")
+            expect(get_value(CLASSES + "\\" + ext + r"\OpenWithProgids", "WICKit." + ext[1:]) is not None,
                    f"{ext}: OpenWithProgids")
             expect(ext in icons.get("registered", []), f"{ext}: reported as registered")
         expect(icon_of(".icb") and Path(icon_of(".icb")[1]).name == "tga.ico", ".icb uses the TGA logo")
         expect(icon_of(".pnm") and Path(icon_of(".pnm")[1]).name == "ppm.ico", ".pnm uses the PNM logo")
         # An icon that Windows already shows is not replaced; neither is a program's association.
         expect(get_value(CLASSES + r"\.pcx") == ("PCXFile", winreg.REG_SZ), ".pcx: default untouched")
-        expect(not key_exists(CLASSES + r"\OmniCodec.pcx"), ".pcx: no ProgID of ours")
-        expect(get_value(CLASSES + r"\.pcx\OpenWithProgids", "OmniCodec.pcx") is None, ".pcx: not in OpenWithProgids")
+        expect(not key_exists(CLASSES + r"\WICKit.pcx"), ".pcx: no ProgID of ours")
+        expect(get_value(CLASSES + r"\.pcx\OpenWithProgids", "WICKit.pcx") is None, ".pcx: not in OpenWithProgids")
         expect(get_value(CLASSES + r"\.xpm") == ("SomeEditor.xpm", winreg.REG_SZ), ".xpm: association untouched")
-        expect(not key_exists(CLASSES + r"\OmniCodec.xpm"), ".xpm: no ProgID of ours")
+        expect(not key_exists(CLASSES + r"\WICKit.xpm"), ".xpm: no ProgID of ours")
         skipped = {s["ext"]: s["reason"] for s in icons.get("skipped", [])}
         expect(skipped.get(".pcx") == "has_icon", f".pcx skipped: has_icon ({skipped})")
         expect(skipped.get(".xpm") == "associated", f".xpm skipped: associated ({skipped})")
@@ -227,10 +227,10 @@ def main() -> int:
 
         # 4. uninstall --icons: the modules stay.
         run(pkg_exe, "uninstall", "--icons")
-        expect(not key_exists(CLASSES + r"\OmniCodec.tga"), "uninstall --icons: ProgID gone")
+        expect(not key_exists(CLASSES + r"\WICKit.tga"), "uninstall --icons: ProgID gone")
         expect(get_value(CLASSES + r"\.tga") == ("Other.tga", winreg.REG_SZ), "uninstall --icons: a changed value is left")
         expect(get_value(CLASSES + r"\.icb") is None or get_value(CLASSES + r"\.icb")[0] == "", ".icb: default restored")
-        expect(get_value(CLASSES + r"\.icb\OpenWithProgids", "OmniCodec.icb") is None, ".icb: OpenWithProgids value gone")
+        expect(get_value(CLASSES + r"\.icb\OpenWithProgids", "WICKit.icb") is None, ".icb: OpenWithProgids value gone")
         expect(get_value(CLASSES + r"\.icb", "Content Type") is not None, "uninstall --icons: the module is still registered")
         doc = run(pkg_exe, "status")
         expect((doc or {}).get("icons", {}).get("enabled") is False, "status: icons disabled")
@@ -255,7 +255,7 @@ def main() -> int:
         # 6. uninstall --all: everything back.
         snap_runtime_before = snapshot(ROOT)
         doc = run(rt_exe, "uninstall", "--all")
-        expect(not key_exists(CLASSES + r"\OmniCodec.tga"), "uninstall --all: ProgID gone")
+        expect(not key_exists(CLASSES + r"\WICKit.tga"), "uninstall --all: ProgID gone")
         after = snapshot(ROOT)
         # The runtime entry lives under Software\Microsoft\...\Uninstall; compare what was there at the start.
         expect(same(after, before, "after uninstall --all"), "uninstall --all: registry identical to the snapshot")
@@ -283,7 +283,7 @@ def main() -> int:
         got = get_value(CLASSES + r"\PCXFile\DefaultIcon")
         expect(got is not None and Path(got[0]) == Path(ours), f"7: PCXFile\\DefaultIcon -> our pcx.ico ({got})")
         expect(get_value(CLASSES + r"\.pcx") == ("PCXFile", winreg.REG_SZ), "7: .pcx association untouched")
-        expect(not key_exists(CLASSES + r"\OmniCodec.pcx"), "7: no ProgID of ours for .pcx (only the icon changes)")
+        expect(not key_exists(CLASSES + r"\WICKit.pcx"), "7: no ProgID of ours for .pcx (only the icon changes)")
         expect(get_value(CLASSES + r"\.pgm\DefaultIcon") == (r"C:\Windows\system32\shell32.dll,2", winreg.REG_SZ),
                "7: .pgm not asked: untouched")
         replaced = {r["ext"]: r for r in (doc or {}).get("icons", {}).get("replaced", [])}
@@ -341,9 +341,9 @@ def main() -> int:
         expect(snapshot(ROOT) == base, "8: --icons-exclude without --icons changes nothing")
         run(pkg_exe, "install", "--modules", "legacy", "--icons", "--icons-exclude=.nope", code=2)
         doc = run(pkg_exe, "install", "--modules", "legacy", "--icons", "--icons-exclude=.tga,.pnm")
-        expect(not key_exists(CLASSES + r"\OmniCodec.tga"), "8: .tga excluded: no ProgID")
-        expect(not key_exists(CLASSES + r"\OmniCodec.pnm"), "8: .pnm excluded: no ProgID")
-        expect(key_exists(CLASSES + r"\OmniCodec.icb"), "8: .icb (same logo as .tga) not excluded: has its icon")
+        expect(not key_exists(CLASSES + r"\WICKit.tga"), "8: .tga excluded: no ProgID")
+        expect(not key_exists(CLASSES + r"\WICKit.pnm"), "8: .pnm excluded: no ProgID")
+        expect(key_exists(CLASSES + r"\WICKit.icb"), "8: .icb (same logo as .tga) not excluded: has its icon")
         expect(".tga" not in (doc or {}).get("icons", {}).get("registered", []), "8: .tga not reported as registered")
         doc = run(pkg_exe, "status")
         ic = (doc or {}).get("icons", {})
@@ -354,10 +354,10 @@ def main() -> int:
         run(pkg_exe, "install", "--modules", "legacy")  # a module update keeps it too
         expect(snapshot(ROOT) == snap, "8: the exclusion survives later runs and module updates")
         run(pkg_exe, "install", "--icons", "--icons-exclude=.icb")  # the list is replaced, .tga comes back
-        expect(key_exists(CLASSES + r"\OmniCodec.tga") and not key_exists(CLASSES + r"\OmniCodec.icb"),
+        expect(key_exists(CLASSES + r"\WICKit.tga") and not key_exists(CLASSES + r"\WICKit.icb"),
                "8: new list: .tga back, .icb out")
         run(pkg_exe, "install", "--icons", "--icons-exclude=none")
-        expect(key_exists(CLASSES + r"\OmniCodec.icb") and key_exists(CLASSES + r"\OmniCodec.tga"), "8: none: everything back")
+        expect(key_exists(CLASSES + r"\WICKit.icb") and key_exists(CLASSES + r"\WICKit.tga"), "8: none: everything back")
         doc = run(pkg_exe, "status")
         expect((doc or {}).get("icons", {}).get("excluded") == [], "8: status: nothing excluded")
         run(pkg_exe, "install", "--icons", "--icons-exclude=.tga")

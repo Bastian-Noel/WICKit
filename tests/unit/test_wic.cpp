@@ -1,4 +1,4 @@
-// Unit tests of the generic WIC decoder of omni_core over a synthetic backend:
+// Unit tests of the generic WIC decoder of wickit_core over a synthetic backend:
 // IWICBitmapSourceTransform (scaling, crop, rotation/flip checked against WIC's own
 // IWICBitmapFlipRotator), metadata (EXIF/XMP rebuilt and decoded by WIC's native readers,
 // orientation rule of CLAUDE.md §8), resize helpers, and WIC's conversion of the HDR formats.
@@ -19,11 +19,11 @@
 #include <wil/com.h>
 #include <wil/resource.h>
 
-#include "omni/core/backend.h"
-#include "omni/core/embedded.h"
-#include "omni/core/exif.h"
-#include "omni/core/resize.h"
-#include "omni/core/wic_decoder.h"
+#include "wickit/core/backend.h"
+#include "wickit/core/embedded.h"
+#include "wickit/core/exif.h"
+#include "wickit/core/resize.h"
+#include "wickit/core/wic_decoder.h"
 
 namespace
 {
@@ -113,24 +113,24 @@ uint8_t pixelValue(uint32_t x, uint32_t y, uint32_t c)
     return static_cast<uint8_t>(x * 30 + y * 7 + c * 50);
 }
 
-class TestBackend final : public omni::Backend
+class TestBackend final : public wickit::Backend
 {
   public:
-    HRESULT open(omni::StreamReader&) noexcept override
+    HRESULT open(wickit::StreamReader&) noexcept override
     {
         m_info.width = kWidth;
         m_info.height = kHeight;
-        m_info.nativeFormat = omni::PixelFormat::Bgra8;
+        m_info.nativeFormat = wickit::PixelFormat::Bgra8;
         return S_OK;
     }
-    [[nodiscard]] const omni::ImageInfo& info() const noexcept override
+    [[nodiscard]] const wickit::ImageInfo& info() const noexcept override
     {
         return m_info;
     }
-    HRESULT decodeFrame(omni::StreamReader&, uint32_t, omni::ImageBuffer& out) noexcept override
+    HRESULT decodeFrame(wickit::StreamReader&, uint32_t, wickit::ImageBuffer& out) noexcept override
     {
         ++g_fullCalls;
-        RETURN_IF_FAILED(out.allocate(kWidth, kHeight, omni::PixelFormat::Bgra8));
+        RETURN_IF_FAILED(out.allocate(kWidth, kHeight, wickit::PixelFormat::Bgra8));
         for (uint32_t y = 0; y < kHeight; ++y)
         {
             for (uint32_t x = 0; x < kWidth; ++x)
@@ -143,19 +143,19 @@ class TestBackend final : public omni::Backend
         }
         return S_OK;
     }
-    HRESULT decodeReduced(omni::StreamReader&, uint32_t, uint32_t minWidth, uint32_t minHeight,
-                          omni::ImageBuffer& out) noexcept override
+    HRESULT decodeReduced(wickit::StreamReader&, uint32_t, uint32_t minWidth, uint32_t minHeight,
+                          wickit::ImageBuffer& out) noexcept override
     {
         if (!g_config.reduced || minWidth > 4 || minHeight > 3)
         {
             return E_NOTIMPL;
         }
         ++g_reducedCalls;
-        RETURN_IF_FAILED(out.allocate(4, 3, omni::PixelFormat::Bgra8));
+        RETURN_IF_FAILED(out.allocate(4, 3, wickit::PixelFormat::Bgra8));
         std::fill(out.pixels.begin(), out.pixels.end(), std::byte{100});
         return S_OK;
     }
-    HRESULT metadata(omni::StreamReader&, Metadata& out) noexcept override
+    HRESULT metadata(wickit::StreamReader&, Metadata& out) noexcept override
     {
         out = {};
         if (g_config.withExif)
@@ -170,29 +170,29 @@ class TestBackend final : public omni::Backend
         out.orientationApplied = g_config.orientationApplied;
         return out.exif.empty() && out.iptc.empty() && out.xmp.empty() ? S_FALSE : S_OK;
     }
-    HRESULT embeddedImage(omni::StreamReader&, EmbeddedImage kind, omni::ImageBuffer& out) noexcept override
+    HRESULT embeddedImage(wickit::StreamReader&, EmbeddedImage kind, wickit::ImageBuffer& out) noexcept override
     {
         if (kind != EmbeddedImage::Thumbnail || g_config.thumbWidth == 0)
         {
             return WINCODEC_ERR_CODECNOTHUMBNAIL;
         }
-        RETURN_IF_FAILED(out.allocate(g_config.thumbWidth, g_config.thumbHeight, omni::PixelFormat::Bgra8));
+        RETURN_IF_FAILED(out.allocate(g_config.thumbWidth, g_config.thumbHeight, wickit::PixelFormat::Bgra8));
         std::fill(out.pixels.begin(), out.pixels.end(), std::byte{77});
         return S_OK;
     }
 
   private:
-    omni::ImageInfo m_info;
+    wickit::ImageInfo m_info;
 };
 
-std::unique_ptr<omni::Backend> createTestBackend()
+std::unique_ptr<wickit::Backend> createTestBackend()
 {
     return std::make_unique<TestBackend>();
 }
 
 const CLSID kTestClsid = {0x11111111, 0x2222, 0x3333, {0x44, 0x44, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55}};
 const GUID kTestContainer = {0x66666666, 0x7777, 0x8888, {0x99, 0x99, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa}};
-const omni::DecoderDescription kDescription{&kTestClsid, &kTestContainer, &createTestBackend};
+const wickit::DecoderDescription kDescription{&kTestClsid, &kTestContainer, &createTestBackend};
 
 wil::com_ptr<IWICBitmapFrameDecode> openFrame()
 {
@@ -200,7 +200,7 @@ wil::com_ptr<IWICBitmapFrameDecode> openFrame()
     wil::com_ptr<IStream> stream;
     stream.attach(SHCreateMemStream(dummy, sizeof(dummy)));
     wil::com_ptr<IWICBitmapDecoder> decoder;
-    THROW_IF_FAILED(omni::createWicDecoder(kDescription, IID_PPV_ARGS(&decoder)));
+    THROW_IF_FAILED(wickit::createWicDecoder(kDescription, IID_PPV_ARGS(&decoder)));
     THROW_IF_FAILED(decoder->Initialize(stream.get(), WICDecodeMetadataCacheOnDemand));
     wil::com_ptr<IWICBitmapFrameDecode> frame;
     THROW_IF_FAILED(decoder->GetFrame(0, &frame));
@@ -287,16 +287,16 @@ void testScaling()
     WICPixelFormatGUID format = GUID_WICPixelFormat64bppRGBA;
     EXPECT(SUCCEEDED(transform->GetClosestPixelFormat(&format)) && IsEqualGUID(format, GUID_WICPixelFormat32bppBGRA));
 
-    // 7x5 -> 3x2 through the transform equals omni::downscale of the full frame.
+    // 7x5 -> 3x2 through the transform equals wickit::downscale of the full frame.
     std::vector<BYTE> actual(3 * 2 * 4);
     EXPECT(SUCCEEDED(transform->CopyPixels(nullptr, 3, 2, &format, WICBitmapTransformRotate0, 12, 24, actual.data())));
-    omni::ImageBuffer full;
-    omni::StreamReader unused;
+    wickit::ImageBuffer full;
+    wickit::StreamReader unused;
     TestBackend backend;
     (void)backend.open(unused);
     (void)backend.decodeFrame(unused, 0, full);
-    omni::ImageBuffer scaled;
-    EXPECT(SUCCEEDED(omni::downscale(full, 3, 2, scaled)));
+    wickit::ImageBuffer scaled;
+    EXPECT(SUCCEEDED(wickit::downscale(full, 3, 2, scaled)));
     EXPECT(std::memcmp(actual.data(), scaled.pixels.data(), 24) == 0);
 
     // A crop of the scaled image (scaled coordinates), rotated: 2x1 at (1,1) -> 1x2.
@@ -329,51 +329,51 @@ void testScaling()
 void testDownscale()
 {
     // 4x2 -> 2x1: exact averages; a transparent pixel does not bleed its color.
-    omni::ImageBuffer src;
-    EXPECT(SUCCEEDED(src.allocate(4, 2, omni::PixelFormat::Bgra8)));
+    wickit::ImageBuffer src;
+    EXPECT(SUCCEEDED(src.allocate(4, 2, wickit::PixelFormat::Bgra8)));
     const uint8_t px[2][4][4] = {{{10, 20, 30, 255}, {30, 40, 50, 255}, {200, 200, 200, 0}, {100, 0, 0, 255}},
                                  {{10, 20, 30, 255}, {30, 40, 50, 255}, {100, 0, 0, 255}, {100, 0, 0, 255}}};
     std::memcpy(src.pixels.data(), px, sizeof(px));
-    omni::ImageBuffer out;
-    EXPECT(SUCCEEDED(omni::downscale(src, 2, 1, out)));
+    wickit::ImageBuffer out;
+    EXPECT(SUCCEEDED(wickit::downscale(src, 2, 1, out)));
     const auto at = [&](int i) { return std::to_integer<int>(out.pixels[i]); };
     EXPECT(at(0) == 20 && at(1) == 30 && at(2) == 40 && at(3) == 255);
     EXPECT(at(4) == 100 && at(5) == 0 && at(6) == 0 && at(7) == 191);
 
     // Float and half keep values above 1.0 (HDR) and averages.
-    omni::ImageBuffer f;
-    EXPECT(SUCCEEDED(f.allocate(2, 1, omni::PixelFormat::RgbaFloat)));
+    wickit::ImageBuffer f;
+    EXPECT(SUCCEEDED(f.allocate(2, 1, wickit::PixelFormat::RgbaFloat)));
     const float fv[8] = {4.0f, 0.5f, 0.0f, 1.0f, 2.0f, 0.25f, 0.0f, 1.0f};
     std::memcpy(f.pixels.data(), fv, sizeof(fv));
-    EXPECT(SUCCEEDED(omni::downscale(f, 1, 1, out)));
+    EXPECT(SUCCEEDED(wickit::downscale(f, 1, 1, out)));
     float r[4];
     std::memcpy(r, out.pixels.data(), 16);
     EXPECT(r[0] == 3.0f && r[1] == 0.375f && r[3] == 1.0f);
 
-    omni::ImageBuffer h;
-    EXPECT(SUCCEEDED(h.allocate(3, 1, omni::PixelFormat::RgbaHalf)));
+    wickit::ImageBuffer h;
+    EXPECT(SUCCEEDED(h.allocate(3, 1, wickit::PixelFormat::RgbaHalf)));
     // 1.0 (0x3C00), 2.0 (0x4000), 65504 (0x7BFF), alpha 1.0
     const uint16_t hv[12] = {0x3C00, 0x4000, 0x7BFF, 0x3C00, 0x3C00, 0x4000, 0x7BFF, 0x3C00,
                              0x3C00, 0x4000, 0x7BFF, 0x3C00};
     std::memcpy(h.pixels.data(), hv, sizeof(hv));
-    EXPECT(SUCCEEDED(omni::downscale(h, 1, 1, out)));
+    EXPECT(SUCCEEDED(wickit::downscale(h, 1, 1, out)));
     uint16_t hr[4];
     std::memcpy(hr, out.pixels.data(), 8);
     EXPECT(hr[0] == 0x3C00 && hr[1] == 0x4000 && hr[2] == 0x7BFF && hr[3] == 0x3C00);
 
     // Non-integer ratio (7 -> 3) on Rgba16: the mean of a constant image is the constant.
-    omni::ImageBuffer c;
-    EXPECT(SUCCEEDED(c.allocate(7, 5, omni::PixelFormat::Rgba16)));
+    wickit::ImageBuffer c;
+    EXPECT(SUCCEEDED(c.allocate(7, 5, wickit::PixelFormat::Rgba16)));
     for (size_t i = 0; i < c.pixels.size(); i += 2)
     {
         const uint16_t v = 40000;
         std::memcpy(c.pixels.data() + i, &v, 2);
     }
-    EXPECT(SUCCEEDED(omni::downscale(c, 3, 2, out)));
+    EXPECT(SUCCEEDED(wickit::downscale(c, 3, 2, out)));
     uint16_t cv = 0;
     std::memcpy(&cv, out.pixels.data() + out.stride + 8, 2);
     EXPECT(cv == 40000);
-    EXPECT(omni::downscale(c, 8, 2, out) == E_INVALIDARG);
+    EXPECT(wickit::downscale(c, 8, 2, out) == E_INVALIDARG);
 }
 
 std::wstring queryString(IWICMetadataQueryReader* reader, const wchar_t* query, HRESULT& hr)
@@ -465,28 +465,28 @@ void testExifParser()
 {
     std::vector<std::byte> out;
     const auto exif = sampleExif();
-    EXPECT(SUCCEEDED(omni::exif::rebuild(exif, {}, out)));
+    EXPECT(SUCCEEDED(wickit::exif::rebuild(exif, {}, out)));
     // Truncations and garbage never crash and never read outside the input.
     for (size_t n = 0; n < exif.size(); ++n)
     {
-        (void)omni::exif::rebuild(std::span(exif).first(n), {}, out);
+        (void)wickit::exif::rebuild(std::span(exif).first(n), {}, out);
     }
     // Exif pointer pointing back to IFD0 (loop) is ignored.
     auto selfRef = exif;
     selfRef[8 + 2 + 36 + 8 + 3] = std::byte{8};
-    EXPECT(SUCCEEDED(omni::exif::rebuild(selfRef, {}, out)));
+    EXPECT(SUCCEEDED(wickit::exif::rebuild(selfRef, {}, out)));
 
     std::vector<std::byte> prefixed = {std::byte{'E'}, std::byte{'x'}, std::byte{'i'}, std::byte{'f'}, std::byte{0},
                                        std::byte{0}};
     prefixed.insert(prefixed.end(), exif.begin(), exif.end());
-    EXPECT(omni::exif::tiffHeaderOffset(prefixed) == 6u);
-    EXPECT(omni::exif::tiffHeaderOffset(exif) == 0u);
-    EXPECT(!omni::exif::tiffHeaderOffset(std::span(exif).subspan(1)).has_value());
+    EXPECT(wickit::exif::tiffHeaderOffset(prefixed) == 6u);
+    EXPECT(wickit::exif::tiffHeaderOffset(exif) == 0u);
+    EXPECT(!wickit::exif::tiffHeaderOffset(std::span(exif).subspan(1)).has_value());
 
     std::string element = "<tiff:Orientation>8</tiff:Orientation><tiff:Orientation2>";
     std::vector<std::byte> xmp(element.size());
     std::memcpy(xmp.data(), element.data(), element.size());
-    EXPECT(omni::exif::resetXmpOrientation(xmp));
+    EXPECT(wickit::exif::resetXmpOrientation(xmp));
     EXPECT(xmp[18] == std::byte{'1'});
 }
 
@@ -557,16 +557,16 @@ std::vector<std::byte> exifWithThumbnail(const std::vector<std::byte>& jpeg, uin
 
 void testEmbeddedImages()
 {
-    EXPECT(omni::sameAspectRatio(1620, 1080, 6024, 4016));
-    EXPECT(omni::sameAspectRatio(161, 107, 6000, 4000));
-    EXPECT(!omni::sameAspectRatio(160, 120, 6000, 4000)); // letterboxed thumbnail
-    EXPECT(!omni::sameAspectRatio(1080, 1620, 6024, 4016)); // other orientation
-    EXPECT(!omni::sameAspectRatio(0, 10, 10, 10));
+    EXPECT(wickit::sameAspectRatio(1620, 1080, 6024, 4016));
+    EXPECT(wickit::sameAspectRatio(161, 107, 6000, 4000));
+    EXPECT(!wickit::sameAspectRatio(160, 120, 6000, 4000)); // letterboxed thumbnail
+    EXPECT(!wickit::sameAspectRatio(1080, 1620, 6024, 4016)); // other orientation
+    EXPECT(!wickit::sameAspectRatio(0, 10, 10, 10));
 
     // Orientation: 2x1 image [A B]; 6 (90 cw) -> column A over B; 8 -> B over A; 5 (transpose) -> A over B.
     auto twoPixels = [] {
-        omni::ImageBuffer image;
-        THROW_IF_FAILED(image.allocate(2, 1, omni::PixelFormat::Bgra8));
+        wickit::ImageBuffer image;
+        THROW_IF_FAILED(image.allocate(2, 1, wickit::PixelFormat::Bgra8));
         image.pixels[0] = std::byte{1};
         image.pixels[4] = std::byte{2};
         return image;
@@ -574,22 +574,22 @@ void testEmbeddedImages()
     for (const auto& [orientation, first] : {std::pair{6u, 1}, {8u, 2}, {5u, 1}, {7u, 2}, {2u, 2}, {1u, 1}})
     {
         auto image = twoPixels();
-        EXPECT(SUCCEEDED(omni::applyExifOrientation(image, orientation)));
+        EXPECT(SUCCEEDED(wickit::applyExifOrientation(image, orientation)));
         const bool turned = orientation >= 5;
         EXPECT(image.width == (turned ? 1u : 2u) && image.height == (turned ? 2u : 1u));
         EXPECT(std::to_integer<int>(image.pixels[0]) == first);
     }
 
     // Conversion of an embedded BGRA image to the native format of the main frame.
-    omni::ImageBuffer bgra;
-    THROW_IF_FAILED(bgra.allocate(1, 1, omni::PixelFormat::Bgra8));
+    wickit::ImageBuffer bgra;
+    THROW_IF_FAILED(bgra.allocate(1, 1, wickit::PixelFormat::Bgra8));
     bgra.pixels = {std::byte{0}, std::byte{128}, std::byte{255}, std::byte{255}};
-    omni::ImageBuffer converted;
-    EXPECT(SUCCEEDED(omni::convertFromBgra8(bgra, omni::PixelFormat::Rgba16, converted)));
+    wickit::ImageBuffer converted;
+    EXPECT(SUCCEEDED(wickit::convertFromBgra8(bgra, wickit::PixelFormat::Rgba16, converted)));
     uint16_t v16[4] = {};
     std::memcpy(v16, converted.pixels.data(), 8);
     EXPECT(v16[0] == 65535 && v16[1] == 128 * 257 && v16[2] == 0 && v16[3] == 65535);
-    EXPECT(SUCCEEDED(omni::convertFromBgra8(bgra, omni::PixelFormat::RgbaFloat, converted)));
+    EXPECT(SUCCEEDED(wickit::convertFromBgra8(bgra, wickit::PixelFormat::RgbaFloat, converted)));
     float vf[4] = {};
     std::memcpy(vf, converted.pixels.data(), 16);
     EXPECT(std::fabs(vf[0] - 1.0f) < 1e-6f && std::fabs(vf[1] - 0.2158605f) < 1e-4f && vf[2] == 0.0f && vf[3] == 1.0f);
@@ -662,12 +662,12 @@ void testEmbeddedImages()
 // exif::Builder (header-derived metadata of EXR, DPX, TGA...) read back by WIC's native readers.
 void testBuilder()
 {
-    using Ifd = omni::exif::Builder::Ifd;
-    omni::exif::Builder empty;
+    using Ifd = wickit::exif::Builder::Ifd;
+    wickit::exif::Builder empty;
     std::vector<std::byte> tiff;
     EXPECT(empty.empty() && FAILED(empty.build(tiff)));
 
-    omni::exif::Builder b;
+    wickit::exif::Builder b;
     b.ascii(Ifd::Ifd0, 315, std::string_view("Art\nist\x01\xC3\xA9  "));
     b.ascii(Ifd::Ifd0, 270, "");                       // ignored
     b.rational(Ifd::Exif, 33437, 28, 10);
@@ -680,7 +680,7 @@ void testBuilder()
     b.ascii(Ifd::Ifd0, 306, std::string(5000, 'x')); // cut to 1024 characters
     EXPECT(!b.empty() && SUCCEEDED(b.build(tiff)));
     std::vector<std::byte> rebuilt;
-    EXPECT(SUCCEEDED(omni::exif::rebuild(tiff, {}, rebuilt)));
+    EXPECT(SUCCEEDED(wickit::exif::rebuild(tiff, {}, rebuilt)));
 
     g_config = {};
     g_config.withXmp = false;

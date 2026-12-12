@@ -8,8 +8,8 @@
 //
 // <out>/manifest.json lists:
 //   "cases": files that must decode, with the expected pixels (rows of RGBA samples at the depth of the
-//            PNG omniprobe writes: 8 for 32bppBGRA, 16 for 64bppRGBA and 128bppRGBAFloat) and checks;
-//   "bad":   files that must fail cleanly (omniprobe exit 2).
+//            PNG wickitprobe writes: 8 for 32bppBGRA, 16 for 64bppRGBA and 128bppRGBAFloat) and checks;
+//   "bad":   files that must fail cleanly (wickitprobe exit 2).
 //
 // Usage: make_layers_samples <out dir> <icc profile file>
 

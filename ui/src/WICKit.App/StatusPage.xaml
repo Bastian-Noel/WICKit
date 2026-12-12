@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="WICKit.App.StatusPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:core="using:WICKit.Core"
+    xmlns:local="using:WICKit.App">
+
+    <Page.Resources>
+        
+        <Style x:Key="SectionTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
+        <Style x:Key="SecondaryTextStyle" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style x:Key="TileLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </Page.Resources>
+
+    <ScrollViewer Padding="32,8,32,24">
+        <StackPanel Spacing="16" MaxWidth="960" HorizontalAlignment="Stretch">
+            <StackPanel Spacing="4">
+                <TextBlock Text="État" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Style="{StaticResource SecondaryTextStyle}"
+                           Text="Où en est WICKit sur cet ordinateur, et ce que vous pouvez y faire." />
+            </StackPanel>
+
+            <InfoBar x:Name="CliMissingBar" Severity="Warning" Title="Les décodeurs d'WICKit sont introuvables" IsClosable="False" IsOpen="False">
+                <InfoBar.ActionButton>
+                    <Button Content="Choisir dans Paramètres" Click="OpenSettings_Click" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <InfoBar x:Name="ResultBar" IsOpen="False" AutomationProperties.LiveSetting="Polite" />
+            <!-- At most a few: previous installations, install the app too, older version, damaged files. -->
+            <StackPanel x:Name="BannerPanel" Spacing="8" />
+
+            <!-- Summary -->
+            <Border Style="{StaticResource CardStyle}" Padding="20">
+                <Grid ColumnSpacing="16" RowSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid VerticalAlignment="Top" Width="40" Height="40">
+                        <FontIcon x:Name="SummaryOkIcon" Glyph="&#xE73E;" FontSize="32" Visibility="Collapsed"
+                                  Foreground="{ThemeResource SystemFillColorSuccessBrush}" AutomationProperties.AccessibilityView="Raw" />
+                        <FontIcon x:Name="SummaryWarnIcon" Glyph="&#xE946;" FontSize="32"
+                                  Foreground="{ThemeResource SystemFillColorAttentionBrush}" AutomationProperties.AccessibilityView="Raw" />
+                    </Grid>
+                    <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock x:Name="SummaryTitle" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"
+                                   Text="Lecture de l'état…" />
+                        <TextBlock x:Name="SummaryText" Style="{StaticResource SecondaryTextStyle}" />
+                    </StackPanel>
+                    <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Installation" Style="{StaticResource TileLabelStyle}" />
+                            <TextBlock x:Name="TileInstalled" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock Text="Mode" Style="{StaticResource TileLabelStyle}" />
+                            <TextBlock x:Name="TileMode" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="2">
+                            <TextBlock Text="Version" Style="{StaticResource TileLabelStyle}" />
+                            <TextBlock x:Name="TileVersion" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="3" Spacing="2">
+                            <TextBlock Text="Formats actifs" Style="{StaticResource TileLabelStyle}" />
+                            <TextBlock x:Name="TileFormats" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Actions, grouped by purpose -->
+            <Grid>
+                <TextBlock Text="Actions" Style="{StaticResource SectionTitleStyle}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <ProgressRing x:Name="LoadingRing" Width="20" Height="20" IsActive="False" AutomationProperties.Name="Chargement" />
+                    <Button x:Name="RefreshButton" AutomationProperties.Name="Actualiser l'état" Click="Refresh_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                            <TextBlock Text="Actualiser" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+            <Border Style="{StaticResource CardStyle}" Padding="0">
+                <StackPanel>
+                    <Grid Padding="16" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE896;" FontSize="20" VerticalAlignment="Top" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock x:Name="UpdateTitle" Text="Installer" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                            <TextBlock x:Name="UpdateText" Style="{StaticResource SecondaryTextStyle}" />
+                            <Grid x:Name="VersionsRow" ColumnSpacing="32" Margin="0,6,0,0" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Version installée" Style="{StaticResource TileLabelStyle}" />
+                                    <TextBlock x:Name="InstalledVersionText" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock Text="Version de cette application" Style="{StaticResource TileLabelStyle}" />
+                                    <TextBlock x:Name="ExeVersionText" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                        <Button x:Name="UpdateButton" Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource AccentButtonStyle}"
+                                AutomationProperties.Name="Installer WICKit" Click="Update_Click" Content="Installer…" />
+                    </Grid>
+                    <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                    <Grid Padding="16" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE7C3;" FontSize="20" VerticalAlignment="Top" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock Text="Assistant de bienvenue" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                            <TextBlock Style="{StaticResource SecondaryTextStyle}"
+                                       Text="Reprend les choix du premier lancement : mode Installer ou Portable, formats recommandés." />
+                        </StackPanel>
+                        <Button x:Name="WelcomeButton" Grid.Column="2" VerticalAlignment="Center"
+                                AutomationProperties.Name="Relancer l'assistant de bienvenue" Click="Welcome_Click" Content="Relancer l'assistant" />
+                    </Grid>
+                    <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                    <Grid Padding="16" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE74D;" FontSize="20" VerticalAlignment="Top" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock Text="Désinstaller" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                            <TextBlock Style="{StaticResource SecondaryTextStyle}"
+                                       Text="Retire tous les formats ajoutés par WICKit et ses fichiers. Windows retrouve ses réglages d'origine." />
+                        </StackPanel>
+                        <Button x:Name="UninstallAllButton" Grid.Column="2" VerticalAlignment="Center"
+                                AutomationProperties.Name="Tout désinstaller" Click="UninstallAll_Click" Content="Tout désinstaller…" />
+                    </Grid>
+                    <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                    <Grid Padding="16" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xEB9F;" FontSize="20" VerticalAlignment="Top" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock Text="Miniatures" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                            <TextBlock Style="{StaticResource SecondaryTextStyle}"
+                                       Text="Supprime les miniatures en cache pour que Windows les recalcule. Utile après avoir activé ou désactivé un format." />
+                        </StackPanel>
+                        <Button x:Name="ClearCacheButton" Grid.Column="2" VerticalAlignment="Center"
+                                AutomationProperties.Name="Vider le cache des miniatures" Click="ClearCache_Click" Content="Vider le cache" />
+                    </Grid>
+                    <StackPanel x:Name="BusyPanel" Visibility="Collapsed" Padding="16,0,16,16" Spacing="6">
+                        <ProgressBar IsIndeterminate="True" AutomationProperties.Name="Opération en cours" />
+                        <TextBlock x:Name="BusyText" Style="{StaticResource SecondaryTextStyle}" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Microsoft codecs of the Store -->
+            <Grid>
+                <TextBlock Text="Extensions Microsoft du Store" Style="{StaticResource SectionTitleStyle}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
+                <Button x:Name="RemoveAllStoreButton" HorizontalAlignment="Right" VerticalAlignment="Center" Content="Tout désinstaller" Click="RemoveAllStore_Click"
+                        AutomationProperties.Name="Tout désinstaller : retirer les extensions d'image que WICKit remplace" />
+            </Grid>
+            <TextBlock Style="{StaticResource SecondaryTextStyle}"
+                       Text="Composants de Microsoft pour votre compte Windows qui ouvrent des images ou des vidéos. Retirez ceux qu'WICKit remplace ; installez-en d'autres seulement s'ils vous sont utiles." />
+            <TextBlock x:Name="RemoveAllHint" Style="{StaticResource SecondaryTextStyle}" Visibility="Collapsed" />
+            <ItemsControl x:Name="StoreList" IsTabStop="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="6" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="local:StoreEntryView">
+                        <Border Style="{StaticResource CardStyle}" Padding="16,12">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Text="Conseillé" Visibility="{x:Bind BadgeVisibility}" />
+                                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" Text="{x:Bind Title}" />
+                                    <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="{x:Bind Covers}" />
+                                    <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="{x:Bind Detail}" />
+                                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                               Text="{x:Bind StatusText}" />
+                                </StackPanel>
+                                <Button Grid.Column="1" VerticalAlignment="Top" Content="Désinstaller…" Tag="{x:Bind Name}" Click="RemoveStore_Click"
+                                        Visibility="{x:Bind RemoveVisibility}" AutomationProperties.Name="{x:Bind RemoveName}" />
+                                <Button Grid.Column="1" VerticalAlignment="Top" Content="Obtenir dans le Store" Tag="{x:Bind Name}" Click="GetStore_Click"
+                                        Visibility="{x:Bind GetVisibility}" AutomationProperties.Name="{x:Bind GetName}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Diagnostic -->
+            <TextBlock Text="Diagnostic" Style="{StaticResource SectionTitleStyle}" AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock x:Name="DoctorSummary" TextWrapping="Wrap" />
+            <ItemsControl x:Name="IssueList" IsTabStop="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="6" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="local:IssueView">
+                        <Border Style="{StaticResource CardStyle}" Padding="16,12">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ContentControl Content="{x:Bind Issue}" ContentTemplateSelector="{StaticResource SeverityIconSelector}"
+                                                VerticalAlignment="Top" Margin="0,2,0,0" IsTabStop="False" />
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock Text="{x:Bind Issue.Message}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"
+                                               IsTextSelectionEnabled="True" />
+                                    <TextBlock Text="{x:Bind Explanation}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Text="{x:Bind Details}" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" IsTextSelectionEnabled="True" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Decoder picked by WIC -->
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      AutomationProperties.Name="Décodeur utilisé par Windows pour chaque extension">
+                <Expander.Header>
+                    <StackPanel Padding="0,10" Spacing="2">
+                        <TextBlock Text="Décodeur utilisé par Windows" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="Pour chaque extension connue d'WICKit, le programme que Windows utilise vraiment pour l'ouvrir."
+                                   Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Expander.Header>
+                <ItemsControl x:Name="ChoiceList" IsTabStop="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="local:ChoiceView">
+                            <Grid ColumnSpacing="12" Padding="0,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind Ext}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Grid.Column="1" Text="{x:Bind Choice}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Column="2" Text="{x:Bind Module}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Expander>
+
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      AutomationProperties.Name="Détails techniques">
+                <Expander.Header>
+                    <TextBlock Text="Détails techniques" Style="{StaticResource BodyStrongTextBlockStyle}" Padding="0,10" />
+                </Expander.Header>
+                <StackPanel Spacing="4">
+                    <TextBlock x:Name="RuntimeText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    <TextBlock x:Name="CliText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</Page>
