@@ -37,6 +37,9 @@ namespace
 // A thumbnail item shorter than this on its long side is used only when nothing larger exists.
 constexpr uint32_t kMinThumbnailSide = 256;
 
+// Reduced decoding keeps float sums per output pixel (16 bytes): beyond this the core scales the full frame.
+constexpr uint64_t kMaxReducedPixels = 8'000'000;
+
 // ---------------------------------------------------------------------------------- reader
 
 struct ContextDeleter
@@ -180,6 +183,214 @@ class HeifBackend final : public Backend
     }
     CATCH_RETURN()
 
+    // Reduced decoding (IWICBitmapSourceTransform, CLAUDE.md §7.2) of tiled images (HEIC and AVIF
+    // grids, "iloc"-tiled images): the tiles are decoded one at a time (heif_image_handle_decode_image_tile)
+    // and averaged straight into the small output, so the full-size RGBA frame (4 bytes per pixel, 8 for
+    // HDR) is never allocated and not converted. Every tile still has to be decoded: AV1 and HEVC have
+    // no way to decode a smaller picture, so a reduced size never skips pixels, only memory and the
+    // full-size conversion. Images made of a single coded picture: E_NOTIMPL (the core decodes them
+    // fully); thumbnail items are used by the core before this is called (embeddedImage).
+    HRESULT decodeReduced(StreamReader& stream, uint32_t index, uint32_t minWidth, uint32_t minHeight,
+                          ImageBuffer& out) noexcept override
+    try
+    {
+        RETURN_HR_IF(WINCODEC_ERR_FRAMEMISSING, index != 0);
+        RETURN_HR_IF(WINCODEC_ERR_NOTINITIALIZED, !m_handle);
+        m_stream = &stream;
+        heif_image_tiling tiling{};
+        if (heif_image_handle_get_image_tiling(m_handle.get(), 1, &tiling).code != heif_error_Ok ||
+            tiling.number_of_extra_dimensions != 0 || tiling.image_width != m_info.width ||
+            tiling.image_height != m_info.height || tiling.num_columns == 0 || tiling.num_rows == 0 ||
+            tiling.tile_width == 0 || tiling.tile_height == 0 ||
+            static_cast<uint64_t>(tiling.num_columns) * tiling.num_rows <= 1)
+        {
+            return E_NOTIMPL;
+        }
+        const uint64_t w = m_info.width;
+        const uint64_t h = m_info.height;
+        const uint64_t needW = std::max<uint64_t>(minWidth, 1);
+        const uint64_t needH = std::max<uint64_t>(minHeight, 1);
+        // Largest integer reduction factor that keeps at least the requested size.
+        uint64_t factor = std::min(w / needW, h / needH);
+        while (factor >= 2 && (((w + factor - 1) / factor) < needW || ((h + factor - 1) / factor) < needH))
+        {
+            --factor;
+        }
+        if (factor < 2)
+        {
+            return E_NOTIMPL;
+        }
+        factor = std::min<uint64_t>(factor, 2048); // keeps the 32-bit block sums below overflow (255 * 2048^2)
+        const auto outW = static_cast<uint32_t>((w + factor - 1) / factor);
+        const auto outH = static_cast<uint32_t>((h + factor - 1) / factor);
+        if (static_cast<uint64_t>(outW) * outH > kMaxReducedPixels)
+        {
+            return E_NOTIMPL;
+        }
+
+        const bool hdr = m_info.nativeFormat == PixelFormat::Rgba16;
+        // Sums per output pixel: premultiplied color (r, g, b) and alpha, as fractions of the full range.
+        // 8-bit opaque images (most photos): integer sums, three channels, no alpha handling.
+        const bool fast = !hdr && !m_info.hasAlpha;
+        std::vector<float> sum(fast ? 0 : static_cast<size_t>(outW) * outH * 4, 0.0f);
+        std::vector<uint32_t> isum(fast ? static_cast<size_t>(outW) * outH * 3 : 0, 0u);
+        std::unique_ptr<heif_decoding_options, OptionsDeleter> options(heif_decoding_options_alloc());
+        RETURN_IF_NULL_ALLOC(options.get());
+        options->strict_decoding = 1;
+        const bool hasAlpha = m_info.hasAlpha;
+        for (uint32_t ty = 0; ty < tiling.num_rows; ++ty)
+        {
+            for (uint32_t tx = 0; tx < tiling.num_columns; ++tx)
+            {
+                heif_image* raw = nullptr;
+                const heif_error err = heif_image_handle_decode_image_tile(
+                    m_handle.get(), &raw, heif_colorspace_RGB,
+                    hdr ? heif_chroma_interleaved_RRGGBBAA_LE : heif_chroma_interleaved_RGBA, options.get(), tx, ty);
+                std::unique_ptr<heif_image, ImageDeleter> tile(raw);
+                RETURN_HR_IF(WINCODEC_ERR_COMPONENTNOTFOUND,
+                             err.code == heif_error_Unsupported_feature && err.subcode == heif_suberror_Unsupported_codec);
+                RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, err.code != heif_error_Ok || !tile);
+                const int tw = heif_image_get_width(tile.get(), heif_channel_interleaved);
+                const int th = heif_image_get_height(tile.get(), heif_channel_interleaved);
+                size_t stride = 0;
+                const uint8_t* src = heif_image_get_plane_readonly2(tile.get(), heif_channel_interleaved, &stride);
+                RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, src == nullptr || tw <= 0 || th <= 0);
+                RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, stride < static_cast<size_t>(tw) * (hdr ? 8 : 4));
+                float scale = 1.0f / 255.0f;
+                if (hdr)
+                {
+                    const int range = heif_image_get_bits_per_pixel_range(tile.get(), heif_channel_interleaved);
+                    RETURN_HR_IF(WINCODEC_ERR_BADIMAGE, range < 1 || range > 16);
+                    scale = 1.0f / static_cast<float>((1u << range) - 1);
+                }
+                const bool premultiplied = hasAlpha && heif_image_is_premultiplied_alpha(tile.get()) != 0;
+                // Position of the tile in the (transformed) image; a rotated or cropped grid may start
+                // before the origin.
+                const int64_t x0 = static_cast<int64_t>(tx) * tiling.tile_width - static_cast<int64_t>(tiling.left_offset);
+                const int64_t y0 = static_cast<int64_t>(ty) * tiling.tile_height - static_cast<int64_t>(tiling.top_offset);
+                if (fast)
+                {
+                    const int64_t colBegin = std::max<int64_t>(0, -x0);
+                    const int64_t colEnd = std::min<int64_t>(tw, static_cast<int64_t>(w) - x0);
+                    for (int row = 0; row < th && colBegin < colEnd; ++row)
+                    {
+                        const int64_t y = y0 + row;
+                        if (y < 0 || y >= static_cast<int64_t>(h))
+                        {
+                            continue;
+                        }
+                        const uint8_t* s = src + static_cast<size_t>(row) * stride + static_cast<size_t>(colBegin) * 4;
+                        const auto first = static_cast<uint64_t>(x0 + colBegin);
+                        uint32_t* d = isum.data() + (static_cast<size_t>(static_cast<uint64_t>(y) / factor) * outW +
+                                                     static_cast<size_t>(first / factor)) * 3;
+                        uint64_t rem = first % factor;
+                        for (int64_t col = colBegin; col < colEnd; ++col, s += 4)
+                        {
+                            d[0] += s[0];
+                            d[1] += s[1];
+                            d[2] += s[2];
+                            if (++rem == factor)
+                            {
+                                rem = 0;
+                                d += 3;
+                            }
+                        }
+                    }
+                    continue;
+                }
+                for (int row = 0; row < th; ++row)
+                {
+                    const int64_t y = y0 + row;
+                    if (y < 0 || y >= static_cast<int64_t>(h))
+                    {
+                        continue;
+                    }
+                    const uint8_t* s = src + static_cast<size_t>(row) * stride;
+                    float* drow = sum.data() + static_cast<size_t>(static_cast<uint64_t>(y) / factor) * outW * 4;
+                    for (int col = 0; col < tw; ++col)
+                    {
+                        const int64_t x = x0 + col;
+                        if (x < 0 || x >= static_cast<int64_t>(w))
+                        {
+                            continue;
+                        }
+                        float c[4];
+                        for (int k = 0; k < 4; ++k)
+                        {
+                            c[k] = static_cast<float>(hdr ? (s[(col * 4 + k) * 2] | (s[(col * 4 + k) * 2 + 1] << 8))
+                                                          : s[col * 4 + k]) * scale;
+                        }
+                        const float a = hasAlpha ? std::min(c[3], 1.0f) : 1.0f;
+                        float* d = drow + (static_cast<uint64_t>(x) / factor) * 4;
+                        for (int k = 0; k < 3; ++k)
+                        {
+                            d[k] += premultiplied ? std::min(c[k], a) : std::min(c[k], 1.0f) * a;
+                        }
+                        d[3] += a;
+                    }
+                }
+            }
+        }
+        RETURN_IF_FAILED(out.allocate(outW, outH, m_info.nativeFormat));
+        if (fast)
+        {
+            for (uint32_t y = 0; y < outH; ++y)
+            {
+                const uint64_t blockH = std::min<uint64_t>(factor, h - static_cast<uint64_t>(y) * factor);
+                auto* d = reinterpret_cast<uint8_t*>(out.pixels.data() + static_cast<size_t>(y) * out.stride);
+                for (uint32_t x = 0; x < outW; ++x, d += 4)
+                {
+                    const uint64_t n = std::min<uint64_t>(factor, w - static_cast<uint64_t>(x) * factor) * blockH;
+                    const uint32_t* p = isum.data() + (static_cast<size_t>(y) * outW + x) * 3;
+                    d[0] = static_cast<uint8_t>((p[2] + n / 2) / n);
+                    d[1] = static_cast<uint8_t>((p[1] + n / 2) / n);
+                    d[2] = static_cast<uint8_t>((p[0] + n / 2) / n);
+                    d[3] = 255;
+                }
+            }
+            return S_OK;
+        }
+        const float maxValue = hdr ? 65535.0f : 255.0f;
+        for (uint32_t y = 0; y < outH; ++y)
+        {
+            const uint64_t blockH = std::min<uint64_t>(factor, h - static_cast<uint64_t>(y) * factor);
+            for (uint32_t x = 0; x < outW; ++x)
+            {
+                const uint64_t blockW = std::min<uint64_t>(factor, w - static_cast<uint64_t>(x) * factor);
+                const float* p = sum.data() + (static_cast<size_t>(y) * outW + x) * 4;
+                const float n = static_cast<float>(blockW * blockH);
+                const float alpha = p[3] / n;
+                float rgb[3] = {0, 0, 0};
+                if (p[3] > 0.0f)
+                {
+                    for (int k = 0; k < 3; ++k)
+                    {
+                        rgb[k] = std::clamp(p[k] / p[3], 0.0f, 1.0f); // back to straight alpha
+                    }
+                }
+                const auto q = [&](float v) { return static_cast<uint32_t>(std::clamp(v, 0.0f, 1.0f) * maxValue + 0.5f); };
+                if (hdr)
+                {
+                    auto* d = reinterpret_cast<uint16_t*>(out.pixels.data() + static_cast<size_t>(y) * out.stride) + x * 4;
+                    d[0] = static_cast<uint16_t>(q(rgb[0]));
+                    d[1] = static_cast<uint16_t>(q(rgb[1]));
+                    d[2] = static_cast<uint16_t>(q(rgb[2]));
+                    d[3] = static_cast<uint16_t>(q(alpha));
+                }
+                else
+                {
+                    auto* d = reinterpret_cast<uint8_t*>(out.pixels.data() + static_cast<size_t>(y) * out.stride) + x * 4;
+                    d[0] = static_cast<uint8_t>(q(rgb[2]));
+                    d[1] = static_cast<uint8_t>(q(rgb[1]));
+                    d[2] = static_cast<uint8_t>(q(rgb[0]));
+                    d[3] = static_cast<uint8_t>(q(alpha));
+                }
+            }
+        }
+        return S_OK;
+    }
+    CATCH_RETURN()
+
     // EXIF ("Exif" item: 4-byte offset to the TIFF header first, CLAUDE.md §8) and XMP
     // ("mime" item, application/rdf+xml) attached to the primary image. libheif applies the
     // orientation (irot/imir), so the core reports orientation 1.
@@ -255,6 +466,9 @@ class HeifBackend final : public Backend
     {
         std::unique_ptr<heif_decoding_options, OptionsDeleter> options(heif_decoding_options_alloc());
         RETURN_IF_NULL_ALLOC(options.get());
+        // A grid with a missing or broken tile is an error, not an image with a gray hole (libheif's
+        // default is to decode what it can): same rule as the other modules, no partial images.
+        options->strict_decoding = 1;
         heif_image* raw = nullptr;
         const heif_error err = heif_decode_image(handle, &raw, heif_colorspace_RGB,
                                                  hdr ? heif_chroma_interleaved_RRGGBBAA_LE : heif_chroma_interleaved_RGBA,

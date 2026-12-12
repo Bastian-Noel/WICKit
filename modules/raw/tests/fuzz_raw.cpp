@@ -11,6 +11,8 @@
 #include <wil/com.h>
 
 #include "raw/backends.h"
+#include "raw/container_meta.h"
+#include "omni/core/exif.h"
 
 namespace
 {
@@ -43,6 +45,16 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     if (FAILED(reader.init(stream.get())))
     {
         return 0;
+    }
+    // CR3 / RAF container parsers, reached without LibRaw accepting the file first; the result goes
+    // through the core's rebuild like a WicFrame would do.
+    {
+        omni::Backend::Metadata metadata;
+        if (omni::raw::readContainerMetadata(reader, metadata) == S_OK)
+        {
+            std::vector<std::byte> block;
+            (void)omni::exif::rebuild(metadata.exif, {true, metadata.xmp}, block);
+        }
     }
     auto backend = omni::raw::createAnyRawBackend();
     if (FAILED(backend->open(reader)))

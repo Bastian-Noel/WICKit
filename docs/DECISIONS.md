@@ -605,3 +605,18 @@ Décision :
 - Enregistrement seulement sur demande (`install --icons`, réglage de l'app), jamais par défaut ; une icône n'est fournie que si Windows n'en affiche aucune et si l'extension n'a pas de programme associé ; état et sauvegardes dans `install.json` (`icons`, propriétaire `@icons`), restitution identique.
 Alternatives écartées : icônes générées par script (remplacées par les logos) ; DLL de ressources ; `SystemFileAssociations` (non documenté) ; remplacer l'association par défaut d'un programme sans icône (ce serait voler l'ouverture des fichiers).
 Conséquences : à vérifier dans le Bac à sable (voir `docs/MANUAL_TESTS.md`) : rendu réel dans l'Explorateur (tailles, thème sombre), `SHChangeNotify` sans redémarrage, cas d'une extension déjà associée.
+
+## 2026-12-12 — HEIF/AVIF : réduction par tuiles sans gain de temps ; métadonnées CR3 et RAF lues par nos analyseurs
+Contexte : décision de l'utilisateur du même jour : pour la réduction rapide (`IWICBitmapSourceTransform`) et les métadonnées, il ne
+reste que HEIF/AVIF (réduction) et CR3/RAF (EXIF/XMP du volet Détails) ; les autres formats sont laissés.
+Décision :
+- HEIF/AVIF : `decodeReduced` pour les images en tuiles seulement (décodage tuile par tuile, moyenne par blocs entiers dans l'image
+  réduite) ; E_NOTIMPL pour une image d'un seul tenant. Mesuré : pas de gain de temps (AV1/HEVC n'ont pas de décodage partiel
+  ni à échelle réduite, toutes les tuiles sont décodées) ; gain de mémoire seulement. Gardé pour cette raison, documenté sans
+  l'embellir (`docs/notes/heif.md`). Au passage `strict_decoding` activé : une tuile manquante n'est plus remplie en gris.
+- CR3 : boîtes `CMT1` / `CMT2` / `CMT4` (IFD0, Exif, GPS) et `uuid` XMP lues par un analyseur maison ; RAF : APP1 du JPEG intégré. Pas
+  de passage par LibRaw (il ne donne pas les structures EXIF brutes de façon exploitable par le core). Analyseurs bornés, couverts par `fuzz_raw`.
+Alternatives écartées : simuler une réduction en décodant tout puis en moyennant (aucune économie) ; décoder les tuiles en parallèle
+(sûreté de libheif non garantie) ; métadonnées via les champs de LibRaw (incomplètes : pas de GPS, d'XMP ni des balises brutes).
+Conséquences : la miniature d'un HEIC/AVIF reste rapide grâce à l'élément `thmb` ; sans lui, une grille coûte autant qu'avant.
+

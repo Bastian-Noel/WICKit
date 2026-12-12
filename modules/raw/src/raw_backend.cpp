@@ -34,6 +34,7 @@
 #include "omni/core/exif.h"
 #include "libraw_stream.h"
 #include "raw/backends.h"
+#include "raw/container_meta.h"
 
 namespace omni::raw
 {
@@ -259,10 +260,16 @@ class RawBackend final : public Backend
     }
 
     // EXIF of TIFF-based RAW files (CR2, NEF, ARW, DNG, ORF, PEF, RW2...): the file itself is the
-    // TIFF structure. CR3, RAF and others: not read yet (docs/notes/hdr.md).
+    // TIFF structure. CR3 (ISO BMFF, CMT1..CMT4 boxes + XMP uuid box) and RAF (Fuji header + embedded
+    // JPEG): container_meta.cpp. Others (CRW, MRW, X3F...): not read.
     HRESULT metadata(StreamReader& stream, Metadata& out) noexcept override
     try
     {
+        out = {};
+        if (readContainerMetadata(stream, out) == S_OK)
+        {
+            return S_OK;
+        }
         out = {};
         std::vector<std::byte> header;
         RETURN_IF_FAILED(stream.readHeader(8, header));

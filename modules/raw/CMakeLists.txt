@@ -7,6 +7,7 @@ find_package(libraw CONFIG REQUIRED)
 set(OMNI_RAW_CORPUS "${OMNI_WORKSPACE}/donnees/corpus/raw" CACHE PATH "Camera RAW samples for the img_raw tests")
 
 add_library(omni_raw_backends STATIC
+    src/container_meta.cpp
     src/libraw_stream.cpp
     src/raw_backend.cpp
 )

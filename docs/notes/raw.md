@@ -109,12 +109,8 @@ WIC choisit le décodeur par motif, pas par extension, donc c'est le comportemen
 
 ## 4. Fonctions non prises en charge (`E_NOTIMPL` / `WINCODEC_ERR_*`)
 
-- Métadonnées (EXIF, XMP, `IWICMetadataBlockReader`, `GetMetadataQueryReader`) : `WINCODEC_ERR_UNSUPPORTEDOPERATION`
-  (limite du `WicDecoder` de `core`, comme les autres modules). LibRaw expose la structure TIFF et
-  les décalages EXIF : à brancher quand `core` aura les métadonnées (§8 de `CLAUDE.md`).
-- `IWICBitmapSourceTransform` (décodage réduit `half_size`, prioritaire pour l'Explorateur) : absent de `core`.
-  Pour un RAW, `half_size` diviserait le temps de développement par ~4 : à faire en même temps que
-  l'interface dans `core`.
+- Métadonnées : voir §9 (EXIF/XMP exposés par le core ; formats TIFF, CR3 et RAF lus ; CRW, MRW, X3F non lus).
+- `IWICBitmapSourceTransform` : fait (`decodeReduced`, `half_size` de LibRaw quand la moitié suffit ; sinon le core réduit l'image complète).
 - Profil ICC : aucun (sortie sRGB).
 - **DNG avec perte** (compression JPEG « lossy DNG ») : non pris en charge, le port vcpkg est compilé sans
   la fonction `dng-lossy` (pas de libjpeg dans LibRaw) ; **DNG 1.7 JPEG XL** : non pris en charge
@@ -235,3 +231,22 @@ Corpus de test (non distribué) : fichiers raw.pixls.us sous CC0 1.0.
    toutes les extensions RAW seraient cochées.
 7. Le fichier raw.pixls.us « Samsung SM-G973U » (`.dng`) est en réalité un JPEG JFIF : à signaler à
    raw.pixls.us ? Gardé comme cas négatif.
+
+## 9. Métadonnées EXIF / XMP (2026-12-12)
+
+Exposées par le core (`Backend::metadata`, `IWICMetadataBlockReader` et lecteur de requêtes : `/ifd/...`, `/ifd/exif/...`,
+`/ifd/{ushort=34853}` pour le GPS, XMP en balise 700), orientation annoncée **1** (l'image est déjà tournée).
+- **Formats TIFF** (CR2, NEF, ARW, DNG, ORF, PEF, RW2…) : le fichier est la structure TIFF (`exif::rebuild`).
+- **CR3** (`modules/raw/src/container_meta.cpp`) : ISO BMFF, `ftyp` de marque `crx ` ; `moov` → boîte `uuid`
+  `85C0B687-820F-11E0-8111-F4CE462B6A48` → `CMT1` (IFD0 : marque, modèle, date, artiste…), `CMT2` (IFD Exif : exposition,
+  ouverture, ISO, focale, objectif…), `CMT4` (IFD GPS) ; `CMT3` (note de fabricant Canon) non lue. XMP : boîte `uuid`
+  `BE7ACFCB-97A9-42E8-9C71-999491E3AFAC` de premier niveau. Les IFD sont recopiés dans un `exif::Builder` (valeurs
+  re-encodées en little-endian) ; pointeurs de sous-IFD, données d'image et note de fabricant ne sont pas copiés.
+- **RAF** : en-tête `FUJIFILMCCD-RAW ` ; décalage et longueur (big-endian, 0x54 et 0x58) du JPEG intégré ; segments
+  APP1 du JPEG : `Exif\0\0` + TIFF (reconstruit par `exif::rebuild`), ou paquet XMP s'il y en a un.
+- Bornes (fichiers non fiables) : 256 boîtes par niveau, CMTn ≤ 256 Kio, XMP ≤ 4 Mio, 512 entrées par IFD, valeurs ≤ 8 Kio,
+  64 segments JPEG, tous les décalages et tailles comparés à la taille du flux ; une erreur donne « pas de métadonnées »
+  (`S_FALSE`), jamais un échec du décodage. Le harnais `fuzz_raw` appelle `readContainerMetadata` sur chaque entrée,
+  sans attendre que LibRaw accepte le fichier.
+- Test : `raw.e2e` (valeurs vérifiées sur `canon_eosr6.cr3` et `fujifilm_s5000.raf` : marque, modèle, date, ISO, exposition,
+  focale, objectif, GPS, XMP, orientation 1).

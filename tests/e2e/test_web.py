@@ -9,6 +9,8 @@ writes a PNG that must match:
     "tolerance" of the decoder Windows itself uses when it has one that works.
 When Windows has its own decoder for the format (WebP, JPEG XL on Windows 11), every file is also
 compared with it, which checks the generator as well. Corrupt and truncated files must fail cleanly.
+Tiled images ("tiled": true: HEIC / AVIF grids) are also decoded reduced through IWICBitmapSourceTransform
+(omniprobe --size): the size must be the one asked and the pixels close to the source averaged by blocks.
 The container thumbnail size is checked when the manifest gives one ("thumbnail": "WxH").
 Files also seed the fuzz corpora (<work>/fuzz_<format>).
 
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tomllib
@@ -56,6 +59,19 @@ def max_diff(a, b, ignore_transparent_rgb=False):
                 channels = (3,)  # RGB under alpha 0 is not visible: decoders may differ
             worst = max(worst, *(abs(pa[c] - pb[c]) for c in channels))
     return worst
+
+
+def box_average(rows, factor):
+    """Source rows reduced by averaging factor x factor blocks (partial blocks at the edges)."""
+    out = []
+    for y0 in range(0, len(rows), factor):
+        band = rows[y0:y0 + factor]
+        line = []
+        for x0 in range(0, len(rows[0]), factor):
+            block = [px for row in band for px in row[x0:x0 + factor]]
+            line.append(tuple(round(sum(px[c] for px in block) / len(block)) for c in range(4)))
+        out.append(line)
+    return out
 
 
 def bad_cases(samples: Path, manifest) -> list[tuple[str, str, bytes]]:
@@ -123,6 +139,30 @@ def main() -> int:
         print(res.stdout + res.stderr)
         return res
 
+    def check_reduced(src: Path, fmt: str, case, work: Path) -> None:
+        name = case["name"]
+        width, height = case["size"]
+        for side, factor in ((128, 4), (100, None)):
+            out = work / f"{name}.reduced{side}.png"
+            out.unlink(missing_ok=True)
+            res = subprocess.run([str(exe), str(src), "--dll", str(dll), "--clsid", clsid[fmt], "--size", str(side),
+                                  "--out", str(out)], capture_output=True, text=True, encoding="utf-8", timeout=120)
+            print(f"$ omniprobe {name} --size {side} -> exit {res.returncode}")
+            print(res.stdout + res.stderr)
+            expect(res.returncode == 0, f"{name}: --size {side} exit 0")
+            want_w, want_h = side, round(height * side / width)
+            m = re.search(r"reduced\s+:\s+(\d+)x(\d+) .*through IWICBitmapSourceTransform", res.stdout)
+            expect(m is not None and (int(m.group(1)), int(m.group(2))) == (want_w, want_h),
+                   f"{name}: reduced size {m.groups() if m else None}, expected {(want_w, want_h)}")
+            if not out.exists():
+                expect(False, f"{name}: reduced PNG written ({side})")
+                continue
+            w, h, _, rows = read_png(out)
+            expect((w, h) == (want_w, want_h), f"{name}: reduced PNG is {w}x{h}, expected {want_w}x{want_h}")
+            if factor:
+                d = max_diff(rows, box_average(case["source"], factor))
+                expect(d is not None and d <= 40, f"{name}: reduced pixels close to the source blocks (max diff {d})")
+
     system_decoders: dict[str, bool] = {}
     for case in manifest["cases"]:
         name, fmt, depth = case["name"], case["format"], case["depth"]
@@ -169,6 +209,9 @@ def main() -> int:
                 limit = case["source_tolerance"]
                 d = max_diff(rows, case["source"], ignore_transparent_rgb=True)
                 expect(d is not None and d <= limit, f"{name}: close to the source pixels (max diff {d}, limit {limit})")
+
+            if index == 0 and case.get("tiled"):
+                check_reduced(src, fmt, case, work)
 
             # Same frame through the decoder Windows picks (not ours: the DLL is not registered).
             sys_out = work / f"{name}.{index}.system.png"

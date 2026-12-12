@@ -42,6 +42,37 @@ FUZZ_SEED_BYTES = 64 * 1024
 # samsung_smg973u.dng is a JFIF JPEG named .dng on raw.pixls.us.
 UNSUPPORTED = {"samsung_smg973u.dng"}
 
+# EXIF / XMP read from the containers that are not TIFF files (CR3: CMT1/2/4 boxes + XMP uuid box, RAF:
+# embedded JPEG), as dumped by `omniprobe --metadata`. Rationals are shown packed (denominator << 32 | numerator):
+# 17179869185 = 1/4 s, 4294967321 = 25/1, 4294967496 = 200/1 (focal length), 29205777612810 = 10/6800 s (1/680).
+# The orientation is reported as 1: the developed image is already turned.
+EXPECTED_METADATA = {
+    "canon_eosr6.cr3": [
+        "/ifd/{ushort=271} = Canon",
+        "/ifd/{ushort=272} = Canon EOS R6",
+        "/ifd/{ushort=274} = 1",
+        "/ifd/{ushort=306} = 2021:05:12 12:21:21",
+        "/ifd/{ushort=315} = Johannes Kimmel",
+        "/ifd/{ushort=34665}/{ushort=33434} = 17179869185",
+        "/ifd/{ushort=34665}/{ushort=33437} = 4294967321",
+        "/ifd/{ushort=34665}/{ushort=34855} = 100",
+        "/ifd/{ushort=34665}/{ushort=36867} = 2021:05:12 12:21:21",
+        "/ifd/{ushort=34665}/{ushort=37386} = 4294967496",
+        "/ifd/{ushort=34665}/{ushort=42036} = RF70-200mm F2.8 L IS USM",
+        "/ifd/{ushort=34853}/{ushort=0} = 2; 3; 0; 0",  # GPS (CMT4)
+        "/ifd/{ushort=700}/xmp:Rating = 0",             # XMP uuid box
+    ],
+    "fujifilm_s5000.raf": [
+        "/ifd/{ushort=271} = FUJIFILM",
+        "/ifd/{ushort=272} = FinePix S5000",
+        "/ifd/{ushort=274} = 1",
+        "/ifd/{ushort=306} = 2007:09:12 03:59:21",
+        "/ifd/{ushort=34665}/{ushort=33434} = 29205777612810",
+        "/ifd/{ushort=34665}/{ushort=34855} = 200",
+        "/ifd/{ushort=34665}/{ushort=36867} = 2007:09:12 03:59:21",
+    ],
+}
+
 failures: list[str] = []
 _failures_lock = threading.Lock()
 # Per-thread log of the sample being checked (None on the main thread: print directly).
@@ -167,6 +198,16 @@ def main() -> int:
             res = probe(src, fmt, work / (name + ".png"))
             expect(res.returncode == 2, f"{name}: unsupported by LibRaw, fails cleanly with exit 2")
             return 0
+
+        if name in EXPECTED_METADATA:
+            meta = subprocess.run([str(exe), str(src), "--dll", str(dll), "--clsid", fmt["clsid"], "--metadata"],
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+            say(f"$ omniprobe {name} --metadata -> exit {meta.returncode}")
+            lines = {line.strip() for line in meta.stdout.splitlines()}
+            for want in EXPECTED_METADATA[name]:
+                expect(want in lines or want + " " in {ln[: len(want) + 1] for ln in lines},
+                       f"{name}: metadata {want!r}")
+            expect("/ifd/{ushort=274} = 1" in lines, f"{name}: orientation reported as 1")
 
         variants = [(src, None)]
         for orientation in (6, 8):

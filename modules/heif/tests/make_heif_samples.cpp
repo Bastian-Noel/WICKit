@@ -137,7 +137,7 @@ struct Options
     const std::vector<uint8_t>* icc = nullptr;
 };
 
-std::vector<uint8_t> encode(const Picture& p, const Options& o)
+avifImage* makeAvifImage(const Picture& p, const Options& o)
 {
     avifImage* image = avifImageCreate(p.width, p.height, o.bits, o.yuv);
     check(image != nullptr, "avifImageCreate");
@@ -182,6 +182,13 @@ std::vector<uint8_t> encode(const Picture& p, const Options& o)
         }
     }
     checkAvif(avifImageRGBToYUV(image, &rgb), "avifImageRGBToYUV");
+    avifRGBImageFreePixels(&rgb);
+    return image;
+}
+
+std::vector<uint8_t> encode(const Picture& p, const Options& o)
+{
+    avifImage* image = makeAvifImage(p, o);
 
     avifEncoder* encoder = avifEncoderCreate();
     check(encoder != nullptr, "avifEncoderCreate");
@@ -195,9 +202,55 @@ std::vector<uint8_t> encode(const Picture& p, const Options& o)
     std::vector<uint8_t> bytes(out.data, out.data + out.size);
     avifRWDataFree(&out);
     avifEncoderDestroy(encoder);
-    avifRGBImageFreePixels(&rgb);
     avifImageDestroy(image);
     checkAvif(r, "avifEncoderWrite");
+    return bytes;
+}
+
+// Picture cut into a grid of tileSide x tileSide cells (the size must be a multiple of it), lossy 4:2:0.
+Picture subPicture(const Picture& p, uint32_t x0, uint32_t y0, uint32_t w, uint32_t h)
+{
+    return makePicture(w, h, [&](uint32_t x, uint32_t y) { return p.rows[y0 + y][x0 + x]; });
+}
+
+std::vector<uint8_t> encodeAvifGrid(const Picture& p, uint32_t tileSide, int quality)
+{
+    check(p.width % tileSide == 0 && p.height % tileSide == 0, "grid size");
+    Options o;
+    o.lossless = false;
+    o.yuv = AVIF_PIXEL_FORMAT_YUV420;
+    o.alpha = false;
+    o.quality = quality;
+    const uint32_t cols = p.width / tileSide;
+    const uint32_t rows = p.height / tileSide;
+    std::vector<avifImage*> cells;
+    for (uint32_t r = 0; r < rows; ++r)
+    {
+        for (uint32_t c = 0; c < cols; ++c)
+        {
+            cells.push_back(makeAvifImage(subPicture(p, c * tileSide, r * tileSide, tileSide, tileSide), o));
+        }
+    }
+    avifEncoder* encoder = avifEncoderCreate();
+    check(encoder != nullptr, "avifEncoderCreate");
+    encoder->codecChoice = AVIF_CODEC_CHOICE_AOM;
+    encoder->speed = 9;
+    encoder->maxThreads = 4;
+    encoder->quality = quality;
+    avifResult r = avifEncoderAddImageGrid(encoder, cols, rows, cells.data(), AVIF_ADD_IMAGE_FLAG_SINGLE);
+    avifRWData out = AVIF_DATA_EMPTY;
+    if (r == AVIF_RESULT_OK)
+    {
+        r = avifEncoderFinish(encoder, &out);
+    }
+    std::vector<uint8_t> bytes(out.data, out.data + out.size);
+    avifRWDataFree(&out);
+    avifEncoderDestroy(encoder);
+    for (avifImage* cell : cells)
+    {
+        avifImageDestroy(cell);
+    }
+    checkAvif(r, "avifEncoderAddImageGrid / Finish");
     return bytes;
 }
 
@@ -228,7 +281,7 @@ struct HeicOptions
     int quality = 60;
 };
 
-std::vector<uint8_t> encodeHeic(const Picture& p, const HeicOptions& o)
+heif_image* makeHeifImage(const Picture& p, const HeicOptions& o)
 {
     const bool deep = o.bits > 8;
     const heif_chroma chroma = o.alpha ? (deep ? heif_chroma_interleaved_RRGGBBAA_LE : heif_chroma_interleaved_RGBA)
@@ -263,6 +316,12 @@ std::vector<uint8_t> encodeHeic(const Picture& p, const HeicOptions& o)
             }
         }
     }
+    return image;
+}
+
+std::vector<uint8_t> encodeHeic(const Picture& p, const HeicOptions& o)
+{
+    heif_image* image = makeHeifImage(p, o);
 
     heif_context* ctx = heif_context_alloc();
     heif_encoder* encoder = nullptr;
@@ -303,6 +362,52 @@ std::vector<uint8_t> encodeHeic(const Picture& p, const HeicOptions& o)
     return bytes;
 }
 
+std::vector<uint8_t> encodeHeicGrid(const Picture& p, uint32_t tileSide, int quality)
+{
+    check(p.width % tileSide == 0 && p.height % tileSide == 0, "grid size");
+    HeicOptions o;
+    o.lossless = false;
+    o.alpha = false;
+    const uint32_t cols = p.width / tileSide;
+    const uint32_t rows = p.height / tileSide;
+    std::vector<heif_image*> tiles;
+    for (uint32_t r = 0; r < rows; ++r)
+    {
+        for (uint32_t c = 0; c < cols; ++c)
+        {
+            tiles.push_back(makeHeifImage(subPicture(p, c * tileSide, r * tileSide, tileSide, tileSide), o));
+        }
+    }
+    heif_context* ctx = heif_context_alloc();
+    heif_encoder* encoder = nullptr;
+    checkHeif(heif_context_get_encoder_for_format(ctx, heif_compression_HEVC, &encoder), "x265 encoder");
+    checkHeif(heif_encoder_set_lossy_quality(encoder, quality), "heif_encoder_set_lossy_quality");
+    heif_encoding_options* options = heif_encoding_options_alloc();
+    heif_image_handle* handle = nullptr;
+    checkHeif(heif_context_encode_grid(ctx, tiles.data(), static_cast<uint16_t>(cols), static_cast<uint16_t>(rows), encoder,
+                                       options, &handle),
+              "heif_context_encode_grid");
+    std::vector<uint8_t> bytes;
+    heif_writer writer{};
+    writer.writer_api_version = 1;
+    writer.write = [](heif_context*, const void* data, size_t size, void* user) -> heif_error {
+        auto* out = static_cast<std::vector<uint8_t>*>(user);
+        const auto* b = static_cast<const uint8_t*>(data);
+        out->insert(out->end(), b, b + size);
+        return heif_error{heif_error_Ok, heif_suberror_Unspecified, "ok"};
+    };
+    checkHeif(heif_context_write(ctx, &writer, &bytes), "heif_context_write");
+    heif_image_handle_release(handle);
+    heif_encoding_options_free(options);
+    heif_encoder_release(encoder);
+    heif_context_free(ctx);
+    for (heif_image* t : tiles)
+    {
+        heif_image_release(t);
+    }
+    return bytes;
+}
+
 // The 3x2 picture of the other tests: every alpha level, including fully transparent.
 const Picture kPic = makePicture(3, 2, [](uint32_t x, uint32_t y) {
     static const std::array<uint32_t, 4> px[2][3] = {
@@ -337,13 +442,30 @@ Picture gradient(uint32_t w, uint32_t h)
 int main(int argc, char** argv)
 try
 {
-    if (argc != 3)
+    const bool big = argc == 4 && std::string(argv[3]) == "--big";
+    if (argc != 3 && !big)
     {
-        std::fputs("usage: make_heif_samples <out dir> <icc profile>\n", stderr);
+        std::fputs("usage: make_heif_samples <out dir> <icc profile> [--big]\n", stderr);
         return 2;
     }
     const fs::path out = argv[1];
     fs::create_directories(out);
+    if (big)
+    {
+        // Timing samples (not used by the tests): 4096 x 3072, 512 px tiles, a textured gradient.
+        const Picture g = makePicture(4096, 3072, [](uint32_t x, uint32_t y) {
+            const uint32_t n = (x * 2654435761u ^ y * 40503u) >> 27; // 0..31 of noise
+            return std::array<uint32_t, 4>{(40 + 175 * x / 4095 + n) & 255, (40 + 175 * y / 3071 + n) & 255,
+                                           (215 - 175 * x / 4095 + n) & 255, 255};
+        });
+        writeFile(out / "big_grid.avif", encodeAvifGrid(g, 512, 60));
+        checkHeif(heif_init(nullptr), "heif_init");
+        loadX265Plugin();
+        writeFile(out / "big_grid.heic", encodeHeicGrid(g, 512, 60));
+        heif_deinit();
+        std::printf("big samples written to %s\n", out.string().c_str());
+        return 0;
+    }
     const auto icc = readFile(argv[2]);
     json cases = json::array();
 
@@ -420,6 +542,15 @@ try
             {{"size", {32, 24}}, {"tolerance", 16}, {"source", rowsJson(g)}, {"source_tolerance", 24}});
     }
 
+    {
+        const Picture g = makePicture(512, 384, [](uint32_t x, uint32_t y) {
+            const uint32_t tint = 16 * ((x / 128 + y / 128) % 2); // checkerboard of tiles: a swapped tile shows
+            return std::array<uint32_t, 4>{40 + 175 * x / 511, 40 + 175 * y / 383, 200 - 175 * x / 511 + tint, 255};
+        });
+        add("grid.avif", encodeAvifGrid(g, 128, 80), {}, 8,
+            {{"size", {512, 384}}, {"tolerance", 32}, {"source", rowsJson(g)}, {"source_tolerance", 40}, {"tiled", true}});
+    }
+
     // HEIC (HEVC through x265).
     checkHeif(heif_init(nullptr), "heif_init");
     loadX265Plugin();
@@ -440,6 +571,16 @@ try
         // FFmpeg (mean 2.7, max 12): its 4:2:0 upsampling differs, hence 24 between them.
         add("lossy.heic", encodeHeic(g, o), {}, 8,
             {{"size", {32, 24}}, {"tolerance", 24}, {"source", rowsJson(g)}, {"source_tolerance", 24}});
+    }
+    // Tiled images (grids of 128 px tiles, 4 x 3): the reduced decoding works tile by tile. A smooth gradient
+    // (little chroma loss) with a checkerboard of tinted tiles, so that a misplaced tile shows up.
+    {
+        const Picture g = makePicture(512, 384, [](uint32_t x, uint32_t y) {
+            const uint32_t tint = 16 * ((x / 128 + y / 128) % 2); // checkerboard of tiles: a swapped tile shows
+            return std::array<uint32_t, 4>{40 + 175 * x / 511, 40 + 175 * y / 383, 200 - 175 * x / 511 + tint, 255};
+        });
+        add("grid.heic", encodeHeicGrid(g, 128, 80), {}, 8,
+            {{"size", {512, 384}}, {"tolerance", 32}, {"source", rowsJson(g)}, {"source_tolerance", 40}, {"tiled", true}});
     }
     heif_deinit();
 
