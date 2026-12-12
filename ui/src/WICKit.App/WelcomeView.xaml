@@ -26,7 +26,7 @@
                 <StackPanel x:Name="WelcomeStep" Spacing="16">
                     <FontIcon Glyph="&#xE91B;" FontSize="56" HorizontalAlignment="Left"
                               Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
-                    <TextBlock Text="{local:Loc Key=Welcome_BienvenueDansWickit}" Style="{StaticResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+                    <TextBlock AutomationProperties.AutomationId="WelcomeTitle" Text="{local:Loc Key=Welcome_BienvenueDansWickit}" Style="{StaticResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
                     <TextBlock TextWrapping="Wrap" Style="{StaticResource BodyLargeTextBlockStyle}"
                                Text="{local:Loc Key=Welcome_WickitApprendAWindows}" />
                     <TextBlock TextWrapping="Wrap" Style="{StaticResource BodyLargeTextBlockStyle}"

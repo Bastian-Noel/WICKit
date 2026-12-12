@@ -97,7 +97,8 @@ try {
         Start-Sleep -Seconds 1; $first.Refresh()
         if ($first.MainWindowHandle -ne 0) {
             $w = [System.Windows.Automation.AutomationElement]::FromHandle($first.MainWindowHandle)
-            $c = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, 'Bienvenue dans WICKit')
+            # By AutomationId: the title is translated (the Sandbox runs in the Windows language, often English).
+            $c = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'WelcomeTitle')
             $seen = $null -ne $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $c)
         }
     } until ($seen -or $first.HasExited -or (Get-Date) -gt $deadline)
