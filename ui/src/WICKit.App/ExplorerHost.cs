@@ -2,70 +2,66 @@ using System.Runtime.InteropServices;
 
 namespace WICKit.App;
 
-/// <summary>Hosts the shell's own folder view (IExplorerBrowser) as a child window of the main window, so the
-/// thumbnails shown are exactly the ones Explorer shows (WIC decoders and thumbnail cache included).
-/// Classic COM interop (the app is not trimmed). GUIDs and vtable order checked against the Windows SDK
-/// headers ShObjIdl.h / ShObjIdl_core.h (10.0.26100.0), see docs/notes/ui.md.</summary>
+/// <summary>The shell's own folder view (IExplorerBrowser) in a dedicated top-level window, so the thumbnails shown are
+/// exactly the ones Explorer shows (WIC decoders and thumbnail cache included). A view cannot be embedded in the
+/// WinUI 3 window: its XAML content is composed over every child window, and parenting the view to the XAML island makes
+/// WinUI fail fast. The window is plain Win32 (no XAML), owned by the main window, and resizes its view itself.
+/// Classic COM interop (the app is not trimmed). GUIDs and vtable order checked against the Windows SDK headers
+/// ShObjIdl.h / ShObjIdl_core.h (10.0.26100.0), see docs/notes/ui.md.</summary>
 internal sealed class ExplorerHost : IDisposable
 {
     // ShObjIdl.h: class DECLSPEC_UUID("71f96385-ddd6-48d3-a0c1-ae06e8b055fb") ExplorerBrowser (CLSID_ExplorerBrowser)
     private static readonly Guid ClsidExplorerBrowser = new("71f96385-ddd6-48d3-a0c1-ae06e8b055fb");
 
     private const uint FvmThumbnail = 5;        // FOLDERVIEWMODE FVM_THUMBNAIL
-    private const uint FwfNone = 0;             // FOLDERFLAGS FWF_NONE
+    // FOLDERFLAGS: no column header strip and no grouping in the thumbnail view (it showed Explorer's sort header
+    // "Nom, Date, Type…"), selection kept when the view loses focus, and the user's own saved Explorer view state
+    // for this folder ignored (it gave an odd sort order).
+    private const uint FwfNoGrouping = 0x100000, FwfNoHeaderInAllViews = 0x1000000, FwfShowSelAlways = 0x2000,
+        FwfNoBrowserViewState = 0x10000000;
+    private const uint FwfPreview = FwfNoGrouping | FwfNoHeaderInAllViews | FwfShowSelAlways | FwfNoBrowserViewState;
     private const uint EboAlwaysNavigate = 0x4, EboNoTravelLog = 0x8, EboNoBorder = 0x40;
 
+    private const string ClassName = "WICKit.PreviewWindow";
+    private const uint WsOverlappedWindow = 0x00CF0000, WsVisible = 0x10000000, WsClipChildren = 0x02000000;
+    private const uint WmDestroy = 0x2, WmSize = 0x5, WmClose = 0x10, WmSettingChange = 0x1A;
+    private const int SwRestore = 9, CwUseDefault = unchecked((int)0x80000000);
+
+    private static WndProc? s_proc;      // kept alive for the window class
+    private static bool s_registered;
+
+    private readonly IntPtr _owner;
+    private IntPtr _hwnd;
     private IExplorerBrowser? _browser;
-    private readonly IntPtr _parent;
+    private bool _dark;
 
-    public ExplorerHost(IntPtr parentWindow) => _parent = parentWindow;
+    public ExplorerHost(IntPtr ownerWindow) => _owner = ownerWindow;
 
-    public bool IsCreated => _browser is not null;
+    public bool IsOpen => _hwnd != IntPtr.Zero;
 
-    /// <summary>Creates the view in <paramref name="bounds"/> (client pixels of the parent window).
-    /// Returns an HRESULT-like error text on failure, null on success.</summary>
-    public string? Create(NativeRect bounds)
+    /// <summary>Raised when the user closes the window.</summary>
+    public event EventHandler? Closed;
+
+    /// <summary>Opens the window on <paramref name="folder"/> (or brings it to the front and navigates again). Returns an
+    /// error text, or null.</summary>
+    public string? Open(string folder, bool dark)
     {
-        if (_browser is not null) return null;
-        IExplorerBrowser? browser = null;
-        try
+        _dark = dark;
+        if (_hwnd == IntPtr.Zero)
         {
-            var type = Type.GetTypeFromCLSID(ClsidExplorerBrowser)
-                       ?? throw new COMException("CLSID_ExplorerBrowser n'est pas enregistré.");
-            browser = (IExplorerBrowser)Activator.CreateInstance(type)!;
-            var settings = new FolderSettings { ViewMode = FvmThumbnail, Flags = FwfNone };
-            // The XAML content of a WinUI 3 window is composed over every child window of the main window, so a
-            // child view stays invisible (the Preview page looked empty). The view lives in a borderless window owned
-            // by the main one, placed over the placeholder and kept in step by Reposition.
-            _clientBounds = bounds;
-            _host = CreateWindowEx(WsExToolWindow | WsExNoActivate, "Static", "", WsPopup | WsVisible | WsClipChildren,
-                0, 0, Math.Max(1, bounds.Width), Math.Max(1, bounds.Height), _parent, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-            if (_host == IntPtr.Zero) throw new COMException("La fenêtre de la vue n'a pas pu être créée.", Marshal.GetHRForLastWin32Error());
-            Reposition();
-            var inner = new NativeRect(0, 0, Math.Max(1, bounds.Width), Math.Max(1, bounds.Height));
-            Check(browser.Initialize(_host, ref inner, ref settings), "Initialize");
-            // No travel log; navigating again to the same folder reloads it (used by "Actualiser").
-            Check(browser.SetOptions(EboAlwaysNavigate | EboNoTravelLog | EboNoBorder), "SetOptions");
-            browser.SetEmptyText("Aucun fichier dans ce dossier.");
-            _browser = browser;
-            return null;
+            var error = CreateWindowAndView();
+            if (error is not null) return error;
         }
-        catch (Exception e) when (e is COMException or InvalidCastException or InvalidOperationException or TypeLoadException)
+        else
         {
-            ReleaseQuietly(browser, destroy: browser is not null);
-            DestroyHost();
-            return e.Message;
+            ShowWindow(_hwnd, SwRestore);
+            SetForegroundWindow(_hwnd);
         }
+        ApplyTheme();
+        return Browse(folder);
     }
 
-    public void SetBounds(NativeRect bounds)
-    {
-        _clientBounds = bounds;
-        Reposition();
-    }
-
-
-    /// <summary>Navigates to a file-system folder. Returns an error text, or null.</summary>
+    /// <summary>Navigates to a file-system folder (reloads it when it is already shown). Returns an error text, or null.</summary>
     public string? Browse(string folder)
     {
         if (_browser is null) return "La vue de l'Explorateur n'est pas créée.";
@@ -75,6 +71,7 @@ internal sealed class ExplorerHost : IDisposable
         try
         {
             hr = _browser.BrowseToIDList(pidl, 0);   // SBSP_ABSOLUTE
+            ApplyTheme();
             return hr == 0 ? null : $"L'Explorateur n'a pas pu ouvrir « {folder} » (0x{hr:X8}).";
         }
         finally
@@ -83,56 +80,144 @@ internal sealed class ExplorerHost : IDisposable
         }
     }
 
-    /// <summary>Destroys the native view (a destroyed IExplorerBrowser cannot be reused: create a new host call).</summary>
-    public void Destroy()
+    public void SetDark(bool dark)
     {
+        _dark = dark;
+        ApplyTheme();
+    }
+
+    private string? CreateWindowAndView()
+    {
+        IExplorerBrowser? browser = null;
+        try
+        {
+            Register();
+            int w = 1100, h = 720, x = CwUseDefault, y = CwUseDefault;
+            if (GetWindowRect(_owner, out var o))   // centred over the main window
+            {
+                w = Math.Min(w, Math.Max(600, o.Right - o.Left - 40));
+                h = Math.Min(h, Math.Max(400, o.Bottom - o.Top - 40));
+                x = o.Left + (o.Right - o.Left - w) / 2;
+                y = o.Top + (o.Bottom - o.Top - h) / 2;
+            }
+            _hwnd = CreateWindowEx(0, ClassName, "Aperçu des exemples - WICKit", WsOverlappedWindow | WsClipChildren,
+                x, y, w, h, _owner, IntPtr.Zero, GetModuleHandle(null), IntPtr.Zero);
+            if (_hwnd == IntPtr.Zero) throw new COMException("La fenêtre d'aperçu n'a pas pu être créée.", Marshal.GetHRForLastWin32Error());
+            var type = Type.GetTypeFromCLSID(ClsidExplorerBrowser)
+                       ?? throw new COMException("CLSID_ExplorerBrowser n'est pas enregistré.");
+            browser = (IExplorerBrowser)Activator.CreateInstance(type)!;
+            GetClientRect(_hwnd, out var client);
+            var bounds = new NativeRect(0, 0, Math.Max(1, client.Right), Math.Max(1, client.Bottom));
+            var settings = new FolderSettings { ViewMode = FvmThumbnail, Flags = FwfPreview };
+            Check(browser.Initialize(_hwnd, ref bounds, ref settings), "Initialize");
+            // No travel log; navigating again to the same folder reloads it (used by "Actualiser").
+            Check(browser.SetOptions(EboAlwaysNavigate | EboNoTravelLog | EboNoBorder), "SetOptions");
+            browser.SetEmptyText("Aucun fichier dans ce dossier.");
+            _browser = browser;
+            Hosts[_hwnd] = this;
+            ShowWindow(_hwnd, SwRestore);
+            SetForegroundWindow(_hwnd);
+            return null;
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException or InvalidOperationException or TypeLoadException)
+        {
+            ReleaseQuietly(browser, destroy: browser is not null);
+            _browser = null;
+            if (_hwnd != IntPtr.Zero) { var h = _hwnd; _hwnd = IntPtr.Zero; DestroyWindow(h); }
+            return e.Message;
+        }
+    }
+
+    private static void Register()
+    {
+        if (s_registered) return;
+        s_proc = WindowProcedure;
+        var wc = new WndClassEx
+        {
+            Size = (uint)Marshal.SizeOf<WndClassEx>(),
+            WndProc = Marshal.GetFunctionPointerForDelegate(s_proc),
+            Instance = GetModuleHandle(null),
+            Cursor = LoadCursor(IntPtr.Zero, (IntPtr)32512),   // IDC_ARROW
+            ClassName = ClassName,
+        };
+        if (RegisterClassEx(ref wc) == 0) throw new COMException("La classe de fenêtre d'aperçu n'a pas pu être enregistrée.", Marshal.GetHRForLastWin32Error());
+        s_registered = true;
+    }
+
+    private static readonly Dictionary<IntPtr, ExplorerHost> Hosts = [];
+
+    private static IntPtr WindowProcedure(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam)
+    {
+        Hosts.TryGetValue(hwnd, out var host);
+        switch (msg)
+        {
+            case WmSize when host?._browser is not null:
+                GetClientRect(hwnd, out var r);
+                host._browser.SetRect(IntPtr.Zero, new NativeRect(0, 0, Math.Max(1, r.Right), Math.Max(1, r.Bottom)));
+                return IntPtr.Zero;
+            case WmClose:
+                host?.Teardown();
+                return IntPtr.Zero;
+            case WmSettingChange:
+                break;
+        }
+        return DefWindowProc(hwnd, msg, wParam, lParam);
+    }
+
+    /// <summary>Destroys the view and the window and tells the page.</summary>
+    private void Teardown()
+    {
+        var h = _hwnd;
+        _hwnd = IntPtr.Zero;
         var b = _browser;
         _browser = null;
         ReleaseQuietly(b, destroy: true);
-        DestroyHost();
+        if (h != IntPtr.Zero)
+        {
+            Hosts.Remove(h);
+            DestroyWindow(h);
+        }
+        Closed?.Invoke(this, EventArgs.Empty);
     }
 
-    private IntPtr _host;
-    private NativeRect _clientBounds;
-
-    /// <summary>Puts the view window over the placeholder: converts the main window's client rectangle to screen
-    /// coordinates (the main window may have moved) and resizes the browser inside. Cheap when nothing changed.</summary>
-    public void Reposition()
+    /// <summary>Closes the window (nothing to do when it is not open).</summary>
+    public void Close()
     {
-        if (_host == IntPtr.Zero) return;
-        var origin = new Point { X = _clientBounds.Left, Y = _clientBounds.Top };
-        if (!ClientToScreen(_parent, ref origin)) return;
-        int w = Math.Max(1, _clientBounds.Width), h = Math.Max(1, _clientBounds.Height);
-        if (GetWindowRect(_host, out var current) && current.Left == origin.X && current.Top == origin.Y
-            && current.Right - current.Left == w && current.Bottom - current.Top == h) return;
-        SetWindowPos(_host, IntPtr.Zero, origin.X, origin.Y, w, h, SwpNoActivate | SwpNoZOrder);
-        _browser?.SetRect(IntPtr.Zero, new NativeRect(0, 0, w, h));
+        if (_hwnd != IntPtr.Zero) Teardown();
     }
 
-    private void DestroyHost()
+    public void Dispose() => Close();
+
+    /// <summary>Dark title bar and dark file list when the app is dark (the shell list is light by default). Best effort: it
+    /// uses the undocumented uxtheme ordinals 133 and 135 that Explorer-style dark mode relies on; if they are missing the
+    /// list simply stays light.</summary>
+    private void ApplyTheme()
     {
-        var h = _host;
-        _host = IntPtr.Zero;
-        if (h != IntPtr.Zero) DestroyWindow(h);
+        if (_hwnd == IntPtr.Zero) return;
+        int dark = _dark ? 1 : 0;
+        DwmSetWindowAttribute(_hwnd, 20, ref dark, sizeof(int));   // DWMWA_USE_IMMERSIVE_DARK_MODE
+        try
+        {
+            var ux = LoadLibrary("uxtheme.dll");
+            if (GetProcAddress(ux, (IntPtr)135) is var setMode && setMode != IntPtr.Zero)
+                Marshal.GetDelegateForFunctionPointer<SetPreferredAppModeFn>(setMode)(_dark ? 2 : 3);   // ForceDark / ForceLight
+            var allow = GetProcAddress(ux, (IntPtr)133);
+            var allowFn = allow != IntPtr.Zero ? Marshal.GetDelegateForFunctionPointer<AllowDarkModeForWindowFn>(allow) : null;
+            allowFn?.Invoke(_hwnd, _dark);
+            EnumChildWindows(_hwnd, (h, _) =>
+            {
+                allowFn?.Invoke(h, _dark);
+                var name = new System.Text.StringBuilder(64);
+                GetClassName(h, name, name.Capacity);
+                var cls = name.ToString();
+                if (cls == "DirectUIHWND") SetWindowTheme(h, _dark ? "DarkMode_ItemsView" : "ItemsView", null);
+                else if (cls is "ScrollBar" or "SHELLDLL_DefView" or "ExplorerBrowserControl") SetWindowTheme(h, _dark ? "DarkMode_Explorer" : "Explorer", null);
+                return true;
+            }, IntPtr.Zero);
+        }
+        catch (Exception e) when (e is ArgumentException or MarshalDirectiveException or DllNotFoundException or EntryPointNotFoundException) { }
+        InvalidateRect(_hwnd, IntPtr.Zero, true);
     }
-
-    private const uint WsPopup = 0x80000000, WsVisible = 0x10000000, WsClipChildren = 0x02000000;
-    private const uint WsExToolWindow = 0x80, WsExNoActivate = 0x08000000;
-    private const uint SwpNoZOrder = 0x4, SwpNoActivate = 0x10;
-
-    [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
-    [StructLayout(LayoutKind.Sequential)] private struct WinRect { public int Left, Top, Right, Bottom; }
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr CreateWindowEx(uint exStyle, string cls, string title, uint style, int x, int y, int w, int h,
-        IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
-    [DllImport("user32.dll", SetLastError = true)] private static extern bool DestroyWindow(IntPtr hwnd);
-    [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr hwnd, ref Point p);
-    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out WinRect r);
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
-
-    public void Dispose() => Destroy();
 
     private static void ReleaseQuietly(IExplorerBrowser? b, bool destroy)
     {
@@ -147,6 +232,44 @@ internal sealed class ExplorerHost : IDisposable
         if (hr < 0) throw new COMException($"IExplorerBrowser::{what} a échoué (0x{hr:X8}).", hr);
     }
 
+    private delegate IntPtr WndProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+    private delegate bool EnumProc(IntPtr hwnd, IntPtr param);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int SetPreferredAppModeFn(int mode);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate bool AllowDarkModeForWindowFn(IntPtr hwnd, bool allow);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WndClassEx
+    {
+        public uint Size, Style;
+        public IntPtr WndProc;
+        public int ClsExtra, WndExtra;
+        public IntPtr Instance, Icon, Cursor, Background;
+        public string? MenuName;
+        public string ClassName;
+        public IntPtr IconSm;
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct WinRect { public int Left, Top, Right, Bottom; }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern ushort RegisterClassEx(ref WndClassEx wc);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateWindowEx(uint exStyle, string cls, string title, uint style, int x, int y, int w, int h,
+        IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr DefWindowProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool DestroyWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int cmd);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out WinRect r);
+    [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out WinRect r);
+    [DllImport("user32.dll")] private static extern IntPtr LoadCursor(IntPtr instance, IntPtr name);
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumProc proc, IntPtr param);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int max);
+    [DllImport("user32.dll")] private static extern bool InvalidateRect(IntPtr hwnd, IntPtr rect, bool erase);
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] private static extern int SetWindowTheme(IntPtr hwnd, string? subApp, string? subIdList);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr LoadLibrary(string name);
+    [DllImport("kernel32.dll")] private static extern IntPtr GetProcAddress(IntPtr module, IntPtr ordinal);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int SHParseDisplayName(string name, IntPtr bindingContext, out IntPtr pidl, uint sfgaoIn, out uint sfgaoOut);
 
