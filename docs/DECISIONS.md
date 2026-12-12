@@ -704,3 +704,10 @@ Contexte : deux points de `docs/LICENSING.md` § 7 restaient ouverts au moment d
 Décision (auteur) : les logos de `assets/icons/source` ont été créés par l'auteur de WICKit et sont publiés sous la licence du projet ; une permission supplémentaire GPL-3.0 § 7 (`LICENSE-EXCEPTION.md`) autorise la distribution avec le Windows App SDK, WinUI 3 et le runtime .NET.
 Alternatives écartées : retirer ou remplacer les logos ; distribuer l'exe sans exception (non strictement conforme à la GPL).
 Conséquences : du code tiers sous GPL sans cette permission ne peut pas entrer dans l'app sans l'accord de son auteur.
+
+## 2026-12-12 — README court, documentation publique dans le wiki GitHub
+Contexte : le README rassemblait tout ; l'utilisateur veut une vitrine courte et une documentation par catégories.
+Décision : README (anglais) et README.fr.md courts : bandeau, badges, points forts, cartes d'avancement, démarrage rapide, liens. La documentation publique est dans le wiki GitHub (anglais) : accueil, puis pages Get started / How it works / Project / Develop. Les spécifications détaillées restent dans `docs/` (français). Images générées par `tools/readme/make_banner.py` (bandeau) et `tools/readme/make_status.py` (cartes SVG, comptes tirés de `formats.toml`, bloc STATUS à mettre à jour à chaque version).
+Police du titre : Varial Two Ultra (Paavola Type Studio, licence commerciale, « Not for desktop use ») ; le fichier de police n'est pas dans le dépôt, seule l'image rendue l'est. Les droits d'usage de la police pour une image sont à confirmer par l'auteur.
+Alternatives écartées : tout dans le README ; GitHub Pages.
+Conséquences : mettre à jour le bloc STATUS et régénérer les images à chaque version ; le wiki est un dépôt git séparé (`WICKit.wiki.git`).

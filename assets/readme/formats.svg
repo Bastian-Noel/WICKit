@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="508" viewBox="0 0 900 508" role="img" aria-label="WICKit formats">
+<title>WICKit formats</title>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f1530"/><stop offset="1" stop-color="#1a1446"/></linearGradient>
+  <linearGradient id="ac" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#08d6ff"/><stop offset=".5" stop-color="#0a56ff"/><stop offset="1" stop-color="#7a00ff"/></linearGradient>
+</defs>
+<rect x="1" y="1" width="898" height="506" rx="18" fill="url(#bg)" stroke="#2c3566" stroke-width="2"/>
+<rect x="24" y="1" width="852" height="4" rx="2" fill="url(#ac)"/>
+<g font-family="'Segoe UI', Ubuntu, 'Helvetica Neue', Arial, sans-serif">
+<text x="32" y="50" font-size="24" font-weight="700" fill="#ffffff" text-anchor="start">Formats</text>
+<circle cx="792" cy="45" r="6" fill="#5b6488"/>
+<text x="804" y="50" font-size="13" font-weight="400" fill="#aab4d6" text-anchor="start">Planned</text>
+<circle cx="640" cy="45" r="6" fill="#ffb547"/>
+<text x="652" y="50" font-size="13" font-weight="400" fill="#aab4d6" text-anchor="start">Off by default</text>
+<circle cx="560" cy="45" r="6" fill="#3ddc97"/>
+<text x="572" y="50" font-size="13" font-weight="400" fill="#aab4d6" text-anchor="start">Works</text>
+<text x="32" y="106" font-size="15" font-weight="700" fill="#ffffff" text-anchor="start">Legacy</text>
+<rect x="170" y="88" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="191.5" y="106" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">TGA</text>
+<rect x="221" y="88" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="242.5" y="106" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">PCX</text>
+<rect x="272" y="88" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="293.5" y="106" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">XPM</text>
+<rect x="323" y="88" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="344.5" y="106" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">PBM</text>
+<rect x="374" y="88" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="395.5" y="106" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">PGM</text>
+<rect x="425" y="88" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="446.5" y="106" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">PPM</text>
+<rect x="476" y="88" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="497.5" y="106" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">PAM</text>
+<text x="32" y="152" font-size="15" font-weight="700" fill="#ffffff" text-anchor="start">Web</text>
+<rect x="170" y="134" width="52" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="196.0" y="152" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">WEBP</text>
+<rect x="230" y="134" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="251.5" y="152" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">JXL</text>
+<rect x="281" y="134" width="52" height="26" rx="13" fill="#ffb547" fill-opacity="0.18" stroke="#ffb547" stroke-width="1.5"/>
+<text x="307.0" y="152" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">FLIF</text>
+<text x="32" y="198" font-size="15" font-weight="700" fill="#ffffff" text-anchor="start">HEIF family</text>
+<rect x="170" y="180" width="52" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="196.0" y="198" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">HEIC</text>
+<rect x="230" y="180" width="52" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="256.0" y="198" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">HEIF</text>
+<rect x="290" y="180" width="52" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="316.0" y="198" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">AVIF</text>
+<rect x="350" y="180" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="371.5" y="198" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">BPG</text>
+<text x="32" y="244" font-size="15" font-weight="700" fill="#ffffff" text-anchor="start">Camera RAW</text>
+<rect x="170" y="226" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="191.5" y="244" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">CR2</text>
+<rect x="221" y="226" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="242.5" y="244" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">NEF</text>
+<rect x="272" y="226" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="293.5" y="244" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">ARW</text>
+<rect x="323" y="226" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="344.5" y="244" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">ORF</text>
+<rect x="374" y="226" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="395.5" y="244" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">RAF</text>
+<rect x="425" y="226" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="446.5" y="244" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">DNG</text>
+<rect x="476" y="226" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="497.5" y="244" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">RW2</text>
+<rect x="527" y="226" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="548.5" y="244" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">PEF</text>
+<rect x="578" y="226" width="43" height="26" rx="13" fill="#ffb547" fill-opacity="0.18" stroke="#ffb547" stroke-width="1.5"/>
+<text x="599.5" y="244" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">X3F</text>
+<rect x="629" y="226" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="650.5" y="244" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">SRW</text>
+<text x="32" y="290" font-size="15" font-weight="700" fill="#ffffff" text-anchor="start">Pro &amp; HDR</text>
+<rect x="170" y="272" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="191.5" y="290" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">EXR</text>
+<rect x="221" y="272" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="242.5" y="290" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">JP2</text>
+<rect x="272" y="272" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="293.5" y="290" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">J2K</text>
+<rect x="323" y="272" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="344.5" y="290" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">DPX</text>
+<rect x="374" y="272" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="395.5" y="290" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">HDR</text>
+<text x="32" y="336" font-size="15" font-weight="700" fill="#ffffff" text-anchor="start">Layered</text>
+<rect x="170" y="318" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="191.5" y="336" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">PSD</text>
+<rect x="221" y="318" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="242.5" y="336" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">XCF</text>
+<rect x="272" y="318" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="293.5" y="336" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">KRA</text>
+<rect x="323" y="318" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="344.5" y="336" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">ORA</text>
+<text x="32" y="382" font-size="15" font-weight="700" fill="#ffffff" text-anchor="start">Vector</text>
+<rect x="170" y="364" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="191.5" y="382" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">SVG</text>
+<rect x="221" y="364" width="43" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="242.5" y="382" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">EPS</text>
+<rect x="272" y="364" width="34" height="26" rx="13" fill="#3ddc97" fill-opacity="0.18" stroke="#3ddc97" stroke-width="1.5"/>
+<text x="289.0" y="382" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">AI</text>
+<text x="32" y="428" font-size="15" font-weight="700" fill="#ffffff" text-anchor="start">Video</text>
+<rect x="170" y="410" width="43" height="26" rx="13" fill="#5b6488" fill-opacity="0.18" stroke="#5b6488" stroke-width="1.5"/>
+<text x="191.5" y="428" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">FLV</text>
+<rect x="221" y="410" width="34" height="26" rx="13" fill="#5b6488" fill-opacity="0.18" stroke="#5b6488" stroke-width="1.5"/>
+<text x="238.0" y="428" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">RM</text>
+<rect x="263" y="410" width="43" height="26" rx="13" fill="#5b6488" fill-opacity="0.18" stroke="#5b6488" stroke-width="1.5"/>
+<text x="284.5" y="428" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">VOB</text>
+<rect x="314" y="410" width="43" height="26" rx="13" fill="#5b6488" fill-opacity="0.18" stroke="#5b6488" stroke-width="1.5"/>
+<text x="335.5" y="428" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">IFO</text>
+<rect x="365" y="410" width="43" height="26" rx="13" fill="#5b6488" fill-opacity="0.18" stroke="#5b6488" stroke-width="1.5"/>
+<text x="386.5" y="428" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">OGV</text>
+<rect x="416" y="410" width="43" height="26" rx="13" fill="#5b6488" fill-opacity="0.18" stroke="#5b6488" stroke-width="1.5"/>
+<text x="437.5" y="428" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">266</text>
+<rect x="467" y="410" width="43" height="26" rx="13" fill="#5b6488" fill-opacity="0.18" stroke="#5b6488" stroke-width="1.5"/>
+<text x="488.5" y="428" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">MKV</text>
+<rect x="518" y="410" width="52" height="26" rx="13" fill="#5b6488" fill-opacity="0.18" stroke="#5b6488" stroke-width="1.5"/>
+<text x="544.0" y="428" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">WEBM</text>
+<rect x="578" y="410" width="43" height="26" rx="13" fill="#5b6488" fill-opacity="0.18" stroke="#5b6488" stroke-width="1.5"/>
+<text x="599.5" y="428" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">MOV</text>
+<rect x="629" y="410" width="43" height="26" rx="13" fill="#5b6488" fill-opacity="0.18" stroke="#5b6488" stroke-width="1.5"/>
+<text x="650.5" y="428" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">3GP</text>
+<rect x="680" y="410" width="43" height="26" rx="13" fill="#5b6488" fill-opacity="0.18" stroke="#5b6488" stroke-width="1.5"/>
+<text x="701.5" y="428" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">AVI</text>
+<text x="32" y="474" font-size="15" font-weight="700" fill="#ffffff" text-anchor="start">Pro video</text>
+<rect x="170" y="456" width="52" height="26" rx="13" fill="#5b6488" fill-opacity="0.18" stroke="#5b6488" stroke-width="1.5"/>
+<text x="196.0" y="474" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">BRAW</text>
+<rect x="230" y="456" width="43" height="26" rx="13" fill="#5b6488" fill-opacity="0.18" stroke="#5b6488" stroke-width="1.5"/>
+<text x="251.5" y="474" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">R3D</text>
+</g>
+</svg>

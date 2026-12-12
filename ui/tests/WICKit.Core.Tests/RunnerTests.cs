@@ -28,7 +28,7 @@ public sealed class FakeCli : IDisposable
 
     public ProcessLauncher Launcher() => new(
         useRunas: false,
-        environment: new Dictionary<string, string> { ["WICKIT_FAKE_LOG"] = LogPath, ["WICKIT_FAKE_SCENARIO"] = "" },
+        environment: new Dictionary<string, string> { ["WICKIT_FAKE_LOG"] = LogPath, ["WICKIT_FAKE_SCENARIO"] = "", ["WICKIT_FAKE_ELEVATED"] = "0" },
         elevatedEnvironment: new Dictionary<string, string> { ["WICKIT_FAKE_ELEVATED"] = "1" })
     { TempRoot = Path.Combine(Root, "tmp"), IsElevated = false };
 
@@ -127,7 +127,7 @@ public class RunnerTests
         using var fake = new FakeCli("ok");
         // The trial (non elevated) asks for elevation; the elevated run then prints broken JSON.
         var launcher = new ProcessLauncher(false,
-            new Dictionary<string, string> { ["WICKIT_FAKE_LOG"] = fake.LogPath },
+            new Dictionary<string, string> { ["WICKIT_FAKE_LOG"] = fake.LogPath, ["WICKIT_FAKE_ELEVATED"] = "0" },
             new Dictionary<string, string> { ["WICKIT_FAKE_ELEVATED"] = "1", ["WICKIT_FAKE_SCENARIO"] = "malformed" })
         { TempRoot = Path.Combine(fake.Root, "tmp"), IsElevated = false };
         var results = await new CliRunner(() => fake.Exe, launcher).RunWriteAsync([InstallWeb, UninstallLegacy]);

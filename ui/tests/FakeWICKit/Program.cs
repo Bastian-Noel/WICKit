@@ -30,7 +30,9 @@ if (string.IsNullOrWhiteSpace(scenario))
 }
 scenario = string.IsNullOrWhiteSpace(scenario) ? "ok" : scenario;
 var statePath = Environment.GetEnvironmentVariable("WICKIT_FAKE_STATE") ?? Path.Combine(baseDir, "fake-state.json");
-bool elevated = Environment.GetEnvironmentVariable("WICKIT_FAKE_ELEVATED") == "1" || IsElevated();
+// An explicit WICKIT_FAKE_ELEVATED (0 or 1) wins over the real token: CI runners are elevated.
+var fakeElevated = Environment.GetEnvironmentVariable("WICKIT_FAKE_ELEVATED");
+bool elevated = fakeElevated is "0" or "1" ? fakeElevated == "1" : IsElevated();
 
 var log = Environment.GetEnvironmentVariable("WICKIT_FAKE_LOG");
 if (!string.IsNullOrEmpty(log))

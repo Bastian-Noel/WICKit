@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="230" viewBox="0 0 900 230" role="img" aria-label="WICKit roadmap">
+<title>WICKit roadmap</title>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f1530"/><stop offset="1" stop-color="#1a1446"/></linearGradient>
+  <linearGradient id="ac" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#08d6ff"/><stop offset=".5" stop-color="#0a56ff"/><stop offset="1" stop-color="#7a00ff"/></linearGradient>
+</defs>
+<rect x="1" y="1" width="898" height="228" rx="18" fill="url(#bg)" stroke="#2c3566" stroke-width="2"/>
+<rect x="24" y="1" width="852" height="4" rx="2" fill="url(#ac)"/>
+<g font-family="'Segoe UI', Ubuntu, 'Helvetica Neue', Arial, sans-serif">
+<text x="32" y="50" font-size="24" font-weight="700" fill="#ffffff" text-anchor="start">Roadmap</text>
+<line x1="95" y1="120" x2="805" y2="120" stroke="#28305e" stroke-width="6" stroke-linecap="round"/>
+<line x1="95" y1="120" x2="663" y2="120" stroke="url(#ac)" stroke-width="6" stroke-linecap="round"/>
+<circle cx="95" cy="120" r="17" fill="#0f1530" stroke="#3ddc97" stroke-width="4"/>
+<text x="95.0" y="126" font-size="16" font-weight="800" fill="#3ddc97" text-anchor="middle">✓</text>
+<text x="95.0" y="168" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">0 · Foundations</text>
+<text x="95.0" y="190" font-size="12" font-weight="400" fill="#aab4d6" text-anchor="middle">build, core, probe</text>
+<circle cx="237" cy="120" r="17" fill="#0f1530" stroke="#3ddc97" stroke-width="4"/>
+<text x="237.0" y="126" font-size="16" font-weight="800" fill="#3ddc97" text-anchor="middle">✓</text>
+<text x="237.0" y="168" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">1 · First decoders</text>
+<text x="237.0" y="190" font-size="12" font-weight="400" fill="#aab4d6" text-anchor="middle">legacy, WebP, JXL</text>
+<circle cx="379" cy="120" r="17" fill="#0f1530" stroke="#3ddc97" stroke-width="4"/>
+<text x="379.0" y="126" font-size="16" font-weight="800" fill="#3ddc97" text-anchor="middle">✓</text>
+<text x="379.0" y="168" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">2 · Everyday formats</text>
+<text x="379.0" y="190" font-size="12" font-weight="400" fill="#aab4d6" text-anchor="middle">HEIC, RAW, EXR</text>
+<circle cx="521" cy="120" r="17" fill="#0f1530" stroke="#ffb547" stroke-width="4"/>
+<text x="521.0" y="126" font-size="16" font-weight="800" fill="#ffb547" text-anchor="middle">…</text>
+<text x="521.0" y="168" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">3 · App &amp; installer</text>
+<text x="521.0" y="190" font-size="12" font-weight="400" fill="#aab4d6" text-anchor="middle">app done, video next</text>
+<circle cx="663" cy="120" r="17" fill="#0f1530" stroke="#3ddc97" stroke-width="4"/>
+<text x="663.0" y="126" font-size="16" font-weight="800" fill="#3ddc97" text-anchor="middle">✓</text>
+<text x="663.0" y="168" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">4 · Full coverage</text>
+<text x="663.0" y="190" font-size="12" font-weight="400" fill="#aab4d6" text-anchor="middle">PSD, SVG, metadata</text>
+<circle cx="805" cy="120" r="17" fill="#0f1530" stroke="#5b6488" stroke-width="4"/>
+<text x="805.0" y="126" font-size="16" font-weight="800" fill="#5b6488" text-anchor="middle">5</text>
+<text x="805.0" y="168" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">5 · Polish</text>
+<text x="805.0" y="190" font-size="12" font-weight="400" fill="#aab4d6" text-anchor="middle">encoders, HDR, ARM64</text>
+</g>
+</svg>
