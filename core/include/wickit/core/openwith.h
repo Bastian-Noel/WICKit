@@ -1,7 +1,6 @@
 // Explorer "Open with" entry (docs/WINDOWS_INTEGRATION.md §6.7): WICKit appears in the "Open with" list of every image
 // extension WICKit enables, without ever becoming the default program.
 //   HKCR\WICKit.Image                          (default) = "Image (WICKit)"
-//   HKCR\WICKit.Image\DefaultIcon              (default) = "<exe>",0
 //   HKCR\WICKit.Image\shell\open\command       (default) = "<exe>" "%1"
 //   HKCR\.<ext>\OpenWithProgids                WICKit.Image = ""   (REG_SZ, empty: learn.microsoft.com
 //                                              /windows/win32/shell/how-to-include-an-application-on-the-open-with-dialog-box)

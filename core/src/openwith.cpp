@@ -25,8 +25,8 @@ try
     const std::wstring quoted = L"\"" + exe.wstring() + L"\"";
     registration::OwnedKey key{reg::Hive::Classes, prog, {}};
     key.values.push_back(registration::ValueWrite{reg::Hive::Classes, prog, L"", reg::Value::sz(L"Image (WICKit)")});
-    key.values.push_back(
-        registration::ValueWrite{reg::Hive::Classes, prog + L"\\DefaultIcon", L"", reg::Value::sz(quoted + L",0")});
+    // No DefaultIcon on purpose: Windows then takes the icon of an extension from this ProgID too, so an extension
+    // nobody opens would look "already iconed" to the icon pack (seen in Windows Sandbox on 2026-12-12).
     key.values.push_back(registration::ValueWrite{reg::Hive::Classes, prog + L"\\shell\\open\\command", L"",
                                                   reg::Value::sz(quoted + L" \"%1\"")});
     bool any = false;

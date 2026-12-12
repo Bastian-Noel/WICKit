@@ -15,7 +15,7 @@ Add-Type -Namespace Diag -Name Assoc -MemberDefinition @'
 public static extern int AssocQueryStringW(int flags, int str, string assoc, string extra, System.Text.StringBuilder outBuf, ref int size);
 '@
 function Write-IconDiag([string]$when) {
-    foreach ($e in '.tga', '.icb', '.xpm') {
+    foreach ($e in '.tga', '.icb', '.xpm', '.pcx') {
         foreach ($f in 0, 0x400) {
             $sb = New-Object System.Text.StringBuilder 1024; $n = 1024
             $hr = [Diag.Assoc]::AssocQueryStringW($f, 15, $e, $null, $sb, [ref]$n)
@@ -25,6 +25,12 @@ function Write-IconDiag([string]$when) {
         if ($k) { Say ("icondiag {0} {1} HKCR default='{2}' perceived='{3}' subkeys={4}" -f $when, $e, $k.GetValue(''), $k.GetValue('PerceivedType'), (($k.GetSubKeyNames()) -join ',')) }
         else { Say "icondiag $when $e no HKCR key" }
     }
+}
+
+# Value names of HKCR\<ext>\OpenWithProgids; empty when the key does not exist (it is deleted with its last value).
+function Get-OpenWithNames([string]$ext) {
+    $k = Get-Item "Registry::HKEY_CLASSES_ROOT\$ext\OpenWithProgids" -ErrorAction SilentlyContinue
+    if ($k) { @($k.GetValueNames()) } else { @() }
 }
 
 function Check([string]$name, [bool]$ok, [string]$detail = '') {
@@ -71,7 +77,7 @@ function Uninstall-All([string]$label) {
     Check "$label uninstall: no shortcut" (-not (Test-Path $lnk))
     Check "$label uninstall: no WICKit ProgID left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\WICKit.tga'))
     Check "$label uninstall: no Open with ProgID left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\WICKit.Image'))
-    Check "$label uninstall: no Open with value left on .tga" (@((Get-Item 'Registry::HKEY_CLASSES_ROOT\.tga\OpenWithProgids' -ErrorAction SilentlyContinue).GetValueNames()) -notcontains 'WICKit.Image')
+    Check "$label uninstall: no Open with value left on .tga" ((Get-OpenWithNames '.tga') -notcontains 'WICKit.Image')
     Check "$label uninstall: no context menu verb left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga\shell\WICKit.ConvertPng'))
     Check "$label uninstall: no details lists left on .tga" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga') -or -not (Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga').FullDetails)
 }
@@ -139,10 +145,10 @@ try {
     $progKey = 'Registry::HKEY_CLASSES_ROOT\WICKit.Image'
     $owCmd = (Get-ItemProperty "$progKey\shell\open\command" -ErrorAction SilentlyContinue).'(default)'
     Check 'open with: ProgID command runs the installed app with the file' ($owCmd -eq ('"' + (Join-Path $pf 'WICKit.exe') + '" "%1"')) "$owCmd"
-    $owIcon = (Get-ItemProperty "$progKey\DefaultIcon" -ErrorAction SilentlyContinue).'(default)'
-    Check 'open with: ProgID icon is the app' ($owIcon -eq ('"' + (Join-Path $pf 'WICKit.exe') + '",0')) "$owIcon"
+    # No DefaultIcon on the ProgID: it would make Windows report an icon for the extension and the icon pack skip it.
+    Check 'open with: ProgID has no DefaultIcon' (-not (Test-Path "$progKey\DefaultIcon"))
     foreach ($e in '.tga', '.icb', '.pcx', '.xpm') {
-        $names = @((Get-Item "Registry::HKEY_CLASSES_ROOT\$e\OpenWithProgids" -ErrorAction SilentlyContinue).GetValueNames())
+        $names = Get-OpenWithNames $e
         Check "open with: $e lists WICKit.Image" ($names -contains 'WICKit.Image') ($names -join ',')
     }
     $tgaDefaultNow = (Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\.tga' -ErrorAction SilentlyContinue).'(default)'
@@ -159,27 +165,32 @@ try {
     $bhdr[26] = 1; $bhdr[28] = 24; [BitConverter]::GetBytes([int]$bpix.Length).CopyTo($bhdr, 34)
     [IO.File]::WriteAllBytes($bmpFile, $bhdr + $bpix)
     if ($owCmd) {
-        $beforeIds = @(Get-Process rundll32 -ErrorAction SilentlyContinue | ForEach-Object Id)
-        $owRun = Start-Process cmd.exe -ArgumentList '/c', "`"$($owCmd.Replace('%1', $bmpFile))`"" -PassThru -WindowStyle Hidden
-        Start-Sleep -Seconds 6
+        # The command Explorer runs is `"<exe>" "<file>"`: run it directly. The app's contract: it starts the viewer
+        # (rundll32) and exits 0 without a window; 1 means it could not (a message window was shown instead).
+        $beforeIds = @(Get-Process | ForEach-Object Id)
+        $owRun = Start-Process (Join-Path $pf 'WICKit.exe') -ArgumentList "`"$bmpFile`"" -PassThru
+        $exited = $owRun.WaitForExit(30000)
+        $owExit = if ($exited) { $owRun.ExitCode } else { 'timeout' }
+        $window = (-not $exited) -and ($owRun.MainWindowHandle -ne 0)
+        if (-not $exited) { Stop-Process -Id $owRun.Id -Force -ErrorAction SilentlyContinue }
+        Start-Sleep -Seconds 2
         $viewer = @(Get-Process rundll32 -ErrorAction SilentlyContinue | Where-Object { $_.Id -notin $beforeIds })
-        $stuckApp = @(Get-Process WICKit -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $pf 'WICKit.exe') })
+        Say "open with: app exit=$owExit viewer dll present=$(Test-Path $viewerDll) rundll32 still running=$($viewer.Count)"
         if (Test-Path $viewerDll) {
-            Check 'open with: the command starts the Photo Viewer (rundll32) and the app exits' ($viewer.Count -ge 1 -and $stuckApp.Count -eq 0) "rundll32=$($viewer.Count) app-left=$($stuckApp.Count)"
+            Check 'open with: the app starts the Photo Viewer and exits 0 without staying open' ($owExit -eq 0) "exit=$owExit"
         } else {
-            Check 'open with: viewer absent: the app stays up with its message window instead of failing silently' ($stuckApp.Count -ge 1) "app=$($stuckApp.Count) (PhotoViewer.dll absent)"
+            Check 'open with: viewer absent: the app reports it (message window, exit 1) instead of failing silently' ($owExit -eq 'timeout' -and $window -or $owExit -eq 1) "exit=$owExit window=$window (PhotoViewer.dll absent)"
         }
         $viewer | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
-        $stuckApp | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
     }
     # uninstall --open-with / install --open-with: removed then back, the default program untouched.
     $cliOw = Join-Path $pf 'tools\wickit.exe'
     & $cliOw uninstall --open-with --json 2>$null | Out-Null
-    $namesAfter = @((Get-Item 'Registry::HKEY_CLASSES_ROOT\.tga\OpenWithProgids' -ErrorAction SilentlyContinue).GetValueNames())
+    $namesAfter = Get-OpenWithNames '.tga'
     Check 'open with: uninstall --open-with removes the ProgID and the values' (-not (Test-Path $progKey) -and $namesAfter -notcontains 'WICKit.Image')
     Check 'open with: modules stay after uninstall --open-with' ((Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\.tga' -ErrorAction SilentlyContinue).'Content Type' -ne $null)
     & $cliOw install --open-with --json 2>$null | Out-Null
-    Check 'open with: install --open-with puts it back' ((Test-Path $progKey) -and (@((Get-Item 'Registry::HKEY_CLASSES_ROOT\.tga\OpenWithProgids').GetValueNames()) -contains 'WICKit.Image'))
+    Check 'open with: install --open-with puts it back' ((Test-Path $progKey) -and ((Get-OpenWithNames '.tga') -contains 'WICKit.Image'))
 
     Write-IconDiag 'after-install'
     # 3b. Icon pack (WINDOWS_INTEGRATION 6.4): .tga has no icon on a fresh Windows, so ours is registered.
@@ -268,6 +279,10 @@ try {
     $pcxBefore = (Get-ItemProperty $pcx -ErrorAction SilentlyContinue).'(default)'
     New-Item -Path "$fake\DefaultIcon" -Force | Out-Null
     Set-ItemProperty -Path "$fake\DefaultIcon" -Name '(default)' -Value 'C:\Windows\System32\shell32.dll,3'
+    # A program that owns an extension also has an open command (without it Windows asks the "Open with" ProgIDs, ours
+    # included, for the icon: observed 2026-12-12, docs/WINDOWS_INTEGRATION.md 6.7).
+    New-Item -Path "$fake\shell\open\command" -Force | Out-Null
+    Set-ItemProperty -Path "$fake\shell\open\command" -Name '(default)' -Value 'C:\Windows\System32\notepad.exe "%1"'
     if (-not (Test-Path $pcx)) { New-Item -Path $pcx | Out-Null }  # -Force would recreate the key and drop our values
     Set-ItemProperty -Path $pcx -Name '(default)' -Value 'WICKitSandboxTest.pcx'
     & $cli install --icons --json 2>$null | Out-Null

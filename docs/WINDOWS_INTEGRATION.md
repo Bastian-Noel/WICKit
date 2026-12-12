@@ -163,7 +163,7 @@ Visionneuse de photos Windows les ouvre par WIC. L'entrée « Ouvrir avec » de 
 - **Clés écrites** (mode Installer seulement, option `install --open-with`, retrait `uninstall --open-with`, activée par
   défaut à chaque `install` en mode Installer tant que l'utilisateur ne l'a pas retirée) :
   - `HKCR\WICKit.Image` (clé à nous, supprimée en entier) : `(Par défaut)` = « Image (WICKit) » ;
-    `DefaultIcon` = `"<Program Files>\WICKit\WICKit.exe",0` ; `shell\open\command` = `"<…>\WICKit.exe" "%1"` ;
+    `shell\open\command` = `"<…>\WICKit.exe" "%1"` (pas de `DefaultIcon`, inutile : voir « Icône » plus bas) ;
   - `HKCR\.<ext>\OpenWithProgids` : valeur `WICKit.Image` (REG_SZ vide), pour chaque extension **d'image** activée
     (formats `picture` de `formats.toml`, pas les vidéos). Valeur sauvegardée avant écriture et retirée à la désinstallation
     comme toute valeur d'extension (si un autre programme l'a modifiée entre-temps, elle est laissée et signalée) ; les
@@ -186,12 +186,18 @@ Visionneuse de photos Windows les ouvre par WIC. L'entrée « Ouvrir avec » de 
     `Applications\<exe>\SupportedTypes` sert à lister le programme dans le sous-menu « Ouvrir avec » pour des types que
     le programme déclare ; elle n'est pas nécessaire en plus de `OpenWithProgids`, et ajouterait une seconde entrée
     à nettoyer. Non écrite.
-  - « Programmatic Identifiers » (`fa-progids`) : `DefaultIcon` = nom de fichier complet avec indice de ressource.
-    `FriendlyTypeName`, que Microsoft demande sous forme de chaîne indirecte (`@fichier,-id`), n'est pas écrit : WICKit n'a pas de
+  - « Programmatic Identifiers » (`fa-progids`) : `DefaultIcon` (non écrit, voir plus haut) = nom de fichier complet avec indice
+    de ressource. `FriendlyTypeName`, que Microsoft demande sous forme de chaîne indirecte (`@fichier,-id`), n'est pas écrit : WICKit n'a pas de
     ressource de chaîne ; la valeur `(Par défaut)`, dépréciée mais lue, porte le libellé. Le nom affiché dans « Ouvrir avec »
     est la description du fichier de l'exe (`FileDescription`), repli documenté de `FriendlyAppName`.
   - Le sens de `%1` n'est pas défini en toutes lettres par ces pages ; les exemples de Microsoft le mettent entre guillemets
     (`"%SystemRoot%\system32\NOTEPAD.EXE" "%1"`), ce que nous faisons.
+- **Icône** (observé dans le Bac à sable le 2026-12-12) : dès qu'un ProgID de `OpenWithProgids` a une commande `open`, `AssocQueryStringW(ASSOCSTR_DEFAULTICON)`
+  répond avec l'icône de son exe (`WICKit.exe`) ou une icône générique, **même pour `.png` et `.jpg`** dont le programme a sa propre icône
+  (réponse de cette fonction seulement : l'icône réellement dessinée par l'Explorateur n'a pas été observée, voir `docs/MANUAL_TESTS.md`).
+  Pour que le pack d'icônes §6.4 ne s'y trompe pas, `icons::decide` ignore une icône qui est celle de l'app installée (`isOwnAppIcon`) et
+  cherche aussi à la main le `DefaultIcon` du programme (`iconSource`) : une icône d'un autre programme reste respectée comme avant.
+  **À vérifier à l'écran** : que l'icône d'un `.png` ou `.jpg` ne change pas une fois « Ouvrir avec » enregistré.
 - **Mode Portable : rien.** Le chemin de l'exe n'est pas stable (déplacé, supprimé) : `install --open-with` est refusé
   (`open_with_portable`), un `install` normal n'écrit rien, et `status.open_with.available` est faux.
 - **Réversible** : `install.json` clé `openWith` (exe, extensions, clé du ProgID ; sauvegardes et clés créées sous le

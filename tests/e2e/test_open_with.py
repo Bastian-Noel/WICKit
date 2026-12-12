@@ -4,7 +4,7 @@ and <work>; nothing on the machine changes.
 
   0. Portable mode (runtime without the app): nothing is registered, `install --open-with` is refused;
   1. Installer mode (runtime install --app): `install --modules legacy` registers by default the ProgID WICKit.Image
-     (shell\\open\\command = "<runtime>\\WICKit.exe" "%1", DefaultIcon) and the value WICKit.Image in
+     (shell\\open\\command = "<runtime>\\WICKit.exe" "%1") and the value WICKit.Image in
      <ext>\\OpenWithProgids of every image extension; the default program of an extension and another program's
      OpenWithProgids value never change; status.open_with; running again changes nothing; doctor has no error;
   2. a module change follows (an extension removed loses its value and the keys created for it);
@@ -204,7 +204,8 @@ def main() -> int:
         rt_app = rt / "WICKit.exe"
         expect(get_value(CLASSES + "\\" + PROG + r"\shell\open\command") == (f'"{rt_app}" "%1"', winreg.REG_SZ),
                f"ProgID command ({get_value(CLASSES + chr(92) + PROG + chr(92) + 'shell' + chr(92) + 'open' + chr(92) + 'command')})")
-        expect(get_value(CLASSES + "\\" + PROG + r"\DefaultIcon") == (f'"{rt_app}",0', winreg.REG_SZ), "ProgID DefaultIcon")
+        expect(not key_exists(CLASSES + "\\" + PROG + r"\DefaultIcon"),
+               "ProgID has no DefaultIcon (it would make the icon pack skip the extensions)")
         for ext in picture_exts:
             v = get_value(owp(ext), PROG)
             expect(v is not None and v == ("", winreg.REG_SZ), f"{ext}: OpenWithProgids\\{PROG} = '' REG_SZ ({v})")

@@ -76,6 +76,22 @@ bool isPerceivedTypeIcon(const std::wstring& ext, const wchar_t* icon)
     return !generic.empty() && CompareStringOrdinal(generic.c_str(), -1, icon, -1, TRUE) == CSTR_EQUAL;
 }
 
+// True when `icon` ("C:\Program Files\WICKit\WICKit.exe", maybe quoted, maybe with ",index") is our own installed app:
+// with the "Open with" entry (docs/WINDOWS_INTEGRATION.md §6.7) Windows takes the icon of an extension nobody opens from
+// the exe of its OpenWithProgids ProgID. That is not an icon "provided by a program": the icon pack still gives ours
+// (seen in Windows Sandbox on 2026-12-12: every extension looked taken once the entry was registered).
+bool isOwnAppIcon(const wchar_t* icon, const std::filesystem::path& iconsDir)
+{
+    std::wstring s(icon);
+    if (const size_t comma = s.rfind(L','); comma != std::wstring::npos)
+    {
+        s.resize(comma);
+    }
+    std::erase(s, L'"');
+    const std::wstring own = (iconsDir.parent_path() / L"WICKit.exe").wstring();
+    return CompareStringOrdinal(s.c_str(), -1, own.c_str(), -1, TRUE) == CSTR_EQUAL;
+}
+
 // ProgID the shell uses for `ext`. On the real machine the user's choice comes first (read only: UserChoice is
 // protected by a hash and is never written), then the merged default of HKCR; in a test root, the root's own default.
 std::wstring effectiveProgId(const reg::Root& root, const std::wstring& ext)
@@ -192,7 +208,15 @@ Verdict decide(const reg::Root& root, std::wstring_view extension, const std::fi
         DWORD size = static_cast<DWORD>(std::size(buffer));
         const HRESULT hr =
             AssocQueryStringW(ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR_DEFAULTICON, ext.c_str(), nullptr, buffer, &size);
-        if (SUCCEEDED(hr) && buffer[0] != L'\0' && !isPerceivedTypeIcon(ext, buffer))
+        if (SUCCEEDED(hr) && buffer[0] != L'\0' && !isPerceivedTypeIcon(ext, buffer) && !isOwnAppIcon(buffer, iconsDir))
+        {
+            return Verdict::HasIcon;
+        }
+        // Our "Open with" ProgID (docs/WINDOWS_INTEGRATION.md §6.7) in OpenWithProgids makes AssocQueryString answer with
+        // the icon of WICKit.exe, or a generic one, even for an extension whose program has its own icon (seen in Windows
+        // Sandbox on 2026-12-12 for .png, .jpg and a test program). So the program's own DefaultIcon is also looked up by
+        // hand: user's ProgID, then default ProgID, then the extension itself.
+        if (const IconSource src = iconSource(root, ext); !src.icon.empty() || src.verdict == Verdict::PerUser)
         {
             return Verdict::HasIcon;
         }
