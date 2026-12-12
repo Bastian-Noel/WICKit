@@ -8,6 +8,7 @@ add_library(omni_core STATIC
     src/image.cpp
     src/installer.cpp
     src/menu.cpp
+    src/orientation.cpp
     src/registration.cpp
     src/registry.cpp
     src/resize.cpp

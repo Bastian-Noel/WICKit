@@ -172,6 +172,30 @@ dossier de sortie : celui du fichier). Réponse : `{ "schema": 1, "ok", "error",
 tout est converti ; 1 sinon (`error: "convert_failed"`, les autres fichiers sont quand même convertis) ; 2 arguments.
 Options d'essai : `--decoder-dll` + `--decoder-clsid` (décodeur d'un module non enregistré).
 
+## `omnicodec rotate` et `omnicodec props` (2026-12-12, sans élévation)
+
+`omnicodec rotate <fichier...> --left|--right|--180|--flip-h|--flip-v [--dry-run] [--json]` : rotation **sans perte**,
+seule la valeur d'orientation (étiquette TIFF/Exif 274 de l'IFD0, 2 octets, plus le chiffre de `tiff:Orientation` d'un paquet
+XMP quand il y en a un) change ; les pixels ne sont jamais touchés. Le fichier est copié à côté, modifié, relu et vérifié,
+puis substitué par `ReplaceFileW` (jamais d'écriture en place). L'opération s'applique à l'image telle qu'elle est affichée
+(après l'orientation actuelle). Réponse : `{ "schema": 1, "ok", "error", "message", "changed": [], "rotated": [ { "input",
+"ok", "orientation_before", "orientation_after", "xmp_updated", "dry_run" } ] }` ; un fichier refusé : `ok: false`,
+`error` parmi `unsupported_format` (pas une structure TIFF classique : JPEG XL, HEIF, CR3, RAF, CRW, ORF, RW2, BigTIFF…),
+`no_orientation_tag` (pas d'entrée d'orientation dans l'IFD0 : en ajouter une déplacerait des données),
+`invalid_file` (structure hors limites, valeur hors 1..8), `file_not_found`, `access_denied` (dont fichier en lecture
+seule), `failed` ; `detail` = HRESULT. Un fichier refusé n'est jamais modifié et ne laisse aucun fichier temporaire.
+Exit 0 si tout est pivoté ; 1 sinon (`error: "rotate_failed"`, les autres fichiers sont quand même pivotés) ; 2 arguments
+(une seule opération par appel).
+
+`omnicodec props <fichier...> [--json]` : propriétés telles que le système de propriétés du Shell les voit (celles que
+l'Explorateur affiche : colonnes, volet Détails, info-bulle), lues par `SHGetPropertyStoreFromParsingName`. Réponse :
+`"files": [ { "input", "ok", "properties": { "System.Image.Dimensions": { "present", "value", "display" }, … } } ]` pour
+`System.Image.Dimensions`, `HorizontalSize`, `VerticalSize`, `BitDepth`, `HorizontalResolution`, `VerticalResolution`,
+`System.Photo.CameraManufacturer`, `CameraModel`, `LensModel`, `DateTaken`, `ExposureTime`, `FNumber`, `ISOSpeed`,
+`FocalLength`, `Orientation`, `System.ItemType`, `PerceivedType`, `Kind` (`value` = texte invariant, `display` = texte
+localisé tel que l'Explorateur l'affiche, `null` si la propriété est absente). Lecture seule, rien n'est écrit.
+Fichier illisible : `ok: false`, `error` (HRESULT) ; exit 1 (`props_failed`).
+
 ## Autres commandes
 
 - `omnicodec list --json` : `{ "schema": 1, "version", "modules": [ { "id", "dll", "wic", "formats": [ { "id",

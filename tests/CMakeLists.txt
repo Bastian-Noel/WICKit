@@ -49,6 +49,11 @@ if(TARGET img_legacy)
                 ${CMAKE_CURRENT_BINARY_DIR}/convert_work)
 endif()
 
+# Lossless rotation (orientation value only) and `omnicodec props`: synthetic files in a work folder, no registry.
+add_test(NAME rotate.e2e
+    COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_SOURCE_DIR}/e2e/test_rotate.py
+            $<TARGET_FILE:omnicodec> ${CMAKE_CURRENT_BINARY_DIR}/rotate_work)
+
 add_executable(test_runtime unit/test_runtime.cpp)
 target_link_libraries(test_runtime PRIVATE omnicodec_cli omni::core)
 omni_target_defaults(test_runtime)

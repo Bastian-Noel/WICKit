@@ -174,6 +174,22 @@ void testPlan()
     EXPECT(thumb != nullptr && thumb->value == Value::sz(L"{C7657C4A-9F68-40fa-A4DF-96BC08EB3551}"));
     const auto* ct = findValue(vst.values, L".vst", L"Content Type");
     EXPECT(ct != nullptr && ct->value == Value::sz(L"image/x-tga"));
+    // Details lists: Explorer's Details tab, Preview Pane, tooltip and tiles, under SystemFileAssociations\<ext>.
+    for (const wchar_t* list : {L"FullDetails", L"PreviewDetails", L"InfoTip", L"ExtendedTileInfo"})
+    {
+        const auto* v = findValue(vst.values, L"SystemFileAssociations\\.vst", list);
+        EXPECT(v != nullptr && v->value.type == REG_SZ);
+    }
+    const auto* full = findValue(vst.values, L"SystemFileAssociations\\.vst", L"FullDetails");
+    const std::wstring fullText(reinterpret_cast<const wchar_t*>(full->value.data.data()), full->value.data.size() / 2);
+    for (const wchar_t* key : {L"System.Image.Dimensions", L"System.Image.HorizontalSize", L"System.Image.VerticalSize",
+                               L"System.Image.BitDepth", L"System.Image.HorizontalResolution", L"System.Photo.CameraModel",
+                               L"System.Photo.LensModel", L"System.Photo.DateTaken", L"System.Photo.ExposureTime",
+                               L"System.Photo.ISOSpeed", L"System.Photo.FocalLength"})
+    {
+        EXPECT(fullText.find(key) != std::wstring::npos);
+    }
+    EXPECT(fullText.starts_with(L"prop:"));
 }
 
 void testRegistry(const std::wstring& prefix)

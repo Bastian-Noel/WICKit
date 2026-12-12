@@ -10,6 +10,12 @@ and [`docs/PROGRESS.md`](docs/PROGRESS.md).
 ## [Unreleased]
 
 ### Added
+- Explorer properties for image formats: the Details tab, Preview Pane, tooltip and Extended Tiles property lists
+  (`FullDetails`, `PreviewDetails`, `InfoTip`, `ExtendedTileInfo`) are registered with each image extension and restored
+  on uninstall; the values themselves come from Windows' photo property handler. `omnicodec props` shows what the Shell
+  property system reports for a file.
+- `omnicodec rotate`: lossless rotation and flips of TIFF-structured photos (NEF, ARW, DNG, PEF, TIFF...) by rewriting only the
+  EXIF orientation value, through a verified temporary copy and an atomic replace; other formats are refused, untouched.
 - GPL-3.0-or-later licensing: `LICENSE`, `docs/LICENSING.md` (dependency audit), `tools/collect-licenses.ps1`.
 - README (English and French), contributing guide, security policy, code of conduct, issue and pull request templates.
 - CI and release workflows (`.github/workflows/`), `docs/RELEASING.md`.

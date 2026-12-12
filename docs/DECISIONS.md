@@ -637,3 +637,40 @@ Décision :
 Alternatives écartées : écrire `UserChoice` ou changer l'association (vole l'ouverture, impossible sans le hachage) ; encodeurs
 maison ; `IExplorerCommand` (menu Windows 11 moderne : DLL COM de plus dans l'Explorateur, enregistrement par package).
 Conséquences : sous Windows 11 les verbes statiques sont probablement dans l'ancien menu (à observer) ; sélection limitée à 15 fichiers.
+
+## 2026-12-12 — Propriétés : pas de gestionnaire maison, mais les listes de détails
+Contexte : demande de colonnes et propriétés (dimensions, profondeur, résolution, appareil, objectif, date de prise de vue,
+exposition, ISO, focale) dans l'Explorateur, avec recherche. Relevé : le gestionnaire photo de Windows (`{a38b883c-…}`),
+déjà écrit sous `PropertySystem\PropertyHandlers\<ext>`, est documenté comme valable pour tout format WIC à conteneur TIFF
+ou JPEG, et nos trames exposent leurs métadonnées en structure TIFF (`ContainerAssociations`). Il fournit donc déjà ces
+propriétés (décodeur WIC → dimensions, profondeur, résolution ; métadonnées → appareil, exposition…). Ce qui n'était pas fait :
+les listes `FullDetails`, `PreviewDetails`, `InfoTip`, `ExtendedTileInfo` par extension (décision du 2026-12-09 : « à revoir
+après le test manuel »).
+Décision : pas de `IPropertyStore` maison ; écriture des quatre listes sous `SystemFileAssociations\<ext>` pour les formats
+d'image, avec le contenu de celles de JPEG XL chez Microsoft. Pas d'option : c'est de l'affichage sur nos propres
+extensions, sauvegardé et restauré comme tout autre valeur d'extension, et il serait incohérent d'enregistrer le décodeur
+sans les propriétés qu'il rend lisibles ; une case de plus à cocher ne servirait à personne. `omnicodec props` (lecture par
+le système de propriétés du Shell) permet de vérifier ce que l'Explorateur verra.
+Alternatives écartées : gestionnaire `IPropertyStore` + `IInitializeWithStream` (double emploi, deuxième code qui analyse des
+fichiers non fiables dans l'Explorateur, lecture seule donc sans bénéfice) — à reprendre seulement si le test manuel montre une
+propriété que le gestionnaire de Windows ne lit pas pour un de nos formats, par exemple un conteneur non TIFF ; option CLI/app.
+Conséquences : une extension qui avait déjà ses listes (par exemple `.arw` avec l'extension Raw de Microsoft) les voit
+remplacées pendant l'installation (sauvegarde puis restauration à la désinstallation). Ordre de recherche des listes non
+documenté par Microsoft : à observer (`docs/MANUAL_TESTS.md`).
+
+## 2026-12-12 — Rotation sans perte : valeur d'orientation seulement, structure TIFF classique seulement
+Contexte : « Faire pivoter » de l'Explorateur n'est pas documentée par Microsoft ; nos formats n'ont pas d'encodeur WIC.
+Décision : `omnicodec rotate FILE --left|--right|--180|--flip-h|--flip-v` change la valeur d'orientation (étiquette 274 de
+l'IFD0, plus le chiffre de `tiff:Orientation` du paquet XMP) des fichiers à structure TIFF classique (en-tête `II*\0` ou
+`MM\0*`, IFD0 avec l'entrée d'orientation déjà présente) : NEF, ARW, DNG, PEF, SRW, 3FR, TIFF… Composition des 8 valeurs par
+matrices 2×2 (testée : quatre quarts de tour = identité, gauche annule droite). Écriture : copie à côté, modification de 2
+octets, relecture et vérification, `ReplaceFileW` ; fichier en lecture seule refusé ; jamais d'écriture en place.
+Refusés sans toucher au fichier : JPEG XL (orientation dans l'en-tête binaire du flux de code), HEIF et CR3 (boîtes ISO BMFF :
+ajouter `irot`/`imir` déplace des offsets `iloc`), RAF, CRW, ORF, RW2, BigTIFF (structures propres), fichier sans entrée
+d'orientation (en ajouter déplace des données), tout fichier dont une valeur ou un décalage sort des bornes.
+Alternatives écartées : encodeur WIC maison ou réécriture des pixels (perte, risque de corruption) ; modifier `irot` des HEIF
+déjà munis de la boîte (possible mais le gain est faible et la base de fichiers de test absente) ; verbe de menu contextuel
+« Faire pivoter » (la commande de l'Explorateur porte déjà ce nom et son comportement n'est pas documenté : à observer d'abord).
+Conséquences : nos décodeurs RAW appliquent l'orientation lue dans le fichier (LibRaw) : le résultat est visible dans
+l'Explorateur après vidage du cache de miniatures. Les valeurs d'orientation propres au constructeur (MakerNote) ne sont pas
+modifiées : un logiciel qui ne lirait que celles-là verrait l'ancienne orientation.

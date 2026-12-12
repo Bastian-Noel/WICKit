@@ -44,6 +44,10 @@
 #include <string>
 #include <vector>
 
+#include <propsys.h>
+#include <propvarutil.h>
+#include <shlobj.h>
+#include <shobjidl.h>
 #include <nlohmann/json.hpp>
 #include <wil/com.h>
 #include <wil/resource.h>
@@ -56,6 +60,7 @@
 #include "omni/core/icons.h"
 #include "omni/core/installer.h"
 #include "omni/core/menu.h"
+#include "omni/core/orientation.h"
 #include "omni/core/registration.h"
 #include "omni/core/self_registration.h"
 #include "omni/core/text.h"
@@ -143,6 +148,8 @@ void usage()
         L"       omnicodec uninstall [--modules a,b | --all | --icons | --context-menu] [--restart-explorer] [--json]\n"
         L"       omnicodec runtime install --from PACKAGE [--runtime-dir DIR] [--json]\n"
         L"       omnicodec convert FILE... --to png|jpeg [--out DIR] [--quality 1-100] [--json]\n"
+        L"       omnicodec rotate FILE... --left|--right|--180|--flip-h|--flip-v [--dry-run] [--json]\n"
+        L"       omnicodec props FILE... [--json]\n"
         L"       omnicodec clear-cache [--restart-explorer] [--cache-dir DIR] [--json]\n"
         L"       omnicodec fetch --list | <sdk> [--file F] [--downloads DIR] [--timeout S] [--no-open]\n"
         L"options: --install-dir DIR  --modules-dir DIR  --test-root KEY (relative to HKCU)  --progress");
@@ -287,6 +294,7 @@ struct Options
     bool orphans = false; // uninstall --orphans
     bool icons = false;   // install --icons / uninstall --icons: the icon pack (docs/WINDOWS_INTEGRATION.md §6.4)
     bool contextMenu = false; // install / uninstall --context-menu: Explorer verbs "Convert to PNG / JPEG"
+    std::optional<omni::orientation::Op> rotateOp;       // rotate --left|--right|--180|--flip-h|--flip-v
     std::optional<omni::cli::ConvertTarget> convertTo;   // convert --to png|jpeg
     std::optional<fs::path> convertOut;                  // convert --out DIR
     int quality = 90;                                    // convert --quality 1..100
@@ -360,6 +368,20 @@ std::wstring parse(int argc, wchar_t** argv, Options& o)
         else if (a == L"--context-menu")
         {
             o.contextMenu = true;
+        }
+        else if (a == L"--left" || a == L"--right" || a == L"--180" || a == L"--flip-h" || a == L"--flip-v")
+        {
+            using omni::orientation::Op;
+            const Op op = a == L"--left"    ? Op::Left
+                          : a == L"--right" ? Op::Right
+                          : a == L"--180"   ? Op::Rotate180
+                          : a == L"--flip-h" ? Op::FlipHorizontal
+                                             : Op::FlipVertical;
+            if (o.rotateOp)
+            {
+                return L"une seule opération à la fois (--left, --right, --180, --flip-h, --flip-v)";
+            }
+            o.rotateOp = op;
         }
         else if (a == L"--replace-icons" || a.starts_with(L"--replace-icons="))
         {
@@ -544,7 +566,8 @@ std::wstring parse(int argc, wchar_t** argv, Options& o)
             return L"argument inconnu : " + a;
         }
     }
-    if (!o.positional.empty() && o.command != L"fetch" && o.command != L"cleanup-after" && o.command != L"convert")
+    if (!o.positional.empty() && o.command != L"fetch" && o.command != L"cleanup-after" && o.command != L"convert" &&
+        o.command != L"rotate" && o.command != L"props")
     {
         return L"argument inattendu : " + o.positional.front();
     }
@@ -2906,6 +2929,148 @@ int cmdConvert(const Options& o)
     return finish(r);
 }
 
+// ---------------------------------------------------------------------------------------------
+// rotate (docs/CLI_JSON.md "rotate"): lossless, only the Orientation value changes (core/orientation.h)
+
+int cmdRotate(const Options& o)
+{
+    if (!o.rotateOp)
+    {
+        return badArguments(L"rotate : --left, --right, --180, --flip-h ou --flip-v est obligatoire");
+    }
+    if (o.positional.empty())
+    {
+        return badArguments(L"rotate : au moins un fichier est attendu");
+    }
+    Result r;
+    json results = json::array();
+    size_t okCount = 0;
+    for (const auto& name : o.positional)
+    {
+        const fs::path input = fs::absolute(name);
+        orientation::Report rep;
+        const HRESULT hr = orientation::rotateFile(input, *o.rotateOp, o.dryRun, rep);
+        json item{{"input", toUtf8(input.wstring())}, {"ok", SUCCEEDED(hr)}};
+        if (SUCCEEDED(hr))
+        {
+            ++okCount;
+            item["orientation_before"] = rep.before;
+            item["orientation_after"] = rep.after;
+            item["xmp_updated"] = rep.xmpUpdated;
+            item["dry_run"] = o.dryRun;
+            out(std::format(L"{} : orientation {} -> {}{}", input.wstring(), rep.before, rep.after,
+                            o.dryRun ? L" (simulation)" : L""));
+        }
+        else
+        {
+            const char* code = hr == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED) ? "unsupported_format"
+                               : hr == HRESULT_FROM_WIN32(ERROR_NOT_FOUND)   ? "no_orientation_tag"
+                               : hr == HRESULT_FROM_WIN32(ERROR_INVALID_DATA) ? "invalid_file"
+                               : hr == HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND) ? "file_not_found"
+                               : hr == E_ACCESSDENIED                         ? "access_denied"
+                                                                              : "failed";
+            item["error"] = code;
+            item["detail"] = hresultToString(hr);
+            err(std::format(L"error ({}): {}: {}", toUtf16(code), input.wstring(), toUtf16(hresultToString(hr))));
+        }
+        results.push_back(std::move(item));
+    }
+    r.extra["rotated"] = std::move(results);
+    if (okCount == o.positional.size())
+    {
+        r.message = std::format(L"{} fichier(s) {}.", okCount, o.dryRun ? L"simulé(s)" : L"pivoté(s)");
+    }
+    else
+    {
+        r.ok = false;
+        r.error = "rotate_failed";
+        r.message = std::format(L"{} fichier(s) sur {} pivoté(s).", okCount, o.positional.size());
+    }
+    return finish(r);
+}
+
+// ---------------------------------------------------------------------------------------------
+// props (docs/CLI_JSON.md "props"): properties as the Windows Shell property system sees them
+
+int cmdProps(const Options& o)
+{
+    if (o.positional.empty())
+    {
+        return badArguments(L"props : au moins un fichier est attendu");
+    }
+    const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+    static constexpr const wchar_t* kNames[] = {
+        L"System.Image.Dimensions",         L"System.Image.HorizontalSize",    L"System.Image.VerticalSize",
+        L"System.Image.BitDepth",           L"System.Image.HorizontalResolution", L"System.Image.VerticalResolution",
+        L"System.Photo.CameraManufacturer", L"System.Photo.CameraModel",       L"System.Photo.LensModel",
+        L"System.Photo.DateTaken",          L"System.Photo.ExposureTime",      L"System.Photo.FNumber",
+        L"System.Photo.ISOSpeed",           L"System.Photo.FocalLength",       L"System.Photo.Orientation",
+        L"System.ItemType",                 L"System.PerceivedType",           L"System.Kind"};
+    Result r;
+    json results = json::array();
+    size_t okCount = 0;
+    for (const auto& name : o.positional)
+    {
+        const fs::path input = fs::absolute(name);
+        json item{{"input", toUtf8(input.wstring())}};
+        wil::com_ptr<IPropertyStore> store;
+        const HRESULT hr = SHGetPropertyStoreFromParsingName(input.c_str(), nullptr, GPS_DEFAULT,
+                                                             IID_PPV_ARGS(&store));
+        if (FAILED(hr))
+        {
+            item["ok"] = false;
+            item["error"] = hresultToString(hr);
+            err(std::format(L"error: {}: {}", input.wstring(), toUtf16(hresultToString(hr))));
+            results.push_back(std::move(item));
+            continue;
+        }
+        ++okCount;
+        item["ok"] = true;
+        json props = json::object();
+        for (const wchar_t* canonical : kNames)
+        {
+            PROPERTYKEY key{};
+            if (FAILED(PSGetPropertyKeyFromName(canonical, &key)))
+            {
+                continue;
+            }
+            PROPVARIANT pv;
+            PropVariantInit(&pv);
+            json entry{{"present", false}, {"value", nullptr}, {"display", nullptr}};
+            if (SUCCEEDED(store->GetValue(key, &pv)) && pv.vt != VT_EMPTY)
+            {
+                entry["present"] = true;
+                wil::unique_cotaskmem_string text;
+                if (SUCCEEDED(PropVariantToStringAlloc(pv, &text)))
+                {
+                    entry["value"] = toUtf8(text.get());
+                }
+                wil::unique_cotaskmem_string shown;
+                if (SUCCEEDED(PSFormatForDisplayAlloc(key, pv, PDFF_DEFAULT, &shown)))
+                {
+                    entry["display"] = toUtf8(shown.get());
+                }
+            }
+            PropVariantClear(&pv);
+            if (entry["present"].get<bool>())
+            {
+                out(std::format(L"{}: {}", canonical, toUtf16(entry["display"].is_string() ? entry["display"].get<std::string>() : std::string())));
+            }
+            props[toUtf8(canonical)] = std::move(entry);
+        }
+        item["properties"] = std::move(props);
+        results.push_back(std::move(item));
+    }
+    r.extra["files"] = std::move(results);
+    if (okCount != o.positional.size())
+    {
+        r.ok = false;
+        r.error = "props_failed";
+        r.message = std::format(L"{} fichier(s) sur {} lus.", okCount, o.positional.size());
+    }
+    return finish(r);
+}
+
 } // namespace
 
 int wmain(int argc, wchar_t** argv)
@@ -2938,6 +3103,14 @@ try
     if (o.command == L"convert")
     {
         return cmdConvert(o);
+    }
+    if (o.command == L"rotate")
+    {
+        return cmdRotate(o);
+    }
+    if (o.command == L"props")
+    {
+        return cmdProps(o);
     }
     if (o.command == L"clear-cache")
     {

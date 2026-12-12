@@ -16,11 +16,11 @@ public static class CliLocator
         };
         var parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(appDirectory));
         if (parent is not null) list.Add(Path.Combine(parent, "tools", ExeName));
+        // The runtime keeps the CLI in tools\. Its root holds the installed app, OmniCodec.exe, which a
+        // case-insensitive "omnicodec.exe" would find: starting it as the CLI opened one app window per status
+        // call (seen 2026-12-12, dozens of windows).
         if (!string.IsNullOrEmpty(programFiles))
-        {
-            list.Add(Path.Combine(programFiles, "OmniCodec", ExeName));
             list.Add(Path.Combine(programFiles, "OmniCodec", "tools", ExeName));
-        }
         return list;
     }
 

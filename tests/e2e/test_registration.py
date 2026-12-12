@@ -136,6 +136,7 @@ def main() -> int:
         set_value(CLASSES + r"\.tga", "Content Type", "image/targa")
         set_value(CLASSES + r"\.xpm\ShellEx" + "\\" + THUMB_IID, "", "{11111111-2222-3333-4444-555555555555}")
         set_value(KINDMAP, ".pcx", "document")
+        set_value(CLASSES + r"\SystemFileAssociations\.pcx", "InfoTip", "prop:System.Foo")  # other software's tooltip list
         set_value(KINDMAP, ".jpg", "picture")  # unrelated entry, must survive
         set_value(CLASSES + r"\CLSID\{00000000-0000-0000-0000-000000000001}", "", "unrelated")
         before = snapshot(ROOT)
@@ -184,6 +185,12 @@ def main() -> int:
                 expect(get_value(CLASSES + "\\" + ext + r"\ShellEx" + "\\" + THUMB_IID, "") == (PHOTO_THUMB, winreg.REG_SZ), f"{ext}: thumbnail provider")
                 expect(get_value(PROPHANDLERS + "\\" + ext, "") == (PHOTO_PROPS, winreg.REG_SZ), f"{ext}: property handler")
                 expect(get_value(KINDMAP, ext) == ("picture", winreg.REG_SZ), f"{ext}: KindMap")
+                for name in ("FullDetails", "PreviewDetails", "InfoTip", "ExtendedTileInfo"):
+                    got = get_value(CLASSES + r"\SystemFileAssociations" + "\\" + ext, name)
+                    expect(got is not None and got[1] == winreg.REG_SZ and got[0].startswith("prop:System."), f"{ext}: {name}")
+                full = get_value(CLASSES + r"\SystemFileAssociations" + "\\" + ext, "FullDetails")
+                for prop in ("System.Image.Dimensions", "System.Image.BitDepth", "System.Photo.CameraModel", "System.Photo.DateTaken"):
+                    expect(full is not None and prop in full[0], f"{ext}: FullDetails lists {prop}")
         expect(get_value(CLASSES + r"\.tga", "") == ("OtherApp.Targa", winreg.REG_SZ), ".tga ProgID untouched")
 
         res = run("doctor")

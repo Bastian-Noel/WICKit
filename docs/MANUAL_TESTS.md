@@ -72,3 +72,20 @@ Pour chaque extension du module :
 - [ ] Clic droit sur un fichier d'un format OmniCodec après `install --context-menu` : « Convertir en PNG » et « Convertir en JPEG » apparaissent (Windows 11 : sous « Afficher plus d'options » ? à noter), la conversion ne montre aucune fenêtre console, le fichier `nom.png` apparaît à côté ; une seconde fois : `nom (2).png`. Sélection de 16 fichiers : le verbe disparaît (limite Microsoft de 15).
 - [ ] Une image 16 bits / HDR (EXR, HDR) convertie en PNG a un aspect correct (pas trop sombre ; les valeurs au-dessus du blanc sont écrêtées) ; un JPEG avec Exif garde marque et date ; un fichier à profil ICC garde son profil.
 - [ ] `uninstall --context-menu` : plus de verbe ; `reg query HKCR\SystemFileAssociations\.tga` ne trouve plus la clé si elle n'existait pas avant.
+
+## Propriétés dans l'Explorateur, rotation (2026-12-12)
+
+- [ ] Après `install --modules legacy` : un `.tga` d'exemple affiche dans le volet Détails (Alt+Maj+P) et l'onglet Détails des
+  Propriétés : Dimensions (largeur x hauteur), Largeur, Hauteur, Profondeur de couleur, Résolution horizontale/verticale.
+  `omnicodec props exemple.tga` les donne aussi (contrôlé par le script du Bac à sable).
+- [ ] Une photo RAW d'un format OmniCodec (`.nef`, `.arw`, `.cr2`, `.dng`) : l'onglet Détails montre Appareil (fabricant,
+  modèle), Objectif, Date de prise de vue, Vitesse d'obturation, Ouverture, ISO, Focale ; la vue Détails propose ces colonnes
+  (clic droit sur l'en-tête › Plus…) et elles sont remplies. Si une valeur manque : noter laquelle (`omnicodec props`).
+- [ ] Info-bulle au survol d'un `.dng` : date de prise de vue, dimensions, taille. Volet d'aperçu : mêmes champs que pour un JPEG.
+- [ ] Recherche Windows : `appareil:Canon` ou `ISO:>800` trouve un RAW après indexation (délai normal de l'indexeur).
+- [ ] `uninstall` : les listes `SystemFileAssociations\<ext>` ont disparu (ou la liste d'un autre programme est revenue).
+- [ ] « Faire pivoter à droite » de l'Explorateur sur un RAW OmniCodec : noter ce que Windows fait (grisé, erreur, rien) ; sur
+  une copie seulement.
+- [ ] `omnicodec rotate copie.nef --right` : l'Explorateur (miniature, aperçu) et Photos montrent l'image tournée après
+  rafraîchissement du cache de miniatures (`omnicodec clear-cache`) ; `--left` rend l'image d'origine, octet pour octet.
+  Toujours sur une copie. Un RAW Canon CR3, un RAF, un JPEG XL : refusés (`unsupported_format`), fichier intact.

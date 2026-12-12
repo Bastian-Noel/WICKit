@@ -124,6 +124,33 @@ Règles :
   l'emplacement `SystemFileAssociations\<ext>\shell` et le placement sous Windows 11 (« Afficher plus d'options »)
   restent à observer (`docs/WINDOWS_REFERENCE.md`, `docs/MANUAL_TESTS.md`).
 
+### 6.6 Colonnes et propriétés dans l'Explorateur, rotation (2026-12-12)
+
+- **Propriétés** : on n'écrit **pas** de gestionnaire de propriétés (`IPropertyStore`). Le gestionnaire photo de Windows
+  (`{a38b883c-1682-497e-97b0-0a3a9e801682}`, déjà inscrit sous `PropertySystem\PropertyHandlers\<ext>`) lit le fichier
+  par WIC : dimensions, largeur, hauteur, profondeur et résolution viennent du cadre du décodeur, la marque, l'appareil,
+  l'objectif, la date de prise de vue, l'exposition, l'ISO et la focale viennent des métadonnées de la trame
+  (`IWICMetadataBlockReader`, chemins TIFF grâce à `ContainerAssociations`, voir §6.3). Microsoft décrit ce gestionnaire
+  par défaut comme fonctionnant pour tout format WIC à conteneur TIFF ou JPEG (`wic/-wic-integrationregentries`). Un
+  second gestionnaire ferait double emploi et ajouterait du code qui analyse des fichiers non fiables dans l'Explorateur.
+- **Ce qui manquait** : les listes de propriétés par extension. Elles sont maintenant écrites avec les formats d'image
+  (pas les vidéos) : `HKCR\SystemFileAssociations\<ext>` valeurs `FullDetails` (onglet Détails), `PreviewDetails` (volet
+  d'aperçu), `InfoTip` (info-bulle) et `ExtendedTileInfo` (vue Mosaïques), reprises mot pour mot de celles que Microsoft
+  inscrit pour JPEG XL (relevé, `docs/WINDOWS_REFERENCE.md`). Ce sont des valeurs d'extension ordinaires : sauvegardées avant
+  écriture, restaurées à la désinstallation (une liste d'un autre programme est rendue telle quelle). Pas d'option
+  séparée : elles suivent les formats, comme le gestionnaire photo (`docs/DECISIONS.md`).
+- **Recherche Windows** : l'indexation des propriétés passe par le même gestionnaire (via le filtre de propriétés du
+  gestionnaire d'indexation) ; rien de spécifique à écrire. À confirmer en test manuel (`docs/MANUAL_TESTS.md`).
+- **Contrôle** : `omnicodec props <fichier>` lit les propriétés par le système de propriétés du Shell ; le Bac à sable
+  vérifie un `.tga` d'exemple (dimensions, profondeur) et la liste enregistrée.
+- **Rotation** : Microsoft ne documente pas ce que fait la commande « Faire pivoter » de l'Explorateur (elle écrit
+  vraisemblablement l'orientation par le gestionnaire de propriétés ou un encodeur WIC : non vérifié, voir
+  `docs/WINDOWS_REFERENCE.md`) ; nos formats n'ont pas d'encodeur WIC. On ne simule donc rien : `omnicodec rotate` (CLI, `docs/CLI_JSON.md`) change seulement la valeur d'orientation des fichiers à
+  structure TIFF classique (NEF, ARW, DNG, PEF, SRW, 3FR, TIFF…), jamais les pixels, par copie temporaire vérifiée puis
+  `ReplaceFileW`. Refusé, sans toucher au fichier : JPEG XL (l'orientation est dans l'en-tête binaire du flux de
+  code), HEIF et CR3 (boîtes ISO BMFF : ajouter `irot` déplace des offsets), RAF, CRW, ORF, RW2 (structure propre), et tout
+  fichier sans entrée d'orientation (en ajouter une déplace des données). Pas de verbe de menu contextuel pour l'instant.
+
 ---
 
 ## 7. Performance

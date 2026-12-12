@@ -8,12 +8,14 @@
 #include <cstring>
 #include <limits>
 #include <print>
+#include <string>
 #include <vector>
 
 #include <wil/com.h>
 
 #include "omni/core/byte_reader.h"
 #include "omni/core/image.h"
+#include "omni/core/orientation.h"
 #include "omni/core/stream_reader.h"
 #include "omni/core/text.h"
 
@@ -196,12 +198,134 @@ void testText()
 
 } // namespace
 
+// Minimal TIFF: header, IFD0 with Orientation (and optionally an XMP packet).
+std::vector<std::byte> tiff(bool big, uint16_t orientation, bool withTag = true, bool withXmp = false, uint16_t magic = 42)
+{
+    std::vector<std::byte> v;
+    const auto p16 = [&](uint16_t x) {
+        v.push_back(static_cast<std::byte>(big ? x >> 8 : x & 0xFF));
+        v.push_back(static_cast<std::byte>(big ? x & 0xFF : x >> 8));
+    };
+    const auto p32 = [&](uint32_t x) {
+        if (big)
+        {
+            p16(static_cast<uint16_t>(x >> 16));
+            p16(static_cast<uint16_t>(x & 0xFFFF));
+        }
+        else
+        {
+            p16(static_cast<uint16_t>(x & 0xFFFF));
+            p16(static_cast<uint16_t>(x >> 16));
+        }
+    };
+    v.push_back(static_cast<std::byte>(big ? 'M' : 'I'));
+    v.push_back(static_cast<std::byte>(big ? 'M' : 'I'));
+    p16(magic);
+    p32(8);
+    const std::string xmp = "<x:xmpmeta tiff:Orientation=\"6\"/>";
+    const uint16_t entries = static_cast<uint16_t>((withTag ? 1 : 0) + (withXmp ? 1 : 0));
+    p16(entries);
+    if (withTag)
+    {
+        p16(274);
+        p16(3);
+        p32(1);
+        p16(orientation);
+        p16(0);
+    }
+    if (withXmp)
+    {
+        p16(700);
+        p16(1);
+        p32(static_cast<uint32_t>(xmp.size()));
+        p32(static_cast<uint32_t>(8 + 2 + entries * 12 + 4));
+    }
+    p32(0); // next IFD
+    if (withXmp)
+    {
+        for (const char c : xmp)
+        {
+            v.push_back(static_cast<std::byte>(c));
+        }
+    }
+    return v;
+}
+
+HRESULT locateIn(const std::vector<std::byte>& file, omni::orientation::Location& loc)
+{
+    const omni::orientation::ReadFn read = [&](uint64_t off, std::span<std::byte> out) -> HRESULT {
+        if (off > file.size() || out.size() > file.size() - off)
+        {
+            return E_FAIL;
+        }
+        std::memcpy(out.data(), file.data() + off, out.size());
+        return S_OK;
+    };
+    return omni::orientation::locate(read, file.size(), loc);
+}
+
+void testOrientation()
+{
+    using omni::orientation::Op;
+    using omni::orientation::apply;
+    // Known EXIF cases: right = 90 CW, from normal -> 6; left from normal -> 8; 180 -> 3; flips -> 2 and 4.
+    EXPECT(apply(1, Op::Right) == 6);
+    EXPECT(apply(1, Op::Left) == 8);
+    EXPECT(apply(1, Op::Rotate180) == 3);
+    EXPECT(apply(1, Op::FlipHorizontal) == 2);
+    EXPECT(apply(1, Op::FlipVertical) == 4);
+    EXPECT(apply(6, Op::Right) == 3);
+    EXPECT(apply(6, Op::Left) == 1);
+    EXPECT(apply(8, Op::Left) == 3);
+    EXPECT(apply(2, Op::Rotate180) == 4);
+    EXPECT(apply(5, Op::Right) == 2); // transpose then 90 CW = mirror H
+    EXPECT(apply(0, Op::Right) == 0 && apply(9, Op::Left) == 0);
+    for (uint16_t o = 1; o <= 8; ++o)
+    {
+        EXPECT(apply(apply(o, Op::Right), Op::Left) == o);
+        EXPECT(apply(apply(apply(apply(o, Op::Right), Op::Right), Op::Right), Op::Right) == o);
+        EXPECT(apply(apply(o, Op::Rotate180), Op::Rotate180) == o);
+        EXPECT(apply(apply(o, Op::FlipHorizontal), Op::FlipHorizontal) == o);
+        EXPECT(apply(apply(o, Op::FlipVertical), Op::FlipVertical) == o);
+        EXPECT(apply(apply(o, Op::Right), Op::Right) == apply(o, Op::Rotate180));
+        EXPECT(apply(apply(o, Op::FlipHorizontal), Op::FlipVertical) == apply(o, Op::Rotate180));
+        EXPECT(apply(o, Op::Right) >= 1 && apply(o, Op::Right) <= 8);
+    }
+
+    omni::orientation::Location loc;
+    for (const bool big : {false, true})
+    {
+        auto f = tiff(big, 6);
+        EXPECT(SUCCEEDED(locateIn(f, loc)) && loc.value == 6 && loc.bigEndian == big && loc.valueOffset == 18 &&
+               !loc.xmpDigitOffset);
+        f = tiff(big, 3, true, true);
+        EXPECT(SUCCEEDED(locateIn(f, loc)) && loc.value == 3 && loc.xmpDigitOffset && loc.xmpValue == 6 &&
+               std::to_integer<char>(f[*loc.xmpDigitOffset]) == '6');
+    }
+    EXPECT(locateIn(tiff(false, 1, false), loc) == HRESULT_FROM_WIN32(ERROR_NOT_FOUND));
+    EXPECT(locateIn(tiff(false, 9), loc) == HRESULT_FROM_WIN32(ERROR_INVALID_DATA));
+    EXPECT(locateIn(tiff(false, 1, true, false, 0x4F52), loc) == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED));
+    EXPECT(locateIn(tiff(false, 1, true, false, 43), loc) == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED));
+    auto bad = tiff(false, 1);
+    bad.resize(12); // IFD0 entries cut off
+    EXPECT(locateIn(bad, loc) == HRESULT_FROM_WIN32(ERROR_INVALID_DATA));
+    bad = tiff(false, 1);
+    bad[4] = std::byte{0xFF};
+    bad[5] = std::byte{0xFF}; // IFD0 offset far past the end
+    EXPECT(FAILED(locateIn(bad, loc)));
+    std::vector<std::byte> jpeg{std::byte{0xFF}, std::byte{0xD8}, std::byte{0xFF}, std::byte{0xE1}, std::byte{0}, std::byte{4},
+                                std::byte{0}, std::byte{0}, std::byte{0}, std::byte{0}};
+    EXPECT(locateIn(jpeg, loc) == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED));
+    EXPECT(FAILED(locateIn({}, loc)));
+}
+
 int main()
 {
     testByteReader();
     testStreamReader();
     testImage();
     testText();
+    testOrientation();
     std::println("{} checks, {} failure(s)", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

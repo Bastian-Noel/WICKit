@@ -64,6 +64,7 @@ function Uninstall-All([string]$label) {
     Check "$label uninstall: no shortcut" (-not (Test-Path $lnk))
     Check "$label uninstall: no OmniCodec ProgID left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\OmniCodec.tga'))
     Check "$label uninstall: no context menu verb left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga\shell\OmniCodec.ConvertPng'))
+    Check "$label uninstall: no details lists left on .tga" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga') -or -not (Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga').FullDetails)
 }
 
 try {
@@ -139,6 +140,45 @@ try {
         $p = Start-Process cmd.exe -ArgumentList '/c', "`"$cmd`"" -PassThru -Wait -WindowStyle Hidden
         Check 'menu: the PNG verb converts a file' (Test-Path (Join-Path $env:TEMP 'menu-sample.png')) "exit=$($p.ExitCode)"
     }
+    # 3c2. Properties (docs/WINDOWS_INTEGRATION.md 6.6): Windows' photo property handler reads our decoder; the details
+    # lists are registered. A 5x3 24-bit TGA: dimensions and bit depth come out of the Shell property system.
+    $tgaFile = Join-Path $env:TEMP 'props-sample.tga'
+    $tw = 5; $th = 3; $tpix = New-Object byte[] ($tw * $th * 3)
+    for ($i = 0; $i -lt $tpix.Length; $i++) { $tpix[$i] = ($i * 11) % 256 }
+    $thdr = New-Object byte[] 18; $thdr[2] = 2; $thdr[12] = $tw; $thdr[14] = $th; $thdr[16] = 24; $thdr[17] = 0x20
+    [IO.File]::WriteAllBytes($tgaFile, $thdr + $tpix)
+    $fullDetails = (Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga' -ErrorAction SilentlyContinue).FullDetails
+    Check 'props: .tga FullDetails registered' ($fullDetails -and $fullDetails -like 'prop:*System.Image.Dimensions*System.Photo.CameraModel*') "$fullDetails"
+    foreach ($n in 'PreviewDetails', 'InfoTip', 'ExtendedTileInfo') {
+        Check "props: .tga $n registered" ([bool](Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga' -ErrorAction SilentlyContinue).$n) ''
+    }
+    $propsJson = & $cli props $tgaFile --json 2>$null | Out-String
+    Set-Content (Join-Path $results 'props-tga.json') $propsJson
+    $propsDoc = $null; try { $propsDoc = $propsJson | ConvertFrom-Json } catch { }
+    $pp = if ($propsDoc -and $propsDoc.files) { $propsDoc.files[0].properties } else { $null }
+    Check 'props: Shell property store: width 5' ($pp -and $pp.'System.Image.HorizontalSize'.value -eq '5') "$($pp.'System.Image.HorizontalSize'.value)"
+    Check 'props: Shell property store: height 3' ($pp -and $pp.'System.Image.VerticalSize'.value -eq '3') "$($pp.'System.Image.VerticalSize'.value)"
+    Check 'props: Shell property store: bit depth 24' ($pp -and $pp.'System.Image.BitDepth'.value -eq '24') "$($pp.'System.Image.BitDepth'.value)"
+    Check 'props: Shell property store: dimensions text' ($pp -and $pp.'System.Image.Dimensions'.present) "$($pp.'System.Image.Dimensions'.display)"
+    # The same through the Details columns Explorer shows (Shell.Application), by column title.
+    try {
+        $folder = (New-Object -ComObject Shell.Application).Namespace((Split-Path $tgaFile))
+        $item = $folder.ParseName((Split-Path $tgaFile -Leaf))
+        $cols = @{}; for ($c = 0; $c -lt 400; $c++) { $t = $folder.GetDetailsOf($null, $c); if ($t) { $cols[$t] = $c } }
+        $dimCol = if ($cols.ContainsKey('Dimensions')) { $cols['Dimensions'] } else { -1 }
+        $dims = if ($dimCol -ge 0) { $folder.GetDetailsOf($item, $dimCol) } else { '' }
+        Check 'props: Explorer Dimensions column shows 5 x 3' ($dims -match '5' -and $dims -match '3') "'$dims'"
+    } catch { Check 'props: Explorer Dimensions column' $false $_.Exception.Message }
+    # Lossless rotation: orientation value only, on a TIFF-structured sample (no decoder needed).
+    $nef = Join-Path $env:TEMP 'rotate-sample.nef'
+    $tiff = [byte[]](0x49,0x49,0x2A,0,8,0,0,0, 1,0, 0x12,1, 3,0, 1,0,0,0, 1,0,0,0, 0,0,0,0, 1,2,3,4,5,6,7,8)
+    [IO.File]::WriteAllBytes($nef, $tiff)
+    $rot = & $cli rotate $nef --right --json 2>$null | Out-String
+    $rotDoc = $null; try { $rotDoc = $rot | ConvertFrom-Json } catch { }
+    $after = [IO.File]::ReadAllBytes($nef)
+    Check 'rotate: --right ok, orientation 1 -> 6' ($rotDoc -and $rotDoc.ok -and $rotDoc.rotated[0].orientation_after -eq 6) "$($rotDoc.message)"
+    Check 'rotate: only the orientation bytes changed' ($after.Length -eq $tiff.Length -and $after[18] -eq 6 -and $after[19] -eq 0 -and (Compare-Object $tiff[20..($tiff.Length-1)] $after[20..($after.Length-1)]) -eq $null) ''
+    Check 'rotate: no temporary file left' (-not (Get-ChildItem $env:TEMP -Filter 'rotate-sample.nef.omnirot-*' -ErrorAction SilentlyContinue))
     # 3d. --replace-icons: .tga gets a program's icon first (as a program would register it), then ours replaces it
     # and uninstall --icons gives it back exactly.
     # Step 3b already gave .pcx our own icon: take the pack off first, so the fake program below owns .pcx.

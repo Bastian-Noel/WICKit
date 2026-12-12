@@ -232,8 +232,12 @@ public class LocatorAndMiscTests
         try
         {
             Assert.Null(CliLocator.Locate(null, app, pf));
+            // The runtime root holds the installed app (OmniCodec.exe), never the CLI: not a candidate.
             File.WriteAllText(Path.Combine(pf, "OmniCodec", "omnicodec.exe"), "");
-            Assert.Equal(Path.Combine(pf, "OmniCodec", "omnicodec.exe"), CliLocator.Locate(null, app, pf));
+            Assert.Null(CliLocator.Locate(null, app, pf));
+            Directory.CreateDirectory(Path.Combine(pf, "OmniCodec", "tools"));
+            File.WriteAllText(Path.Combine(pf, "OmniCodec", "tools", "omnicodec.exe"), "");
+            Assert.Equal(Path.Combine(pf, "OmniCodec", "tools", "omnicodec.exe"), CliLocator.Locate(null, app, pf));
             File.WriteAllText(Path.Combine(tools, "omnicodec.exe"), "");
             Assert.Equal(Path.Combine(tools, "omnicodec.exe"), CliLocator.Locate(null, app, pf));
             File.WriteAllText(Path.Combine(app, "omnicodec.exe"), "");

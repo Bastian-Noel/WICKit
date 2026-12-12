@@ -213,3 +213,39 @@ Pages lues le 2026-12-12 (learn.microsoft.com/en-us/windows/win32/shell/) :
   utilisé par Windows lui-même, à contrôler en test manuel), la valeur `Icon` d'un verbe, et le fait que Windows 11
   range les verbes statiques sous « Afficher plus d'options » (page non trouvée). Ces trois points sont écrits dans
   `docs/MANUAL_TESTS.md` comme à observer.
+
+## Propriétés d'image et rotation (2026-12-12)
+
+Pages lues le 2026-12-12 (learn.microsoft.com/en-us/windows/win32/) :
+
+- `properties/building-property-handlers-property-lists` : une liste de propriétés est une chaîne `prop:` suivie de noms
+  canoniques séparés par `;`, chacun pouvant être précédé de `*` (« ne pas afficher dans le volet d'aperçu si la valeur
+  n'est pas définie » ; seul drapeau défini). Valeurs : `FullDetails` (onglet Détails), `PreviewDetails` (volet d'aperçu),
+  `PreviewTitle`, `TileInfo`, `ExtendedTileInfo`, `InfoTip`, `QuickTip`. Elles se stockent « par le système d'association
+  de fichiers du Shell sous `HKEY_CLASSES_ROOT` », sur l'extension ou sur un ProgID ; l'exemple de la page utilise un ProgID.
+  **Non documenté** : l'ordre exact de recherche, et `SystemFileAssociations` (n'apparaît que dans la page suivante pour
+  `ShellEx`). Choix : on écrit sous `SystemFileAssociations\<ext>`, **comme Microsoft pour JPEG XL** (relevé ci-dessous :
+  `FullDetails`, `PreviewDetails`, `InfoTip`, `ExtendedTileInfo`, `ImageOptionFlags`, `SetDefaultsFor`) ; `ImageOptionFlags` et
+  `SetDefaultsFor` (non documentés) ne sont pas repris.
+- `wic/-wic-integrationregentries` : pour Explorateur et Galerie de photos, un codec doit fournir `IThumbnailProvider` et
+  `IPropertyStore` ; le système fournit des implémentations par défaut ; **le gestionnaire de propriétés par défaut
+  fonctionne pour tout format WIC à conteneur TIFF ou JPEG** (autre conteneur : écrire son propre `IPropertyStore`) ;
+  `ContainerAssociations` = GUID TIFF indique que le conteneur utilise les chemins de métadonnées TIFF ; le gestionnaire
+  garde synchronisées les propriétés équivalentes de plusieurs formats de métadonnées. Rien sur « Faire pivoter », une
+  orientation ou un encodeur.
+- `properties/props-system-photo-orientation` : `System.Photo.Orientation`, `{14B81DA1-0135-4D31-96D9-6CBFC9671A99}, 274`,
+  UInt16, valeur Exif stockée ; permet d'orienter l'image « sans ré-orienter les pixels ni la ré-enregistrer, ce qui
+  perdrait en fidélité ». Valeurs : 1 normal, 2 miroir horizontal, 3 rotation 180°, 4 miroir vertical, 5 transposition,
+  6 « Rotate270 », 7 transversale, 8 « Rotate90 » (noms de Microsoft : ils désignent la transformation à appliquer aux
+  données pour retrouver l'image, d'où 6 = quart de tour horaire à l'affichage ; la page ne le précise pas, on s'appuie sur
+  la définition Exif de l'étiquette 274 : 6 = ligne 0 à droite, colonne 0 en haut).
+- `shell/fa-file-types`, `shell/fa-perceivedtypes` : rien sur les listes de propriétés ni sur « Faire pivoter ».
+- `wic/photo-metadata-policies` : page vide (une phrase). Pages introuvables (404) : `wic/-wic-codec-fastmetadataencoder`,
+  `wic/-wic-codec-metadataencoder`. **Aucune page trouvée** sur le fonctionnement de la commande « Faire pivoter » de
+  l'Explorateur : ce qu'elle exige d'un codec n'est pas documenté.
+
+Relevé sur la machine (lecture seule) : `PropertySystem\PropertyHandlers\<ext>` = le gestionnaire photo pour `.arw`, `.cr2`,
+`.dds`, `.heic`, `.avif`, `.jxl`, `.bmp`, `.ico`, `.webp` ; `SystemFileAssociations\.jxl` et `.arw` portent des listes
+`FullDetails`/`PreviewDetails`/`InfoTip`/`ExtendedTileInfo` (celle de `.jxl`, générique image : dimensions, résolution,
+profondeur, appareil, exposition…, est celle que nous reprenons) ; `SystemFileAssociations\image` n'en porte pas (`Treatment`,
+`TypeOverlay` seulement).

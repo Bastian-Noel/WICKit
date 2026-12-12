@@ -126,6 +126,45 @@ void addDecoderKeys(const formats::Format& f, std::wstring_view dllPath, std::sp
     plan.ownedKeys.push_back(std::move(instance));
 }
 
+// Property lists of the Details tab, Preview Pane, tooltip and Extended Tiles views, as Microsoft registers them for its own
+// WIC image formats (survey of .jxl, docs/WINDOWS_REFERENCE.md). Written under SystemFileAssociations\<ext>: Explorer then
+// shows size, camera, exposure... of the photo property handler for our extensions too.
+struct PropertyList
+{
+    const wchar_t* name;
+    const wchar_t* value;
+};
+constexpr PropertyList kPhotoPropertyLists[] = {
+    {L"FullDetails",
+     L"prop:System.PropGroup.Description;System.Title;System.Subject;System.Rating;System.Keywords;*System.Photo.PeopleNames;"
+     L"System.Comment;System.PropGroup.Origin;System.Author;System.Photo.DateTaken;System.ApplicationName;System.DateAcquired;"
+     L"System.Copyright;System.PropGroup.Image;System.Image.ImageID;System.Image.Dimensions;System.Image.HorizontalSize;"
+     L"System.Image.VerticalSize;System.Image.HorizontalResolution;System.Image.VerticalResolution;System.Image.BitDepth;"
+     L"System.Image.Compression;System.Image.ResolutionUnit;System.Image.ColorSpace;System.Image.CompressedBitsPerPixel;"
+     L"System.PropGroup.Camera;System.Photo.CameraManufacturer;System.Photo.CameraModel;System.Photo.FNumber;"
+     L"System.Photo.ExposureTime;System.Photo.ISOSpeed;System.Photo.ExposureBias;System.Photo.FocalLength;"
+     L"System.Photo.MaxAperture;System.Photo.MeteringMode;System.Photo.SubjectDistance;System.Photo.Flash;"
+     L"System.Photo.FlashEnergy;System.Photo.FocalLengthInFilm;System.PropGroup.PhotoAdvanced;System.Photo.LensManufacturer;"
+     L"System.Photo.LensModel;System.Photo.FlashManufacturer;System.Photo.FlashModel;System.Photo.CameraSerialNumber;"
+     L"System.Photo.Contrast;System.Photo.Brightness;System.Photo.LightSource;System.Photo.ExposureProgram;"
+     L"System.Photo.Saturation;System.Photo.Sharpness;System.Photo.WhiteBalance;System.Photo.PhotometricInterpretation;"
+     L"System.Photo.DigitalZoom;System.Photo.EXIFVersion;System.PropGroup.GPS;*System.GPS.Latitude;*System.GPS.Longitude;"
+     L"*System.GPS.Altitude;System.PropGroup.FileSystem;System.ItemNameDisplay;System.ItemType;System.ItemFolderPathDisplay;"
+     L"System.DateCreated;System.DateModified;System.Size;System.FileAttributes;System.OfflineAvailability;"
+     L"System.OfflineStatus;System.SharedWith;System.FileOwner;System.ComputerName"},
+    {L"PreviewDetails",
+     L"prop:System.Photo.DateTaken;System.Keywords;*System.Photo.PeopleNames;System.Rating;*System.Image.Dimensions;"
+     L"*System.Size;System.Title;System.Author;System.Comment;*System.OfflineAvailability;*System.OfflineStatus;"
+     L"System.Photo.CameraManufacturer;System.Photo.CameraModel;System.Subject;*System.Photo.FNumber;"
+     L"*System.Photo.ExposureTime;*System.Photo.ISOSpeed;*System.Photo.ExposureBias;*System.Photo.FocalLength;"
+     L"*System.Photo.MaxAperture;*System.Photo.MeteringMode;*System.Photo.SubjectDistance;*System.Photo.Flash;"
+     L"*System.Photo.FlashEnergy;*System.Photo.FocalLengthInFilm;*System.DateCreated;*System.DateModified;*System.SharedWith"},
+    {L"InfoTip", L"prop:System.Photo.DateTaken;System.Keywords;*System.Photo.PeopleNames;System.Rating;*System.Image.Dimensions;"
+                 L"*System.Size;System.Title"},
+    {L"ExtendedTileInfo", L"prop:System.CanonicalType;System.Size;System.DateModified;System.Photo.DateTaken;"
+                          L"System.Image.Dimensions;System.OfflineAvailability"},
+};
+
 ExtensionPlan extensionValues(const formats::Format& f, const std::wstring& ext)
 {
     using reg::Hive;
@@ -141,6 +180,11 @@ ExtensionPlan extensionValues(const formats::Format& f, const std::wstring& ext)
                                       Value::sz(kPhotoThumbnailProvider)});
         e.values.push_back(ValueWrite{Hive::Software, std::wstring(kPropertyHandlersKey) + L"\\" + ext, L"",
                                       Value::sz(kPhotoPropertyHandler)});
+        for (const auto& list : kPhotoPropertyLists)
+        {
+            e.values.push_back(
+                ValueWrite{Hive::Classes, L"SystemFileAssociations\\" + ext, list.name, Value::sz(list.value)});
+        }
     }
     e.values.push_back(ValueWrite{Hive::Software, std::wstring(kKindMapKey), ext, Value::sz(picture ? L"picture" : L"video")});
     return e;
