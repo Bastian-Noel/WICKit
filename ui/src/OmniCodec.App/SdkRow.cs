@@ -7,7 +7,7 @@ namespace OmniCodec.App;
 /// <summary>View model of one external component on the "Composants externes" page.</summary>
 public sealed class SdkRow : Observable
 {
-    private bool _installed, _fetching, _otherFetching;
+    private bool _installed, _fetching, _otherFetching, _justInstalled;
     private double _progress;
     private bool _indeterminate = true;
     private string _step = "";
@@ -19,10 +19,12 @@ public sealed class SdkRow : Observable
     {
         Info = info;
         _installed = info.Installed;
-        Name = string.IsNullOrWhiteSpace(info.Name) ? info.Id : info.Name!;
-        ModulesText = info.Modules.Count == 0 ? "" : "Utilisé par : " + string.Join(", ", info.Modules);
+        var known = ModuleCatalog.ComponentName(info.Id);
+        Name = known != info.Id ? known : string.IsNullOrWhiteSpace(info.Name) ? info.Id : info.Name!;
+        ModulesText = ModuleCatalog.ComponentUsage(info.Id, info.Modules);
         Detail = info.Detail ?? "";
-        DownloadLabel = $"Télécharger {Name}";
+        DownloadLabel = $"Ouvrir la page de téléchargement de {Name} dans le navigateur";
+        CopyLabel = $"Copier le lien de téléchargement de {Name}";
         ChooseLabel = $"Choisir le fichier d'installation de {Name}";
         CancelLabel = $"Annuler le téléchargement de {Name}";
         ProgressLabel = $"Progression du téléchargement de {Name}";
@@ -35,13 +37,23 @@ public sealed class SdkRow : Observable
     public string ModulesText { get; }
     public string Detail { get; }
     public string DownloadLabel { get; }
+    public string CopyLabel { get; }
+    /// <summary>Official download page (copied by "Copier le lien").</summary>
+    public string? Page => Info.Page;
+    public string DropHint => "Le téléchargement est détecté tout seul. Vous pouvez aussi glisser-déposer le fichier téléchargé sur cette page.";
     public string ChooseLabel { get; }
     public string CancelLabel { get; }
     public string ProgressLabel { get; }
     public string LaunchLabel { get; }
 
-    public string StateText => _installed ? "Installé" : "Non installé";
+    public string StateText => _installed ? "Installé" + (string.IsNullOrEmpty(Info.Version) ? "" : $" (version {Info.Version})")
+        : Info.TooOld ? $"Version {Info.Version} trop ancienne : à mettre à jour"
+        : "Non installé";
+
+    /// <summary>Set once the component was seen installed during this visit: "Retour aux formats".</summary>
+    public Visibility ShowBack => _justInstalled ? Visibility.Visible : Visibility.Collapsed;
     public bool IsFetching => _fetching;
+    public bool IsInstalled => _installed;
     public FetchResult? Verified => _verified;
 
     public bool CanStart => !_otherFetching;
@@ -65,11 +77,15 @@ public sealed class SdkRow : Observable
         : "";
     public string HashLine => _verified is null ? "" : $"SHA-256 : {_verified.Sha256}";
 
-    public void SetInstalled(bool installed)
+    public void SetInstalled(bool installed, bool justInstalled = false)
     {
         _installed = installed;
-        Notify(nameof(StateText), nameof(ShowStart), nameof(ShowLaunch));
+        _justInstalled = installed && justInstalled;
+        Notify(nameof(StateText), nameof(ShowStart), nameof(ShowLaunch), nameof(ShowBack));
     }
+
+    /// <summary>The installer was started: the page watches for the component to appear.</summary>
+    public bool WaitingForInstall { get; private set; }
 
     /// <summary>Another row is downloading: the start buttons are disabled (one fetch at a time).</summary>
     public void SetOtherFetching(bool value)
@@ -120,8 +136,13 @@ public sealed class SdkRow : Observable
         Notify(nameof(ShowFileInfo), nameof(ShowLaunch), nameof(FileLine), nameof(SignerLine), nameof(HashLine));
     }
 
-    public void Launched() => ShowMessage(InfoBarSeverity.Success, "Installateur lancé",
-        "Terminez l'assistant d'installation, puis cliquez sur « Actualiser » pour voir le composant installé.");
+    public void Launched()
+    {
+        WaitingForInstall = true;
+        OnPropertyChanged(nameof(WaitingForInstall));
+        ShowMessage(InfoBarSeverity.Success, "Installateur lancé",
+            "Terminez l'assistant d'installation : OmniCodec détectera le composant tout seul.");
+    }
 
     private void Notify(params string[] names)
     {

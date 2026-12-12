@@ -92,6 +92,20 @@ public sealed class AppState
         }
     }
 
+    /// <summary>Version of this app (Directory.Build.props), used to find the sample pack.</summary>
+    public string AppVersion { get; } =
+        (typeof(AppState).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion
+         ?? typeof(AppState).Assembly.GetName().Version?.ToString(3) ?? "0").Split('+')[0];
+
+    /// <summary>Install mode chosen in the start-up dialog; the État page runs it (and shows the result) once.</summary>
+    public InstallMode? PendingInstall { get; set; }
+
+    /// <summary>The start-up offer is made once per launch.</summary>
+    public bool InstallOffered { get; set; }
+
+    public StoreCodecService StoreCodecs { get; } = new(new PackageManagerSource());
+
     public CliResult<StatusReport>? LastStatus { get; private set; }
 
     /// <summary>A write command is running (one at a time).</summary>
@@ -146,6 +160,10 @@ public sealed class AppState
         SaveSettings();
         ThemeChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>Marks the app busy during an operation that does not go through <see cref="RunWriteAsync"/>
+    /// (removal of a Store package), so that the pages disable their buttons.</summary>
+    public void SetBusyExternally(bool value) => SetBusy(value);
 
     private void SetBusy(bool value)
     {

@@ -102,11 +102,13 @@ public sealed class CliRunner(Func<string?> locateCli, IProcessLauncher launcher
 
     /// <summary>Runs <c>fetch &lt;sdk&gt;</c> (no elevation): the CLI opens the official page, waits for the download
     /// in the Downloads folder and verifies the file, or verifies <paramref name="file"/> directly. It never runs the
-    /// file. Cancelling kills the process and returns <see cref="CliOutcome.Cancelled"/>.</summary>
+    /// file. <paramref name="openBrowser"/> false keeps the page closed (the user copied the link and opens it elsewhere).
+    /// Cancelling kills the process and returns <see cref="CliOutcome.Cancelled"/>.</summary>
     public async Task<CliResult<FetchResult>> FetchAsync(string sdk, string? file = null, CancellationToken ct = default,
-        IProgress<(double Progress, string Step)>? progress = null)
+        IProgress<(double Progress, string Step)>? progress = null, bool openBrowser = true)
     {
         var args = new List<string> { "fetch", sdk };
+        if (!openBrowser && file is null) args.Add("--no-open");
         if (file is not null) { args.Add("--file"); args.Add(file); }
         args.Add("--json");
         if (progress is not null && file is null) args.Add("--progress");

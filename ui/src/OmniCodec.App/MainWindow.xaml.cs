@@ -37,7 +37,25 @@ public sealed partial class MainWindow : Window
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(settings, "Paramètres");
             }
             Nav.SelectedItem = Nav.MenuItems[0];
+            _ = OfferInstallAtStartAsync();
         };
+    }
+
+    /// <summary>First launch of the single exe with nothing installed: offer Portable or Installer whatever the page,
+    /// once per launch (never in silent mode: App.OnLaunched does not create this window then). The choice is run by
+    /// the État page, which shows the progress and the result.</summary>
+    private async Task OfferInstallAtStartAsync()
+    {
+        var state = AppState.Current;
+        if (state.InstallOffered || state.EmbeddedManifest is null) return;
+        state.InstallOffered = true;
+        var status = await state.RefreshStatusAsync();
+        if (status.Report is not { Runtime.Installed: false } || state.IsBusy || Root.XamlRoot is null) return;
+        if (await InstallOffer.AskAsync(Root.XamlRoot, Root.ActualTheme, firstRun: true) is { } mode)
+        {
+            state.PendingInstall = mode;
+            NavigateTo("status");
+        }
     }
 
     /// <summary>Win32 handle of this window (pickers, the Explorer view).</summary>

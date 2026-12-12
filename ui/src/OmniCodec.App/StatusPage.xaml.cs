@@ -19,12 +19,23 @@ public sealed class IssueView(DoctorIssue issue)
 
 public sealed record ChoiceView(string Ext, string Choice, string Module);
 
+/// <summary>One Microsoft Store codec package, as shown in the list.</summary>
+public sealed class StoreCodecView(StoreCodec codec)
+{
+    public StoreCodec Codec { get; } = codec;
+    public string Title => Codec.Title;
+    public string Covers => "Prend en charge : " + Codec.Package.Covers + ".";
+    public string Takeover => Codec.TakeoverText;
+    public string VersionText => "Version " + Codec.Version;
+    public string FullName => Codec.FullName;
+    public string RemoveName => "Désinstaller " + Codec.Title;
+}
+
 public sealed partial class StatusPage : Page
 {
     private readonly AppState _state = AppState.Current;
     private MainWindow? _window;
-    /// <summary>The Portable / Installer choice is offered once per run when nothing is installed.</summary>
-    private static bool s_firstRunOffered;
+    private bool _updateAvailable;
 
     public StatusPage()
     {
@@ -35,6 +46,12 @@ public sealed partial class StatusPage : Page
     {
         _window = e.Parameter as MainWindow;
         await RefreshAsync();
+        // The start-up dialog (MainWindow) chose a mode: run it here, where progress and result are shown.
+        if (_state.PendingInstall is { } mode && !_state.IsBusy)
+        {
+            _state.PendingInstall = null;
+            await InstallAsync(mode);
+        }
     }
 
     private async Task RefreshAsync()
@@ -46,6 +63,7 @@ public sealed partial class StatusPage : Page
         var doctorTask = _state.Runner.GetDoctorAsync();
         var status = await statusTask;
         var doctor = await doctorTask;
+        var store = await _state.StoreCodecs.ListAsync(status.Report);
         LoadingRing.IsActive = false;
         RefreshButton.IsEnabled = true;
 
@@ -54,119 +72,114 @@ public sealed partial class StatusPage : Page
             CliMissingBar.Message = Messages.CliMissing;
             CliMissingBar.IsOpen = true;
         }
-        ShowRuntime(status);
+        ShowSummary(status);
         ShowBanners(status.Report);
+        ShowStore(store);
         ShowDoctor(doctor, status.Outcome == CliOutcome.CliMissing);
         ShowChoices(status.Report);
         UpdateButtons();
-
-        // First launch of the single exe (docs/INSTALLER.md §10.1): offer Portable or Installer.
-        if (!s_firstRunOffered && status.Report is { Runtime.Installed: false } && _state.EmbeddedManifest is not null
-            && !_state.IsBusy)
-        {
-            s_firstRunOffered = true;
-            await OfferInstallAsync(firstRun: true);
-        }
     }
 
-    private void ShowRuntime(CliResult<StatusReport> status)
+    private void ShowSummary(CliResult<StatusReport> status)
     {
+        var s = status.Report;
         var cli = _state.CliPath;
-        if (status.Report is { } s)
+        var summary = StatusSummary.From(s);
+        var vsRuntime = s is null ? PackageVsRuntime.Same : VersionText.Classify(_state.PackageVersion, s.Runtime.Installed, s.Runtime.Version);
+        _updateAvailable = s is not null && (vsRuntime == PackageVsRuntime.Newer
+            || (_state.PackageVersion is null && s.Runtime.Installed && s.Runtime.UpdateAvailable && !s.Runtime.RunningFromRuntime && cli is not null));
+
+        TileInstalled.Text = s is null ? "Inconnu" : summary.Installed ? "Oui" : "Non";
+        TileMode.Text = summary.ModeLabel;
+        TileVersion.Text = summary.Version ?? "—";
+        TileFormats.Text = s is null ? "—" : summary.Installed ? summary.ActiveFormats.ToString() : "0";
+
+        bool ok = summary.Installed && !_updateAvailable;
+        SummaryOkIcon.Visibility = ok ? Visibility.Visible : Visibility.Collapsed;
+        SummaryWarnIcon.Visibility = ok ? Visibility.Collapsed : Visibility.Visible;
+        if (s is null)
         {
-            RuntimeText.Text = s.Runtime.Installed
-                ? $"Installé dans {s.Runtime.Path} (version {s.Runtime.Version ?? "inconnue"})."
-                : "Non installé. Le runtime copie les DLL et omnicodec.exe dans C:\\Program Files\\OmniCodec pour que les formats restent actifs quel que soit l'emplacement de cette application.";
-            CliText.Text = $"omnicodec.exe {s.Version ?? ""} : {cli}";
+            SummaryTitle.Text = "État inconnu";
+            SummaryText.Text = status.Outcome == CliOutcome.CliMissing
+                ? "Les décodeurs d'OmniCodec sont introuvables."
+                : "Impossible de lire l'état : " + status.Message;
+        }
+        else if (!summary.Installed)
+        {
+            SummaryTitle.Text = "OmniCodec n'est pas installé";
+            SummaryText.Text = "Installez-le pour que Windows ouvre vos formats (miniatures, aperçus, applications de photos).";
+        }
+        else if (_updateAvailable)
+        {
+            SummaryTitle.Text = "Une mise à jour est disponible";
+            SummaryText.Text = $"La version installée est la {s.Runtime.Version ?? "inconnue"} ; cette application contient la {_state.PackageVersion ?? s.Version ?? "dernière"}.";
         }
         else
         {
-            RuntimeText.Text = status.Outcome == CliOutcome.CliMissing ? "État inconnu : omnicodec.exe est introuvable." : "État inconnu : " + status.Message;
-            CliText.Text = cli is null ? "" : $"omnicodec.exe : {cli}";
+            SummaryTitle.Text = "OmniCodec est installé";
+            SummaryText.Text = summary.ActiveFormats == 0
+                ? "Aucun format n'est encore activé : choisissez-les dans la page Formats."
+                : $"{summary.ActiveFormats} format(s) actif(s), soit {summary.ActiveExtensions} extension(s) ouvertes par OmniCodec.";
         }
+
+        // Technical details (collapsed by default).
+        RuntimeText.Text = s is null ? "" : s.Runtime.Installed
+            ? $"Installé dans {s.Runtime.Path} (version {s.Runtime.Version ?? "inconnue"})."
+            : "Non installé. Les décodeurs sont copiés dans C:\\Program Files\\OmniCodec à l'installation.";
+        CliText.Text = cli is null ? "" : $"omnicodec.exe {s?.Version ?? ""} : {cli}";
     }
 
-    /// <summary>One InfoBar per thing the user can fix: runtime update, each previous installation, orphan registrations.</summary>
+    /// <summary>One InfoBar per thing the user can fix: installing the app too, an older exe, damaged files, previous
+    /// installations (all of them in a single bar). The update itself is the first action, not a banner.</summary>
     private void ShowBanners(StatusReport? s)
     {
         BannerPanel.Children.Clear();
         if (s is null) return;
-        var cli = _state.CliPath;
-
-        // Single-file exe (docs/INSTALLER.md §10.4): compare the embedded package with the installed runtime.
-        // Development layout: the CLI next to the app reports update_available itself.
         var vsRuntime = VersionText.Classify(_state.PackageVersion, s.Runtime.Installed, s.Runtime.Version);
-        bool update = vsRuntime == PackageVsRuntime.Newer
-                      || (_state.PackageVersion is null && s.Runtime.Installed && s.Runtime.UpdateAvailable
-                          && !s.Runtime.RunningFromRuntime && cli is not null);
-        var newVersion = _state.PackageVersion ?? s.Version;
-        if (update)
+        if (_state.EmbeddedPackageError is { } error)
         {
-            AddBanner(InfoBarSeverity.Informational, "Mise à jour du runtime disponible",
-                $"Le runtime installé (version {s.Runtime.Version ?? "inconnue"}) est plus ancien que celui de cette application (version {newVersion ?? "inconnue"}). " +
-                "Les formats déjà actifs sont réenregistrés depuis les nouveaux fichiers.",
-                "Mettre à jour", async () =>
-                {
-                    if (_state.PackageDirectoryForInstall() is { } package)
-                        await RunAsync(CliCommands.UpdateRuntime(package), "Runtime mis à jour");
-                });
+            AddBanner(InfoBarSeverity.Error, "Les fichiers d'installation sont endommagés",
+                "Ils ne correspondent pas à ce qu'OmniCodec.exe attend : retéléchargez l'application. (" + error + ")", null, null);
         }
-        else if (s.Runtime.Installed && s.Runtime.Mode == "portable" && _state.EmbeddedManifest is not null
+        else if (!_updateAvailable && s.Runtime.Installed && s.Runtime.Mode == "portable" && _state.EmbeddedManifest is not null
                  && vsRuntime == PackageVsRuntime.Same && !_state.RunningFromRuntime(s.Runtime.Path))
         {
-            // §10.4: runtime installed in Portable mode, app not installed: only the app and its shortcut are added.
             AddBanner(InfoBarSeverity.Informational, "Installer aussi l'application ?",
-                "Le runtime est installé en mode Portable : cette application reste où elle est. Vous pouvez la copier dans " +
+                "Les décodeurs sont installés en mode Portable : cette application reste où elle est. Vous pouvez la copier dans " +
                 $"{s.Runtime.Path} avec un raccourci dans le menu Démarrer.",
                 "Installer l'application", async () =>
                 {
                     if (_state.PackageDirectoryForInstall() is { } package && Environment.ProcessPath is { } self)
-                        await RunAsync(InstallCommands.RuntimeInstall(package, InstallMode.Installer, self), "Application installée");
+                        await RunAsync([InstallCommands.RuntimeInstall(package, InstallMode.Installer, self)], "Application installée");
                 });
         }
         else if (vsRuntime == PackageVsRuntime.Older)
         {
-            AddBanner(InfoBarSeverity.Warning, "Une version plus récente est installée",
-                $"Cette application contient la version {_state.PackageVersion} du runtime, mais la version {s.Runtime.Version} est déjà installée. " +
-                "Rien n'est remplacé : l'application gère la version installée. Pour revenir à une version antérieure, désinstallez d'abord OmniCodec.",
-                null, null);
-        }
-        if (_state.EmbeddedPackageError is { } error)
-        {
-            AddBanner(InfoBarSeverity.Error, "Paquet d'installation endommagé",
-                "Les fichiers contenus dans OmniCodec.exe ne correspondent pas à leur manifeste : retéléchargez l'application. (" + error + ")",
-                null, null);
+            AddBanner(InfoBarSeverity.Warning, "Une version plus récente est déjà installée",
+                $"Cette application contient la version {_state.PackageVersion}, mais la version {s.Runtime.Version} est installée. " +
+                "Rien n'est remplacé. Pour revenir à une version antérieure, désinstallez d'abord OmniCodec.", null, null);
         }
 
-        foreach (var other in s.OtherInstalls.Where(o => o.IsPrevious && !string.IsNullOrWhiteSpace(o.InstallDir)))
-        {
-            var dir = other.InstallDir!;
-            AddBanner(InfoBarSeverity.Warning, "Ancienne installation d'OmniCodec détectée",
-                $"Des décodeurs sont encore enregistrés depuis « {dir} »" +
-                (other.RuntimeVersion is null ? "" : $" (version {other.RuntimeVersion})") +
-                (other.Extensions.Count == 0 ? "." : $" pour {string.Join(", ", other.Extensions.Take(10))}{(other.Extensions.Count > 10 ? "…" : "")}.") +
-                (other.DllsPresent ? "" : " Certaines de ses DLL ont disparu."),
-                "Retirer l'ancienne installation", async () =>
-                {
-                    if (!await ConfirmAsync("Retirer l'ancienne installation ?",
-                            $"Tous les enregistrements faits depuis « {dir} » seront retirés, ainsi que ses fichiers d'installation, " +
-                            "et les réglages d'origine de Windows sauvegardés dans son install.json seront restaurés. " +
-                            "L'installation actuelle n'est pas touchée.\n\nWindows demandera l'autorisation administrateur.",
-                            "Retirer", destructive: true))
-                        return;
-                    await RunAsync(CliCommands.RemovePreviousInstall(dir), "Ancienne installation retirée");
-                });
-        }
-
+        var previous = s.OtherInstalls.Where(o => o.IsPrevious && !string.IsNullOrWhiteSpace(o.InstallDir)).ToList();
         var orphans = s.OtherInstalls.Where(o => o.IsOrphan).ToList();
-        if (orphans.Count > 0)
+        if (previous.Count + orphans.Count > 0)
         {
-            var exts = orphans.SelectMany(o => o.Extensions).Distinct().ToList();
-            AddBanner(InfoBarSeverity.Warning, "Enregistrements orphelins",
-                "Des décodeurs OmniCodec sont enregistrés sans qu'aucun install.json ne les décrive" +
+            var exts = previous.Concat(orphans).SelectMany(o => o.Extensions).Distinct().ToList();
+            AddBanner(InfoBarSeverity.Warning, "Restes d'anciennes installations d'OmniCodec",
+                "Windows utilise encore des décodeurs OmniCodec qui ne viennent pas de l'installation actuelle" +
                 (exts.Count == 0 ? "." : $" ({string.Join(", ", exts.Take(10))}{(exts.Count > 10 ? "…" : "")}).") +
-                " Les clés d'extension qu'ils ont écrites restent en place.",
-                "Nettoyer", async () => await RunAsync(CliCommands.UninstallOrphans, "Enregistrements orphelins retirés"));
+                " Les retirer évite des conflits.",
+                "Nettoyer", async () =>
+                {
+                    if (!await ConfirmAsync("Retirer les anciennes installations ?",
+                            "Les formats enregistrés par ces anciennes installations seront retirés avec leurs fichiers, et les réglages " +
+                            "d'origine de Windows qu'elles avaient sauvegardés seront restaurés. L'installation actuelle n'est pas touchée.\n\n" +
+                            "Windows demandera l'autorisation administrateur.", "Retirer", destructive: true))
+                        return;
+                    var commands = previous.Select(o => CliCommands.RemovePreviousInstall(o.InstallDir!)).ToList();
+                    if (orphans.Count > 0) commands.Add(CliCommands.UninstallOrphans);
+                    await RunAsync(commands, "Anciennes installations retirées");
+                });
         }
     }
 
@@ -191,6 +204,13 @@ public sealed partial class StatusPage : Page
         });
     }
 
+    private void ShowStore(IReadOnlyList<StoreCodec> codecs)
+    {
+        StoreList.ItemsSource = codecs.Select(c => new StoreCodecView(c)).ToList();
+        StoreEmptyText.Visibility = codecs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        StoreEmptyText.Text = "Aucune extension Microsoft d'image ou de vidéo n'est installée pour votre compte.";
+    }
+
     private void ShowDoctor(CliResult<DoctorReport> doctor, bool cliMissing)
     {
         if (doctor.Report is { } d)
@@ -206,7 +226,7 @@ public sealed partial class StatusPage : Page
         else
         {
             IssueList.ItemsSource = null;
-            DoctorSummary.Text = cliMissing ? "Diagnostic indisponible sans omnicodec.exe." : "Diagnostic indisponible : " + doctor.Message;
+            DoctorSummary.Text = cliMissing ? "Diagnostic indisponible : les décodeurs d'OmniCodec sont introuvables." : "Diagnostic indisponible : " + doctor.Message;
         }
     }
 
@@ -227,55 +247,118 @@ public sealed partial class StatusPage : Page
         var s = _state.LastStatus?.Report;
         bool busy = _state.IsBusy;
         bool fromRuntime = cli is not null && CliLocator.IsInRuntimeFolder(cli, s?.Runtime.Path);
-        InstallRuntimeButton.IsEnabled = !busy && cli is not null && s is not null && !fromRuntime && !(s.Runtime.Installed && _state.EmbeddedManifest is not null);
-        ToolTipService.SetToolTip(InstallRuntimeButton, fromRuntime
-            ? "omnicodec.exe est déjà celui du runtime installé."
-            : "Copie le runtime de ce paquet dans C:\\Program Files\\OmniCodec");
-        UninstallAllButton.IsEnabled = !busy && s is not null && (s.Runtime.Installed || s.Modules.Any(m => m.Installed));
+        bool installed = s?.Runtime.Installed == true;
+
+        UpdateButton.Content = installed ? "Mettre à jour" : "Installer…";
+        UpdateButton.IsEnabled = !busy && cli is not null && s is not null
+            && (installed ? _updateAvailable : !fromRuntime || _state.EmbeddedManifest is not null);
+        UpdateText.Text = !installed
+            ? "Copie les décodeurs d'OmniCodec dans C:\\Program Files\\OmniCodec pour que les formats restent actifs. Windows demandera l'autorisation administrateur."
+            : _updateAvailable
+                ? "Remplace les décodeurs installés par ceux de cette application. Les formats déjà actifs sont réenregistrés."
+                : "OmniCodec est à jour.";
+        UninstallAllButton.IsEnabled = !busy && s is not null && (installed || s.Modules.Any(m => m.Installed));
         ClearCacheButton.IsEnabled = !busy && cli is not null;
-        Busy.IsActive = busy;
+        BusyPanel.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         SetBannersEnabled(!busy);
+        foreach (var b in AllStoreButtons()) b.IsEnabled = !busy;
+    }
+
+    private IEnumerable<Button> AllStoreButtons()
+    {
+        for (int i = 0; i < (StoreList.Items?.Count ?? 0); i++)
+            if (StoreList.ContainerFromIndex(i) is DependencyObject c && FindButton(c) is { } b) yield return b;
+    }
+
+    private static Button? FindButton(DependencyObject root)
+    {
+        int n = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < n; i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is Button b) return b;
+            if (FindButton(child) is { } found) return found;
+        }
+        return null;
     }
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
 
     private void OpenSettings_Click(object sender, RoutedEventArgs e) => _window?.NavigateTo("settings");
 
-    private async void InstallRuntime_Click(object sender, RoutedEventArgs e)
+    private async void Update_Click(object sender, RoutedEventArgs e)
     {
-        if (_state.EmbeddedManifest is not null)
+        var s = _state.LastStatus?.Report;
+        if (s?.Runtime.Installed == true)
         {
-            await OfferInstallAsync(firstRun: false);
+            if (_state.PackageDirectoryForInstall() is { } package)
+                await RunAsync([CliCommands.UpdateRuntime(package)], "OmniCodec est à jour");
             return;
         }
-        if (_state.PackageDirectoryForInstall() is not { } package) return;
-        var source = $"du paquet « {package} »";
-        if (!await ConfirmAsync("Installer le runtime ?",
-                $"Les DLL et omnicodec.exe {source} seront copiés dans C:\\Program Files\\OmniCodec, " +
-                "et une entrée OmniCodec sera ajoutée dans Paramètres › Applications pour pouvoir tout désinstaller.\n\n" +
-                "Windows demandera l'autorisation administrateur.",
-                "Installer", destructive: false))
+        if (_state.EmbeddedManifest is not null)
+        {
+            if (await InstallOffer.AskAsync(XamlRoot, ActualTheme, firstRun: false) is { } mode) await InstallAsync(mode);
             return;
-        await RunAsync(new CliCommand(["runtime", "install", "--from", package, "--json"], true, "Installation du runtime"),
-            "Runtime installé");
+        }
+        if (_state.PackageDirectoryForInstall() is not { } dir) return;
+        if (!await ConfirmAsync("Installer OmniCodec ?",
+                $"Les décodeurs du dossier « {dir} » seront copiés dans C:\\Program Files\\OmniCodec, " +
+                "et une entrée OmniCodec sera ajoutée dans Paramètres › Applications pour pouvoir tout désinstaller.\n\n" +
+                "Windows demandera l'autorisation administrateur.", "Installer", destructive: false))
+            return;
+        await RunAsync([new CliCommand(["runtime", "install", "--from", dir, "--json"], true, "Installation d'OmniCodec")], "OmniCodec est installé");
     }
 
     private async void UninstallAll_Click(object sender, RoutedEventArgs e)
     {
         if (!await ConfirmAsync("Tout désinstaller ?",
-                "Tous les formats ajoutés par OmniCodec seront retirés, ainsi que l'entrée de Paramètres › Applications et le dossier " +
-                "C:\\Program Files\\OmniCodec. Les réglages d'origine de Windows sauvegardés dans install.json sont restaurés.\n\n" +
-                "Si des DLL sont en cours d'utilisation, leur suppression aura lieu au prochain redémarrage.",
+                "Tous les formats ajoutés par OmniCodec seront retirés, ainsi que son entrée dans Paramètres › Applications et le dossier " +
+                "C:\\Program Files\\OmniCodec. Les réglages d'origine de Windows sont restaurés.\n\n" +
+                "Si des fichiers sont en cours d'utilisation, leur suppression aura lieu au prochain redémarrage.",
                 "Tout désinstaller", destructive: true))
             return;
-        await RunAsync(new CliCommand(["uninstall", "--all", "--json"], true, "Désinstallation complète"), "OmniCodec désinstallé");
+        await RunAsync([new CliCommand(["uninstall", "--all", "--json"], true, "Désinstallation complète")], "OmniCodec est désinstallé");
     }
 
     private async void ClearCache_Click(object sender, RoutedEventArgs e) =>
-        await RunAsync(new CliCommand(["clear-cache", "--json"], true, "Cache des miniatures"), "Cache des miniatures vidé");
+        await RunAsync([new CliCommand(["clear-cache", "--json"], true, "Cache des miniatures")], "Cache des miniatures vidé");
 
-    /// <summary>Runs one elevated command, shows its result, refreshes; true on success.</summary>
-    private async Task<bool> RunAsync(CliCommand command, string successTitle)
+    private async void RemoveStore_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not string fullName) return;
+        var codec = (StoreList.ItemsSource as IEnumerable<StoreCodecView>)?.FirstOrDefault(v => v.FullName == fullName)?.Codec;
+        if (codec is null) return;
+        if (!await ConfirmAsync($"Désinstaller « {codec.Title} » ?", codec.ConfirmText, "Désinstaller", destructive: true)) return;
+        ResultBar.IsOpen = false;
+        BusyText.Text = $"Désinstallation de {codec.Title}…";
+        _state.SetBusyExternally(true);
+        UpdateButtons();
+        string? error;
+        try { error = await _state.StoreCodecs.RemoveAsync(fullName); }
+        finally { _state.SetBusyExternally(false); BusyText.Text = ""; }
+        if (error is null)
+            Show(InfoBarSeverity.Success, $"{codec.Title} désinstallé", "Les applications déjà ouvertes peuvent avoir besoin d'être relancées.");
+        else
+            Show(InfoBarSeverity.Error, $"{codec.Title} n'a pas pu être désinstallé", error);
+        await RefreshAsync();
+    }
+
+    /// <summary>Install with the chosen mode (docs/INSTALLER.md §10.1), one elevated command.</summary>
+    private async Task InstallAsync(InstallMode mode)
+    {
+        if (_state.PackageDirectoryForInstall() is not { } package) return;
+        bool ok = await RunAsync([InstallCommands.RuntimeInstall(package, mode, Environment.ProcessPath)],
+            mode == InstallMode.Installer ? "OmniCodec est installé" : "OmniCodec est installé (mode Portable)");
+        if (ok && mode == InstallMode.Installer && _state.LastStatus?.Report?.Runtime is { Installed: true } rt)
+            Show(InfoBarSeverity.Success, "OmniCodec est installé",
+                $"L'application est copiée dans {rt.Path} et se lance depuis le menu Démarrer. Ce fichier téléchargé peut être supprimé.");
+        else if (ok)
+            Show(InfoBarSeverity.Success, "OmniCodec est installé",
+                "Les décodeurs sont dans C:\\Program Files\\OmniCodec. Choisissez maintenant les formats à activer dans la page Formats.");
+    }
+
+    /// <summary>Runs elevated commands in one batch, shows the result, refreshes; true on success.</summary>
+    private async Task<bool> RunAsync(IReadOnlyList<CliCommand> commands, string successTitle)
     {
         ResultBar.IsOpen = false;
         BusyText.Text = "En cours…";
@@ -284,7 +367,7 @@ public sealed partial class StatusPage : Page
         IReadOnlyList<CliResult<CommandReport>> results;
         try
         {
-            results = await _state.RunWriteAsync([command], progress);
+            results = await _state.RunWriteAsync(commands, progress);
         }
         catch (InvalidOperationException ex)
         {
@@ -295,25 +378,26 @@ public sealed partial class StatusPage : Page
         {
             BusyText.Text = "";
         }
-        var r = results.FirstOrDefault();
-        if (r is { Success: true })
+        bool ok = results.Count > 0 && results.All(r => r.Success);
+        if (ok)
         {
-            Show(InfoBarSeverity.Success, successTitle, r.Report?.Message ?? Messages.Summarize(results).Text);
+            Show(InfoBarSeverity.Success, successTitle, results[^1].Report?.Message ?? Messages.Summarize(results).Text);
         }
         else
         {
             var (_, title, text) = Messages.Summarize(results);
-            Show(r?.Outcome == CliOutcome.ElevationRefused ? InfoBarSeverity.Warning : InfoBarSeverity.Error, title, text);
+            Show(results.Any(r => r.Outcome == CliOutcome.ElevationRefused) ? InfoBarSeverity.Warning : InfoBarSeverity.Error, title, text);
         }
         await RefreshAsync();
-        return r is { Success: true };
+        return ok;
     }
 
     private void UpdateButtonsWhileBusy()
     {
-        InstallRuntimeButton.IsEnabled = UninstallAllButton.IsEnabled = ClearCacheButton.IsEnabled = false;
-        Busy.IsActive = true;
+        UpdateButton.IsEnabled = UninstallAllButton.IsEnabled = ClearCacheButton.IsEnabled = false;
+        BusyPanel.Visibility = Visibility.Visible;
         SetBannersEnabled(false);
+        foreach (var b in AllStoreButtons()) b.IsEnabled = false;
     }
 
     private void Show(InfoBarSeverity severity, string title, string message)
@@ -322,60 +406,6 @@ public sealed partial class StatusPage : Page
         ResultBar.Title = title;
         ResultBar.Message = message;
         ResultBar.IsOpen = true;
-    }
-
-    /// <summary>Portable or Installer (docs/INSTALLER.md §10.1), one elevated command.</summary>
-    private async Task OfferInstallAsync(bool firstRun)
-    {
-        if (_state.PackageDirectoryForInstall() is not { } package) return;
-        var text = new StackPanel { Spacing = 12 };
-        text.Children.Add(new TextBlock
-        {
-            TextWrapping = TextWrapping.Wrap,
-            Text = (firstRun ? "Bienvenue dans OmniCodec. " : "") +
-                   "Les décodeurs sont toujours copiés dans C:\\Program Files\\OmniCodec, pour que les formats restent actifs " +
-                   "même si ce fichier est déplacé ou supprimé. Windows demandera l'autorisation administrateur.",
-        });
-        text.Children.Add(new TextBlock
-        {
-            TextWrapping = TextWrapping.Wrap,
-            Text = "• Installer : l'application y est copiée aussi, avec un raccourci dans le menu Démarrer.\n" +
-                   "• Portable : l'application reste où elle est (Téléchargements, clé USB…).",
-        });
-        text.Children.Add(new TextBlock
-        {
-            TextWrapping = TextWrapping.Wrap,
-            Opacity = 0.8,
-            Text = "Aucun format n'est activé à cette étape : vous les choisirez ensuite dans la page Formats. " +
-                   "Tout se désinstalle depuis Paramètres › Applications.",
-        });
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = "Installer OmniCodec",
-            Content = text,
-            PrimaryButtonText = "Installer",
-            SecondaryButtonText = "Portable",
-            CloseButtonText = firstRun ? "Plus tard" : "Annuler",
-            DefaultButton = ContentDialogButton.Primary,
-            RequestedTheme = ActualTheme,
-        };
-        var choice = await dialog.ShowAsync();
-        var mode = choice switch
-        {
-            ContentDialogResult.Primary => InstallMode.Installer,
-            ContentDialogResult.Secondary => InstallMode.Portable,
-            _ => (InstallMode?)null,
-        };
-        if (mode is null) return;
-        bool ok = await RunAsync(InstallCommands.RuntimeInstall(package, mode.Value, Environment.ProcessPath),
-            mode == InstallMode.Installer ? "OmniCodec est installé" : "Runtime installé");
-        if (ok && mode == InstallMode.Installer && _state.LastStatus?.Report?.Runtime is { Installed: true } rt)
-            Show(InfoBarSeverity.Success, "OmniCodec est installé",
-                $"L'application est copiée dans {rt.Path} et se lance depuis le menu Démarrer. Ce fichier téléchargé peut être supprimé.");
-        else if (ok)
-            Show(InfoBarSeverity.Success, "Runtime installé",
-                "Les décodeurs sont dans C:\\Program Files\\OmniCodec. Choisissez maintenant les formats à activer dans la page Formats.");
     }
 
     private async Task<bool> ConfirmAsync(string title, string text, string primary, bool destructive)

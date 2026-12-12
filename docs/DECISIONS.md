@@ -546,3 +546,35 @@ Contexte : miniatures lentes (décodage intégral) et volet Détails vide pour p
 Décision : (1) le cœur valide toute image intégrée sur ses pixels décodés (rapport d'aspect, taille, jamais plus grande que l'image principale) et ne se fie jamais aux tailles annoncées ; elle passe avant le décodage réduit quand elle est assez grande ; un indice de taille permet au décodeur JPEG de Windows de décoder à 1/2, 1/4 ou 1/8. (2) Repli : vignette JPEG de l'IFD1 EXIF. (3) Les formats sans EXIF (EXR, DPX, TGA, commentaire XCF) fabriquent un bloc EXIF via `exif::Builder` (texte assaini, plafond 64 Kio). (4) L'IPTC est transporté dans l'étiquette TIFF 33723. (5) JPEG XL : réduction par l'image DC seule quand la taille demandée est au plus 1/8.
 Alternatives écartées : se fier aux dimensions de la vignette ; écrire un décodeur DCT maison ; réduction FLIF et métadonnées FLIF (à expérimenter, non faits).
 Conséquences : `docs/PROGRESS.md` (tableau par format), `docs/notes/hdr.md`. Mapping IPTC vers les requêtes WIC à vérifier dans l'Explorateur.
+
+## 2026-12-12 — Aperçu : dossier d'exemples en option, pas de dossier par défaut
+Contexte : la page Aperçu ouvrait « Images » ; on ne voyait donc pas de quoi comparer avant/après activation.
+Décision : l'Aperçu ouvre un dossier d'exemples (une image par extension, `exemples-<version>.zip` fait par `tools/make-samples-pack.ps1` à partir des sorties e2e et des RAW CC0 du corpus). Rien n'est téléchargé par défaut : un état vide propose « Installer les fichiers d'exemple… » (zip local ; téléchargement HTTPS seulement quand l'URL et le SHA-256 de `SamplesStore` seront renseignés) ; aucun sélecteur de dossier : l'Aperçu montre uniquement le dossier d'exemples et ne crée aucune vue Explorateur tant qu'il est absent. Installation dans `%LOCALAPPDATA%\OmniCodec\Exemples` sans élévation : SHA-256 vérifié, noms d'entrées plats et à extension d'image connue, tailles bornées, extraction à côté puis remplacement.
+Alternatives écartées : embarquer les exemples dans l'exe (taille) ; garder le dossier Images par défaut.
+Conséquences : pas d'hébergement décidé ; RAW limités à ~60 Mo (zip ~56 Mo ; certaines extensions RAW rares sans exemple), EPS sans exemple (aucun échantillon e2e valide conservé).
+
+## 2026-12-12 — Décisions de l'utilisateur : HEIC, FLIF, X3F, SDK vidéo, signature, exemples
+Contexte : choix laissés à l'humain (formats et distribution).
+Décision :
+- HEIC/BPG dans la version publique : traité avec la vidéo (décodeur HEVC de Windows via Media Foundation, installé
+  comme composant externe) ; d'ici là, pas de HEVC dans `release`.
+- FLIF : gardé, libflif à corriger ; **décoché par défaut** parce que non recommandé (format abandonné, bibliothèque
+  fragile), pas parce que Windows le gère.
+- Sigma X3F (`.x3f`) : ajouté si le support X3F de LibRaw s'active sans trop de travail ; **décoché par défaut**,
+  activable à la main.
+- Blackmagic RAW et RED : SDK téléchargés par l'utilisateur, même parcours que Ghostscript (avec la vidéo).
+- Pas de signature de code.
+- Paquet d'exemples : hébergé sur GitHub (dépôt à créer) ; l'app le télécharge elle-même, sans demander de fichier
+  ni d'emplacement ; en attendant, source locale.
+Alternatives écartées : livrer le décodeur HEVC FFmpeg (brevets) ; retirer FLIF ; certificat de signature (coût).
+Conséquences : `formats.toml` (défauts FLIF/X3F), page Composants externes générique (Ghostscript puis SDK).
+
+## 2026-12-12 — App : proposition d'installation à l'ouverture, page État refaite, extensions du Store, exemples automatiques
+Contexte : le dialogue Portable / Installer n'apparaissait que sur la page État ; la page État mélangeait diagnostic et actions avec du jargon ; les extensions Microsoft du Store (HEIF, WebP…) restent actives sous OmniCodec sans que l'utilisateur le sache ; l'installation des exemples demandait un fichier zip.
+Décision :
+- Le dialogue s'affiche à l'ouverture (`MainWindow`), une fois par lancement, sans condition de page, jamais en mode silencieux ; il n'est montré que pour un exe avec paquet embarqué quand rien n'est installé. Le choix est exécuté par la page État. « Plus tard » reste possible, et l'installation reste proposée dans État.
+- État : résumé en tête (installé, mode, version, formats actifs, calculés par `StatusSummary`), actions groupées par but, bannières regroupées (une seule pour toutes les anciennes installations), « runtime », « paquet » et « DLL » remplacés par « décodeurs », « fichiers d'installation » ; détails techniques repliés.
+- Extensions du Store : liste limitée aux noms exacts relevés avec `Get-AppxPackage` ; désinstallation par `PackageManager.RemovePackageAsync` pour l'utilisateur courant, après confirmation qui dit ce qui cesse de fonctionner et quand OmniCodec prend le relais (déduit de `wic_choice` / `windows_decoder` de la CLI). Les paquets vidéo ne prétendent jamais qu'OmniCodec les remplace (miniatures et propriétés seulement). Aucune élévation ; la couche `IPackageSource` est remplacée par un faux dans les tests, aucun paquet réel n'est retiré en test.
+- Exemples : plus de sélecteur de fichier. Source : URL GitHub (constante `SamplesStore.DownloadUrl`, vide tant que la release n'existe pas), sinon `exemples-<version>.zip` avec son `.sha256` (obligatoire) à côté de l'exe puis dans `builds\app` au-dessus de l'exe ou du dossier de travail (builds de développement). Sans source, bouton grisé avec une phrase claire. Barre de progression (téléchargement 70 %, extraction 30 %).
+Alternatives écartées : garder le choix manuel du zip en secours (l'utilisateur le refuse) ; désinstaller les paquets Appx avec élévation ou pour tous les utilisateurs ; deviner des extensions couvertes par chaque paquet (seules les données de la CLI sont utilisées).
+Conséquences : tant que la release GitHub n'existe pas, les exemples ne s'installent que depuis un build de développement ou un zip posé à côté de l'exe ; l'URL et le SHA-256 de `SamplesStore` restent à renseigner. La liste des paquets connus est à compléter à la main si Microsoft en publie d'autres.

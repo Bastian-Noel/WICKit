@@ -11,6 +11,28 @@ public sealed class AppSettings
     public string? CliPath { get; set; }
     public ThemeChoice Theme { get; set; } = ThemeChoice.System;
 
+    /// <summary>Extensions the user asked for on the Formats page while the component they need was missing:
+    /// component id (<c>ghostscript</c>) to extensions. Offered again once the component is detected.</summary>
+    public Dictionary<string, List<string>> PendingComponentExtensions { get; set; } = [];
+
+    /// <summary>Remembers <paramref name="extensions"/> as waiting for <paramref name="component"/>.</summary>
+    public void AddPending(string component, IEnumerable<string> extensions)
+    {
+        if (!PendingComponentExtensions.TryGetValue(component, out var list))
+            PendingComponentExtensions[component] = list = [];
+        foreach (var e in extensions)
+            if (!list.Contains(e, StringComparer.OrdinalIgnoreCase)) list.Add(e);
+    }
+
+    /// <summary>Forgets <paramref name="extensions"/> (all of the component's when null).</summary>
+    public void RemovePending(string component, IEnumerable<string>? extensions = null)
+    {
+        if (!PendingComponentExtensions.TryGetValue(component, out var list)) return;
+        if (extensions is null) list.Clear();
+        else list.RemoveAll(x => extensions.Contains(x, StringComparer.OrdinalIgnoreCase));
+        if (list.Count == 0) PendingComponentExtensions.Remove(component);
+    }
+
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     /// <summary>OMNICODEC_APP_SETTINGS overrides the file (tests and screenshots).</summary>

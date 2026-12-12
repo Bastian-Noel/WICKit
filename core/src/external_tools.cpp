@@ -1,9 +1,12 @@
 #include "omni/core/external_tools.h"
 
 #include <windows.h>
+#include <winver.h>
 
 #include <algorithm>
 #include <vector>
+
+#pragma comment(lib, "version.lib")
 
 namespace omni::external
 {
@@ -86,6 +89,68 @@ std::vector<unsigned> parseVersion(std::wstring_view text)
     return parts;
 }
 
+bool atLeastMinimum(const std::vector<unsigned>& version)
+{
+    for (size_t i = 0; i < 3; ++i)
+    {
+        const unsigned have = i < version.size() ? version[i] : 0;
+        if (have != kMinGhostscriptVersion[i])
+        {
+            return have > kMinGhostscriptVersion[i];
+        }
+    }
+    return true;
+}
+
+// File version of an executable ("10.3.1.0" -> {10, 3, 1, 0}); empty when unreadable.
+std::vector<unsigned> fileVersion(const std::wstring& path)
+{
+    DWORD handle = 0;
+    const DWORD size = GetFileVersionInfoSizeW(path.c_str(), &handle);
+    if (size == 0 || size > (1u << 20))
+    {
+        return {};
+    }
+    std::vector<BYTE> data(size);
+    if (!GetFileVersionInfoW(path.c_str(), 0, size, data.data()))
+    {
+        return {};
+    }
+    VS_FIXEDFILEINFO* info = nullptr;
+    UINT length = 0;
+    if (!VerQueryValueW(data.data(), L"\\", reinterpret_cast<void**>(&info), &length) || info == nullptr ||
+        length < sizeof(VS_FIXEDFILEINFO))
+    {
+        return {};
+    }
+    return {HIWORD(info->dwFileVersionMS), LOWORD(info->dwFileVersionMS), HIWORD(info->dwFileVersionLS),
+            LOWORD(info->dwFileVersionLS)};
+}
+
+std::wstring versionText(const std::vector<unsigned>& v)
+{
+    std::wstring t;
+    for (const unsigned part : v)
+    {
+        t += (t.empty() ? L"" : L".") + std::to_wstring(part);
+    }
+    return t;
+}
+
+// An explicitly chosen copy (environment, module folder): refused when its readable version is too old.
+bool acceptCopy(Ghostscript& out, GhostscriptProbe& probe)
+{
+    const auto version = fileVersion(out.exe);
+    if (!version.empty() && !atLeastMinimum(version))
+    {
+        probe.tooOldVersion = versionText(version);
+        out = {};
+        return false;
+    }
+    out.version = versionText(version);
+    return true;
+}
+
 std::wstring readString(HKEY key, const wchar_t* name)
 {
     DWORD type = 0;
@@ -105,7 +170,7 @@ std::wstring readString(HKEY key, const wchar_t* name)
     return text;
 }
 
-bool fromRegistry(HKEY hive, const wchar_t* hiveName, Ghostscript& out)
+bool fromRegistry(HKEY hive, const wchar_t* hiveName, Ghostscript& out, std::wstring& tooOld)
 {
     HKEY root = nullptr;
     if (RegOpenKeyExW(hive, L"Software\\GPL Ghostscript", 0, KEY_READ | KEY_WOW64_64KEY, &root) != ERROR_SUCCESS)
@@ -127,7 +192,7 @@ bool fromRegistry(HKEY hive, const wchar_t* hiveName, Ghostscript& out)
             break;
         }
         auto version = parseVersion(name);
-        if (!version.empty() && version[0] >= kMinGhostscriptMajor)
+        if (!version.empty())
         {
             candidates.push_back({std::move(version), name});
         }
@@ -136,6 +201,15 @@ bool fromRegistry(HKEY hive, const wchar_t* hiveName, Ghostscript& out)
     bool found = false;
     for (const auto& c : candidates)
     {
+        if (!atLeastMinimum(c.version))
+        {
+            // Sorted highest first: everything left is older too. Keep the highest old one for the message.
+            if (tooOld.empty() || !found)
+            {
+                tooOld = c.name;
+            }
+            break;
+        }
         HKEY key = nullptr;
         if (RegOpenKeyExW(root, c.name.c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &key) != ERROR_SUCCESS)
         {
@@ -164,10 +238,11 @@ bool fromRegistry(HKEY hive, const wchar_t* hiveName, Ghostscript& out)
 
 } // namespace
 
-bool findGhostscript(std::wstring_view moduleFolder, Ghostscript& out) noexcept
+GhostscriptProbe probeGhostscript(std::wstring_view moduleFolder) noexcept
 try
 {
-    out = {};
+    GhostscriptProbe probe;
+    Ghostscript& out = probe.gs;
     const bool trustedOnly = isHighIntegrity(); // trustedOnly sources only: module folder, HKLM
     const DWORD needed = GetEnvironmentVariableW(kGhostscriptEnv, nullptr, 0);
     if (needed > 1 && needed <= 32768)
@@ -178,11 +253,12 @@ try
         // "none" is always honoured (it only disables); a path only in a medium-integrity process.
         if (_wcsicmp(value.c_str(), L"none") == 0 || trustedOnly || !isDrivePath(value) || !isFile(value))
         {
-            return false; // an explicit override never falls back to another copy
+            return probe; // an explicit override never falls back to another copy
         }
         out.exe = value;
         out.source = std::wstring(L"environment ") + kGhostscriptEnv;
-        return true;
+        probe.found = acceptCopy(out, probe);
+        return probe;
     }
     if (!moduleFolder.empty() && isDrivePath(moduleFolder))
     {
@@ -196,15 +272,29 @@ try
         {
             out.exe = std::move(exe);
             out.source = L"module folder";
-            return true;
+            probe.found = acceptCopy(out, probe);
+            return probe;
         }
     }
-    return (!trustedOnly && fromRegistry(HKEY_CURRENT_USER, L"HKCU", out)) ||
-           fromRegistry(HKEY_LOCAL_MACHINE, L"HKLM", out);
+    std::wstring tooOld;
+    probe.found = (!trustedOnly && fromRegistry(HKEY_CURRENT_USER, L"HKCU", out, tooOld)) ||
+                  fromRegistry(HKEY_LOCAL_MACHINE, L"HKLM", out, tooOld);
+    if (!probe.found)
+    {
+        probe.tooOldVersion = std::move(tooOld);
+    }
+    return probe;
 }
 catch (...)
 {
-    return false;
+    return {};
+}
+
+bool findGhostscript(std::wstring_view moduleFolder, Ghostscript& out) noexcept
+{
+    GhostscriptProbe probe = probeGhostscript(moduleFolder);
+    out = std::move(probe.gs);
+    return probe.found;
 }
 
 bool available(std::wstring_view component, std::wstring_view moduleFolder) noexcept
@@ -217,11 +307,17 @@ bool available(std::wstring_view component, std::wstring_view moduleFolder) noex
     return false;
 }
 
-std::wstring describeMissing(std::wstring_view component)
+std::wstring describeMissing(std::wstring_view component, std::wstring_view moduleFolder)
 {
     if (component == kGhostscript)
     {
-        return L"Ghostscript (gswin64c.exe) not found: install GPL Ghostscript 10 or later (registry "
+        if (const auto probe = probeGhostscript(moduleFolder); !probe.tooOldVersion.empty())
+        {
+            return L"Ghostscript " + probe.tooOldVersion + L" is too old (security fixes): update to " +
+                   std::wstring(kMinGhostscriptVersionText) + L" or later";
+        }
+        return L"Ghostscript (gswin64c.exe) not found: install GPL Ghostscript " +
+               std::wstring(kMinGhostscriptVersionText) + L" or later (registry "
                L"Software\\GPL Ghostscript\\<version>, GS_DLL), put it in <modules>\\ghostscript\\bin, or set "
                L"OMNICODEC_GHOSTSCRIPT";
     }

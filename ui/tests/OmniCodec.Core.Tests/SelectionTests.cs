@@ -105,9 +105,9 @@ public class SelectionTests
         Mod(m, "vector").IsEnabled = true;
         Assert.False(Mod(m, "vector").IsEnabled);
         Assert.False(Mod(m, "vector").CanToggle);
-        Assert.Equal("Plugin manquant", heic.Format.Badges.Single().Text);
-        Assert.Equal("Pas encore pris en charge", xcf.Format.Badges.Single().Text);
-        Assert.Equal("Absent du paquet", Mod(m, "vector").StateText);
+        Assert.Equal("Composant manquant", heic.Format.Badges.Single().Text);
+        Assert.Equal("Pas encore disponible", xcf.Format.Badges.Single().Text);
+        Assert.Equal("Pas inclus dans cette version", Mod(m, "vector").StateText);
     }
 
     [Fact]
@@ -144,9 +144,9 @@ public class SelectionTests
     public void Badges_describe_the_decoder_situation()
     {
         var m = Model();
-        Assert.Equal("Windows le gère déjà : Microsoft WebP Decoder", Ext(m, ".webp").Badges.Single().Text);
+        Assert.Equal("Déjà géré par Windows (Microsoft WebP Decoder)", Ext(m, ".webp").Badges.Single().Text);
         Assert.Equal(BadgeKind.OmniCodec, Ext(m, ".jxl").Badges.Single().Kind);
-        Assert.Equal("Décodé par OmniCodec", Ext(m, ".jxl").Badges.Single().Text);
+        Assert.Equal("Géré par OmniCodec", Ext(m, ".jxl").Badges.Single().Text);
         Assert.Empty(Ext(m, ".flif").Badges);
         Assert.Contains(".webp", Ext(m, ".webp").AccessibleName);
     }
@@ -155,7 +155,9 @@ public class SelectionTests
     [InlineData(".webp", new[] { "web" }, new[] { ".webp" })]
     [InlineData(".PSD", new[] { "layers" }, new[] { ".psd" })]
     [InlineData("heif", new[] { "heif" }, new[] { ".heic", ".avif" })]   // module id: everything inside
-    [InlineData("photoshop", new[] { "layers" }, new[] { ".psd" })]       // format name
+    [InlineData("photoshop", new[] { "layers" }, new[] { ".psd", ".xcf" })]   // plain-language module title
+    [InlineData("iphone", new[] { "heif" }, new[] { ".heic", ".avif" })]
+    [InlineData("gimp xcf", new[] { "layers" }, new[] { ".xcf" })]        // format name
     [InlineData("zzz", new string[0], new string[0])]
     public void Search_filters_modules_formats_and_extensions(string query, string[] modules, string[] exts)
     {

@@ -30,7 +30,7 @@ permis ; en retirer ou en renommer un ne l'est pas.
       "installed": true,          // registered (install.json)
       "formats": [
         {
-          "id": "webp", "name": "WebP", "implemented": true, "available": true,   // available: plugins present (requires_any)
+          "id": "webp", "name": "WebP", "implemented": true, "available": true,   // available: plugins present (requires_any), sans les composants externes
           "extensions": [
             { "ext": ".webp", "default": false, "selected": true,
               "windows_decoder": "WebP Decoder",   // other working decoder already on this machine, or null
@@ -44,6 +44,17 @@ permis ; en retirer ou en renommer un ne l'est pas.
   "icons": { "enabled": false }
 }
 ```
+
+Champs ajoutés le 2026-12-12 (composants externes) :
+
+- format : `requires_external` (composants à installer à part, `formats.toml` `requires_external` : `["ghostscript"]`
+  pour EPS) et `external_missing` (ceux qui manquent ou sont trop anciens sur cette machine, `[]` si le module est
+  absent). `available` ne tient **pas** compte des composants externes : l'app laisse cocher le format et affiche
+  « ⚠ Nécessite Ghostscript » ; `install --ext +.eps` reste refusé tant que le composant manque.
+- extension : `catalog_default` = `default` de `formats.toml`, indépendant de la machine. `default` (propre à la machine)
+  exclut ce que Windows décode déjà et ce qui manque d'un composant ; l'interrupteur d'une carte de l'app coche
+  `catalog_default` sauf les extensions avec `windows_decoder`. Cocher à la main une extension déjà décodée par
+  Windows envoie `+.ext` : la CLI l'accepte et remplace le décodeur de Windows par le nôtre.
 
 Précisions sur l'implémentation :
 
@@ -148,7 +159,12 @@ l'accord de l'utilisateur puis lance l'installateur. Pas d'élévation.
 
 - `fetch --list --json` : `{ "schema": 1, "ok": true, "sdks": [ { "id": "ghostscript", "name", "page",
   "patterns": ["gs*w64.exe"], "publisher", "action": "run_installer", "modules": ["vector"], "installed",
-  "detail" } ] }`.
+  "too_old", "version", "minimum_version", "detail" } ] }`. Ghostscript : version minimale **10.03.1** (failles de
+  contournement de `-dSAFER`, CVE-2023-36664 et CVE-2024-29510). Une copie plus ancienne n'est jamais utilisée :
+  `installed: false`, `too_old: true`, `version` = la version trouvée, `detail` en français (« trop ancienne… »),
+  `doctor` et le refus de `install --ext +.eps` le disent aussi. `fetch ghostscript` continue alors normalement
+  (téléchargement de la version à jour). La version vient de la clé de registre `GPL Ghostscript\<version>` ou, hors
+  registre (`OMNICODEC_GHOSTSCRIPT`, dossier du module), de la version du fichier ; illisible = acceptée.
 - `fetch <sdk> [--downloads DIR] [--timeout S] [--no-open] --json [--progress]` : si le composant est déjà
   installé, `"ok": true, "already_installed": true, "next": null`. Sinon, un fichier complet qui correspond
   au motif et se trouve déjà dans Téléchargements (ou `DIR`) est pris tout de suite (`"found_existing": true`) ;

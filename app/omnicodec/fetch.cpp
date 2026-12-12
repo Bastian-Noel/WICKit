@@ -53,11 +53,20 @@ Installed installedState(const Sdk& sdk, std::wstring_view moduleFolder)
     Installed r;
     if (sdk.id == "ghostscript")
     {
-        external::Ghostscript gs;
-        if (external::findGhostscript(moduleFolder, gs))
+        r.minimum = std::wstring(external::kMinGhostscriptVersionText);
+        const auto probe = external::probeGhostscript(moduleFolder);
+        if (probe.found)
         {
             r.installed = true;
-            r.detail = gs.exe;
+            r.detail = probe.gs.exe;
+            r.version = probe.gs.version;
+        }
+        else if (!probe.tooOldVersion.empty())
+        {
+            r.tooOld = true;
+            r.version = probe.tooOldVersion;
+            r.detail = L"Version " + probe.tooOldVersion + L" trop ancienne (minimum " + r.minimum +
+                       L") : mettez Ghostscript à jour.";
         }
     }
     return r;

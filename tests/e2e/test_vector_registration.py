@@ -16,6 +16,7 @@ Usage: python -I test_vector_registration.py <omnicodec.exe> <modules dir> <form
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -67,11 +68,13 @@ def main() -> int:
     (work / "install.json").unlink(missing_ok=True)
     fmts = {f["id"]: f for f in tomllib.loads(formats_toml.read_text(encoding="utf-8"))["format"]}
 
-    def run(*args: str, code: int = 0, no_gs: bool = False) -> subprocess.CompletedProcess[str]:
+    def run(*args: str, code: int = 0, no_gs: bool = False, gs: str | None = None) -> subprocess.CompletedProcess[str]:
         cmd = [str(exe), *args, "--test-root", ROOT, "--install-dir", str(work), "--modules-dir", str(modules_dir)]
         env = dict(os.environ)
         if no_gs:
             env["OMNICODEC_GHOSTSCRIPT"] = "none"
+        if gs is not None:
+            env["OMNICODEC_GHOSTSCRIPT"] = gs
         res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=60, env=env)
         print(f"$ omnicodec {' '.join(args)} -> exit {res.returncode}")
         print(res.stdout + res.stderr)
@@ -89,6 +92,24 @@ def main() -> int:
         res = run("doctor", no_gs=True)
         expect("unavailable   : eps" in res.stdout and "Ghostscript" in res.stdout, "doctor explains why EPS is unavailable")
         expect(subkeys(ROOT) is None, "dry run and doctor write nothing")
+        # status tells the app what a format needs and whether it is missing (badge "Nécessite Ghostscript").
+        res = run("status", "--json", no_gs=True)
+        doc = json.loads(res.stdout)
+        eps = next(f for m in doc["modules"] for f in m["formats"] if f["id"] == "eps")
+        expect(eps["requires_external"] == ["ghostscript"] and eps["external_missing"] == ["ghostscript"],
+               "status: eps needs Ghostscript, missing")
+        expect(eps["available"] is True, "status: eps stays checkable (available ignores external components)")
+        expect(all(e["catalog_default"] is True and e["default"] is False for e in eps["extensions"]),
+               "status: eps not default without Ghostscript, recommended by the catalog")
+        ai = next(f for m in doc["modules"] for f in m["formats"] if f["id"] == "ai")
+        expect(ai["requires_external"] == [] and ai["external_missing"] == [], "status: ai needs nothing external")
+        # A Ghostscript older than 10.03.1 (-dSAFER bypasses) is refused like an absent one, and said so.
+        # whoami.exe stands in for it: its file version (10.0.x) is below the minimum.
+        whoami = os.path.expandvars(r"%SystemRoot%\System32\whoami.exe")
+        res = run("install", "--modules", "vector", "--ext", "+.eps", code=1, gs=whoami)
+        expect("too old" in res.stderr + res.stdout, ".eps with a too old Ghostscript: refused, says too old")
+        res = run("doctor", gs=whoami)
+        expect("too old" in res.stdout, "doctor: Ghostscript too old")
         res = run("install", "--modules", "vector", "--dry-run")
         gs_found = "unavailable   : eps" not in run("doctor").stdout
         print(f"note: Ghostscript found on this machine: {gs_found}")

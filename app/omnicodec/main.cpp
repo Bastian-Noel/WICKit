@@ -555,7 +555,7 @@ std::wstring unavailableReason(const formats::Format& f, const fs::path& dllPath
     {
         if (!external::available(component, dllPath.parent_path().wstring()))
         {
-            return external::describeMissing(component);
+            return external::describeMissing(component, dllPath.parent_path().wstring());
         }
     }
     if (!registration::formatAvailable(f, dllPath.wstring()))
@@ -1885,8 +1885,26 @@ int cmdStatus(const Options& o, const Context& c)
                 continue;
             }
             moduleName += (moduleName.empty() ? L"" : L", ") + std::wstring(f.name);
-            const bool available = dll && f.implemented && registration::formatAvailable(f, dll->wstring());
+            // "available" = plugins present (requires_any). A missing external component is reported apart
+            // (external_missing): the user can still check the format, the app then asks for the component.
+            formats::Format withoutExternal = f;
+            withoutExternal.requiresExternal = {};
+            const bool available = dll && f.implemented && registration::formatAvailable(withoutExternal, dll->wstring());
+            // Components installed separately (formats.toml requires_external) and the ones missing or too
+            // old on this machine: the app asks for them when the user checks the format.
+            json requiresExternal = json::array();
+            json externalMissing = json::array();
+            for (const auto component : f.requiresExternal)
+            {
+                requiresExternal.push_back(toUtf8(component));
+                if (dll && !external::available(component, dll->parent_path().wstring()))
+                {
+                    externalMissing.push_back(toUtf8(component));
+                }
+            }
             json jf{{"id", std::string(f.id)},
+                    {"requires_external", requiresExternal},
+                    {"external_missing", externalMissing},
                     {"name", jstr(f.name)},
                     {"implemented", f.implemented},
                     {"available", available},
@@ -1914,6 +1932,7 @@ int cmdStatus(const Options& o, const Context& c)
                 const bool selected = ms && std::ranges::find(ms->extensions, e) != ms->extensions.end();
                 jf["extensions"].push_back(json{{"ext", toUtf8(e)},
                                                 {"default", isDefault},
+                                                {"catalog_default", f.enabledByDefault},
                                                 {"selected", selected},
                                                 {"windows_decoder", jstrOrNull(windowsDecoder)},
                                                 {"wic_choice", jstrOrNull(choice)},
@@ -2161,6 +2180,9 @@ json sdkJson(const cli::fetch::Sdk& s, const cli::fetch::Installed& inst)
                 {"action", s.action},
                 {"modules", s.modules},
                 {"installed", inst.installed},
+                {"too_old", inst.tooOld},
+                {"version", jstrOrNull(inst.version)},
+                {"minimum_version", jstrOrNull(inst.minimum)},
                 {"detail", jstrOrNull(inst.detail)}};
 }
 
@@ -2224,7 +2246,8 @@ int cmdFetch(const Options& o)
         for (const auto& s : cli::fetch::catalog())
         {
             const auto inst = cli::fetch::installedState(s, moduleDir);
-            out(std::format(L"{:<12} {}  {}", toUtf16(s.id), inst.installed ? L"installé    " : L"non installé", s.name));
+            out(std::format(L"{:<12} {}  {}", toUtf16(s.id),
+                            inst.installed ? L"installé    " : inst.tooOld ? L"trop ancien " : L"non installé", s.name));
             r.extra["sdks"].push_back(sdkJson(s, inst));
         }
         return finish(r);
@@ -2277,6 +2300,10 @@ int cmdFetch(const Options& o)
     if (!o.noOpen)
     {
         ShellExecuteW(nullptr, L"open", sdk->page.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }
+    if (inst.tooOld)
+    {
+        out(inst.detail);
     }
     out(L"En attente du téléchargement dans " + dir->wstring() + L" (" + sdk->patterns.front() + L")…");
     progress(0.1, L"En attente du téléchargement de " + sdk->name + L" dans " + dir->wstring());

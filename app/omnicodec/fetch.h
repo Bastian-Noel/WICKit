@@ -36,8 +36,11 @@ const Sdk* find(std::string_view id);
 // Installed state of a component (Ghostscript: core/external_tools), with the place it was found.
 struct Installed
 {
-    bool installed = false;
-    std::wstring detail; // path or source, empty when absent
+    bool installed = false;    // usable: present and not older than the minimum version
+    bool tooOld = false;       // a copy exists but is older than `minimum` (not installed, to be updated)
+    std::wstring version;      // version of the usable copy, or of the too old one; empty when unknown
+    std::wstring minimum;      // minimum accepted version, empty when the component has none
+    std::wstring detail;       // path or source (or the too-old message), empty when absent
 };
 // moduleFolder: folder of the module DLLs (Ghostscript copy in <modules>\ghostscript), may be empty.
 Installed installedState(const Sdk& sdk, std::wstring_view moduleFolder);

@@ -112,9 +112,11 @@ def delete_tree(path: str) -> None:
         pass
 
 
-def run(exe: Path, *args: str, code: int = 0, test_root: bool = True) -> tuple[subprocess.CompletedProcess[str], dict | None]:
+def run(exe: Path, *args: str, code: int = 0, test_root: bool = True,
+        env: dict[str, str] | None = None) -> tuple[subprocess.CompletedProcess[str], dict | None]:
     cmd = [str(exe), *args, "--json"] + (["--test-root", ROOT] if test_root else [])
-    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=120)
+    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=120,
+                         env={**os.environ, **env} if env else None)
     print(f"$ omnicodec {' '.join(args)} --json -> exit {res.returncode}")
     print(res.stdout[:3000] + ("..." if len(res.stdout) > 3000 else ""))
     print(res.stderr[:2000])
@@ -185,8 +187,17 @@ def main() -> int:
         gs = next((s for s in (doc or {}).get("sdks", []) if s["id"] == "ghostscript"), None)
         expect(gs is not None, "fetch --list: ghostscript")
         if gs:
-            for f in ("id", "name", "page", "patterns", "publisher", "action", "modules", "installed", "detail"):
+            for f in ("id", "name", "page", "patterns", "publisher", "action", "modules", "installed", "detail",
+                      "too_old", "version", "minimum_version"):
                 expect(f in gs, f"fetch --list field {f}")
+            expect(gs["minimum_version"] == "10.03.1", "fetch --list: minimum Ghostscript 10.03.1")
+        # A Ghostscript older than 10.03.1 (-dSAFER bypasses) is reported and never used. whoami.exe stands in:
+        # its file version (10.0.x) is below the minimum and it does not exist as a gs copy.
+        whoami = os.path.expandvars(r"%SystemRoot%\System32\whoami.exe")
+        _, doc = run(pkg_exe, "fetch", "--list", env={"OMNICODEC_GHOSTSCRIPT": whoami})
+        old = next((s for s in (doc or {}).get("sdks", []) if s["id"] == "ghostscript"), None)
+        expect(old is not None and old["installed"] is False and old["too_old"] is True, "too old Ghostscript: not installed, too_old")
+        expect(old is not None and "trop ancienne" in (old.get("detail") or ""), "too old Ghostscript: message")
         downloads = work / "downloads"
         downloads.mkdir()
         unsigned = work / "gs10051w64.exe"

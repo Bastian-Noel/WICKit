@@ -2,6 +2,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using OmniCodec.Core;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
 using Windows.Storage.Pickers;
 
 namespace OmniCodec.App;
@@ -14,20 +16,86 @@ public sealed partial class ComponentsPage : Page
     private MainWindow? _window;
     private List<SdkRow> _rows = [];
     private CancellationTokenSource? _cts;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _installWatch;
 
-    public ComponentsPage() => InitializeComponent();
+    /// <summary>Component the Formats page wants installed (set right before navigating here): its journey starts at once.</summary>
+    public static string? RequestedComponent { get; set; }
+
+    public ComponentsPage()
+    {
+        InitializeComponent();
+        _installWatch = DispatcherQueue.CreateTimer();
+        _installWatch.Interval = TimeSpan.FromSeconds(3);
+        _installWatch.Tick += async (_, _) => await CheckInstalledAsync();
+    }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         _window = e.Parameter as MainWindow ?? _window;
         await LoadAsync();
+        if (RequestedComponent is { } id)
+        {
+            RequestedComponent = null;
+            if (_rows.FirstOrDefault(r => r.Id == id) is { IsInstalled: false } row && _cts is null)
+                await FetchAsync(row, null, openBrowser: true);
+        }
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         // Leaving the page ends a running download: the CLI would otherwise wait up to 30 minutes in the background.
         _cts?.Cancel();
+        _installWatch.Stop();
     }
+
+    /// <summary>After the installer was started: looks every few seconds for the component to show up.</summary>
+    private async Task CheckInstalledAsync()
+    {
+        var waiting = _rows.Where(r => r.WaitingForInstall && !r.IsInstalled).ToList();
+        if (waiting.Count == 0) { _installWatch.Stop(); return; }
+        var result = await _state.Runner.GetFetchListAsync();
+        if (result.Report is not { } list) return;
+        foreach (var row in waiting)
+        {
+            if (list.Sdks.FirstOrDefault(s => s.Id == row.Id) is { Installed: true } info)
+            {
+                row.Info.Installed = true;
+                row.Info.Version = info.Version;
+                row.SetInstalled(true, justInstalled: true);
+                row.ShowMessage(InfoBarSeverity.Success, $"{row.Name} est installé",
+                    "Les formats qui l'attendaient pourront être activés depuis la page Formats.");
+            }
+        }
+        if (!_rows.Any(r => r.WaitingForInstall && !r.IsInstalled)) _installWatch.Stop();
+    }
+
+    private void Back_Click(object sender, RoutedEventArgs e) => _window?.NavigateTo("formats");
+
+    private static bool IsFile(IStorageItem item) => item is StorageFile;
+
+    private void Page_DragOver(object sender, DragEventArgs e)
+    {
+        if (_cts is null && e.DataView.Contains(StandardDataFormats.StorageItems) && DropTarget() is not null)
+        {
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            e.DragUIOverride.Caption = "Vérifier ce fichier";
+        }
+    }
+
+    private async void Page_Drop(object sender, DragEventArgs e)
+    {
+        if (_cts is not null || DropTarget() is not { } row || !e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        var deferral = e.GetDeferral();
+        try
+        {
+            var items = await e.DataView.GetStorageItemsAsync();
+            if (items.FirstOrDefault(IsFile) is StorageFile file) await FetchAsync(row, file.Path);
+        }
+        finally { deferral.Complete(); }
+    }
+
+    /// <summary>The component a dropped file is checked for: the only one still to install, else the first.</summary>
+    private SdkRow? DropTarget() => _rows.FirstOrDefault(r => !r.IsInstalled && r.CanStart);
 
     private async Task LoadAsync()
     {
@@ -73,9 +141,19 @@ public sealed partial class ComponentsPage : Page
 
     private static SdkRow? RowOf(object sender) => (sender as FrameworkElement)?.DataContext as SdkRow;
 
-    private async void Download_Click(object sender, RoutedEventArgs e)
+    private async void OpenBrowser_Click(object sender, RoutedEventArgs e)
     {
-        if (RowOf(sender) is { } row) await FetchAsync(row, null);
+        if (RowOf(sender) is { } row) await FetchAsync(row, null, openBrowser: true);
+    }
+
+    private async void CopyLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is not { } row || string.IsNullOrEmpty(row.Page)) return;
+        var data = new DataPackage();
+        data.SetText(row.Page);
+        Clipboard.SetContent(data);
+        await FetchAsync(row, null, openBrowser: false,
+            note: "Lien copié. Ouvrez-le dans votre navigateur : le téléchargement sera détecté ici.");
     }
 
     private async void ChooseFile_Click(object sender, RoutedEventArgs e)
@@ -100,20 +178,21 @@ public sealed partial class ComponentsPage : Page
         if (RowOf(sender) is { Verified: { } } row) await OfferLaunchAsync(row);
     }
 
-    private async Task FetchAsync(SdkRow row, string? file)
+    private async Task FetchAsync(SdkRow row, string? file, bool openBrowser = true, string? note = null)
     {
         if (_cts is not null) return;
         ErrorBar.IsOpen = false;
         using var cts = _cts = new CancellationTokenSource();
         foreach (var r in _rows.Where(r => r != row)) r.SetOtherFetching(true);
         RefreshButton.IsEnabled = false;
-        row.Begin(file is null ? "Ouverture de la page officielle…" : "Vérification du fichier…");
+        row.Begin(file is null ? (openBrowser ? "Ouverture de la page officielle…" : "En attente du téléchargement…") : "Vérification du fichier…");
+        if (note is not null) row.ShowMessage(InfoBarSeverity.Informational, "En attente du fichier", note);
         var progress = new Progress<(double Progress, string Step)>(p => row.SetProgress(p.Progress, p.Step));
 
         CliResult<FetchResult> result;
         try
         {
-            result = await _state.Runner.FetchAsync(row.Id, file, cts.Token, progress);
+            result = await _state.Runner.FetchAsync(row.Id, file, cts.Token, progress, openBrowser);
         }
         finally
         {
@@ -129,7 +208,7 @@ public sealed partial class ComponentsPage : Page
                 row.ShowMessage(InfoBarSeverity.Informational, "Annulé", "Le téléchargement a été annulé. Rien n'a été lancé.");
                 break;
             case { Report: { AlreadyInstalled: true } }:
-                row.SetInstalled(true);
+                row.SetInstalled(true, justInstalled: true);
                 row.ShowMessage(InfoBarSeverity.Success, "Déjà installé", result.Report.Message ?? "Ce composant est déjà installé.");
                 break;
             case { Report: { CanRunInstaller: true } ok }:
@@ -188,7 +267,11 @@ public sealed partial class ComponentsPage : Page
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
 
         var outcome = await InstallerLauncher.LaunchAsync(v);
-        if (outcome.Started) row.Launched();
+        if (outcome.Started)
+        {
+            row.Launched();
+            _installWatch.Start();
+        }
         else row.ShowMessage(InfoBarSeverity.Error, "Installateur non lancé", outcome.Message);
     }
 }

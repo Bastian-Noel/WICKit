@@ -114,6 +114,10 @@ public sealed class FormatInfo
     public bool Implemented { get; set; } = true;
     /// <summary>Plugins required by the format are present (requires_any in formats.toml).</summary>
     public bool Available { get; set; } = true;
+    /// <summary>Components installed separately that the decoder needs (formats.toml requires_external).</summary>
+    public List<string> RequiresExternal { get; set; } = [];
+    /// <summary>The subset of <see cref="RequiresExternal"/> that is missing (or too old) on this machine.</summary>
+    public List<string> ExternalMissing { get; set; } = [];
     public List<ExtensionInfo> Extensions { get; set; } = [];
 }
 
@@ -121,6 +125,8 @@ public sealed class ExtensionInfo
 {
     public string Ext { get; set; } = "";
     public bool Default { get; set; }
+    /// <summary>formats.toml <c>default</c>, independent of this machine (null: older CLI, use <see cref="Default"/>).</summary>
+    public bool? CatalogDefault { get; set; }
     public bool Selected { get; set; }
     /// <summary>Another working decoder already on this machine, or null.</summary>
     public string? WindowsDecoder { get; set; }
@@ -175,7 +181,12 @@ public sealed class SdkInfo
     public string? Publisher { get; set; }
     public string? Action { get; set; }
     public List<string> Modules { get; set; } = [];
+    /// <summary>Usable: present and not older than <see cref="MinimumVersion"/>.</summary>
     public bool Installed { get; set; }
+    /// <summary>A copy exists but is too old (security fixes): to update.</summary>
+    public bool TooOld { get; set; }
+    public string? Version { get; set; }
+    public string? MinimumVersion { get; set; }
     public string? Detail { get; set; }
 }
 

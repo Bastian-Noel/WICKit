@@ -11,6 +11,7 @@ public sealed partial class FormatsPage : Page
     private SelectionModel? _model;
     private MainWindow? _window;
     private bool _loadedOnce;
+    private PendingActivation? _pending;
 
     public FormatsPage()
     {
@@ -22,10 +23,11 @@ public sealed partial class FormatsPage : Page
     {
         _window = e.Parameter as MainWindow ?? _window;
         // Status changes made elsewhere (État page) are picked up when coming back.
-        if (!_loadedOnce || !ReferenceEquals(_state.LastStatus?.Report, _lastLoaded))
+        // A format waiting for a component is re-checked on every visit: the component may have been installed meanwhile.
+        if (!_loadedOnce || !ReferenceEquals(_state.LastStatus?.Report, _lastLoaded) || _state.Settings.PendingComponentExtensions.Count > 0)
         {
             _loadedOnce = true;
-            await ReloadAsync();
+            await ReloadAsync(keepResult: true);
         }
     }
 
@@ -44,7 +46,9 @@ public sealed partial class FormatsPage : Page
         if (!result.Success)
         {
             _model = null;
-            ModuleList.ItemsSource = null;
+            AvailableList.ItemsSource = null;
+            UnavailableList.ItemsSource = null;
+            UnavailableSection.Visibility = Visibility.Collapsed;
             if (result.Outcome == CliOutcome.CliMissing)
             {
                 CliMissingBar.Message = Messages.CliMissing;
@@ -65,8 +69,9 @@ public sealed partial class FormatsPage : Page
         _model = new SelectionModel(result.Report!);
         foreach (var m in _model.Modules) m.IsExpanded = expanded.Contains(m.Id);
         _model.Changed += Model_Changed;
-        _model.Filter(SearchBox.Text);
-        ModuleList.ItemsSource = _model.Modules;
+        AvailableList.ItemsSource = _model.AvailableModules.ToList();
+        UnavailableList.ItemsSource = _model.UnavailableModules.ToList();
+        ApplyFilter();
         if (_model.Modules.Count == 0)
         {
             EmptyText.Text = "omnicodec.exe ne signale aucun module.";
@@ -75,6 +80,7 @@ public sealed partial class FormatsPage : Page
         if (result.Report!.Schema > CliJson.SupportedSchema)
             ShowResult(InfoBarSeverity.Informational, "Version plus récente d'omnicodec.exe",
                 "omnicodec.exe utilise un format de réponse plus récent que cette application ; certaines informations peuvent manquer.");
+        RefreshPendingBanner();
         UpdateControls();
     }
 
@@ -87,11 +93,11 @@ public sealed partial class FormatsPage : Page
         var diff = _model?.ComputeDiff();
         ApplyButton.IsEnabled = !busy && diff is { IsEmpty: false };
         RecommendedButton.IsEnabled = !busy && hasModel;
-        ResetButton.IsEnabled = !busy && diff is { IsEmpty: false };
-        ModuleList.IsEnabled = !busy;
+        AvailableList.IsEnabled = !busy;
         SearchBox.IsEnabled = hasModel;
         Busy.IsActive = busy;
         if (busy) return;   // DiffText shows the progress step meanwhile
+        ApplyLabel.Text = diff is { IsEmpty: false } ? $"Appliquer ({diff.ChangeCount})" : "Appliquer";
         DiffText.Text = diff is null || diff.IsEmpty ? (hasModel ? "Aucun changement" : "")
             : DiffSummary(diff);
     }
@@ -105,12 +111,24 @@ public sealed partial class FormatsPage : Page
         return string.Join(", ", parts);
     }
 
-    private void SearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args) =>
-        _model?.Filter(sender.Text);
+    private void SearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args) => ApplyFilter();
+
+    // Full labels need about 900 px; below that the buttons keep their icon (the tooltip carries the text).
+    private void Toolbar_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var compact = e.NewSize.Width < 900;
+        RecommendedLabel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void ApplyFilter()
+    {
+        if (_model is null) return;
+        _model.Filter(SearchBox.Text);
+        // The "not available yet" heading only shows when at least one of those cards is visible.
+        UnavailableSection.Visibility = _model.UnavailableModules.Any(m => m.IsVisible) ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private void Recommended_Click(object sender, RoutedEventArgs e) => _model?.ApplyRecommended();
-
-    private void Reset_Click(object sender, RoutedEventArgs e) => _model?.ResetToCurrent();
 
     private async void Retry_Click(object sender, RoutedEventArgs e) => await ReloadAsync();
 
@@ -122,10 +140,42 @@ public sealed partial class FormatsPage : Page
         var diff = _model.ComputeDiff();
         if (diff.IsEmpty) return;
 
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Appliquer les modifications ?",
+            Content = BuildDiffView(diff),
+            PrimaryButtonText = "Appliquer",
+            SecondaryButtonText = "Revenir à l'état installé",
+            CloseButtonText = "Fermer",
+            DefaultButton = ContentDialogButton.Primary,
+            RequestedTheme = ActualTheme,
+        };
+        var choice = await dialog.ShowAsync();
+        if (choice == ContentDialogResult.Secondary)
+        {
+            _model.ResetToCurrent();
+            return;
+        }
+        if (choice != ContentDialogResult.Primary) return;
+
+        // Formats whose component is missing: go on without them (remembered), or install the component too.
+        string? installComponent = null;
+        if (diff.Blocked.Count > 0)
+        {
+            var decision = await AskAboutMissingComponentAsync(diff.Blocked);
+            if (decision is null) return;
+            foreach (var group in diff.Blocked.GroupBy(b => b.Component))
+                _state.Settings.AddPending(group.Key, group.Select(b => b.Ext));
+            _state.SaveSettings();
+            if (decision == true) installComponent = diff.Blocked[0].Component;
+        }
+
+        var applied = _model.ComputeDiff(excludeBlocked: true);
         IReadOnlyList<CliCommand> commands;
         try
         {
-            commands = SelectionModel.BuildCommands(diff);
+            commands = SelectionModel.BuildCommands(applied);
         }
         catch (ArgumentException ex)
         {
@@ -133,36 +183,129 @@ public sealed partial class FormatsPage : Page
             return;
         }
 
+        var refused = false;
+        if (commands.Count > 0)
+        {
+            ResultBar.IsOpen = false;
+            DiffText.Text = "Application en cours…";
+            var progress = new Progress<ProgressLine>(p =>
+                DiffText.Text = p.Step is null ? $"{p.Progress:P0}" : $"{p.Step} ({p.Progress:P0})");
+            IReadOnlyList<CliResult<CommandReport>> results;
+            try
+            {
+                results = await _state.RunWriteAsync(commands, progress);
+            }
+            catch (InvalidOperationException ex)
+            {
+                ShowResult(InfoBarSeverity.Warning, "Patientez", ex.Message);
+                return;
+            }
+
+            var (ok, title, text) = Messages.Summarize(results);
+            refused = results.Any(r => r.Outcome == CliOutcome.ElevationRefused);
+            // Reload even after a failure: part of the batch may have been applied.
+            if (!refused) await ReloadAsync(keepResult: true);
+            else UpdateControls();
+            ShowResult(ok ? InfoBarSeverity.Success : refused ? InfoBarSeverity.Warning : InfoBarSeverity.Error, title, text);
+            if (!ok) return;
+        }
+        else
+        {
+            await ReloadAsync(keepResult: true);
+            ShowResult(InfoBarSeverity.Informational, "Rien à activer pour l'instant",
+                "Ces formats seront proposés dès que le composant sera installé.");
+        }
+
+        if (installComponent is not null && !refused)
+        {
+            ComponentsPage.RequestedComponent = installComponent;
+            _window?.NavigateTo("components");
+        }
+    }
+
+    /// <summary>Asks what to do with the checked formats whose component is missing. True: also install the
+    /// component now; false: only go on without it; null: cancel.</summary>
+    private async Task<bool?> AskAboutMissingComponentAsync(IReadOnlyList<BlockedExtension> blocked)
+    {
+        var component = ModuleCatalog.ComponentName(blocked[0].Component);
+        var formats = string.Join(", ", blocked.Select(b => b.FormatId.ToUpperInvariant()).Distinct());
+        var content = new StackPanel { Spacing = 8, MinWidth = 380 };
+        content.Children.Add(new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Text = $"{formats} ne peut pas être activé tant que {component} n'est pas installé (ou n'est pas assez récent).",
+        });
+        content.Children.Add(new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Text = $"Dans les deux cas, le reste de votre sélection est activé maintenant, sans {formats} pour l'instant ; {formats} sera proposé dès que {component} sera détecté.",
+        });
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Appliquer les modifications ?",
-            Content = BuildDiffView(diff),
-            PrimaryButtonText = "Appliquer",
+            Title = $"{component} est nécessaire",
+            Content = content,
+            PrimaryButtonText = $"Activer le reste sans {formats}",
+            SecondaryButtonText = $"Installer {component}",
             CloseButtonText = "Annuler",
             DefaultButton = ContentDialogButton.Primary,
             RequestedTheme = ActualTheme,
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        dialog.Resources["ContentDialogMaxWidth"] = 760.0;   // the three buttons share the width: long labels need room
+        return await dialog.ShowAsync() switch
+        {
+            ContentDialogResult.Primary => false,
+            ContentDialogResult.Secondary => true,
+            _ => null,
+        };
+    }
 
-        ResultBar.IsOpen = false;
-        DiffText.Text = "Application en cours…";
-        var progress = new Progress<ProgressLine>(p =>
-            DiffText.Text = p.Step is null ? $"{p.Progress:P0}" : $"{p.Step} ({p.Progress:P0})");
+    /// <summary>Banner at the top when a component the user was waiting for has been detected.</summary>
+    private void RefreshPendingBanner()
+    {
+        _pending = null;
+        PendingBar.IsOpen = false;
+        if (_model is null) return;
+        var settings = _state.Settings;
+        bool changed = false;
+        foreach (var (component, list) in settings.PendingComponentExtensions.ToList())
+        {
+            var obsolete = _model.ObsoletePending(list);
+            if (obsolete.Count == 0) continue;
+            settings.RemovePending(component, obsolete);
+            changed = true;
+        }
+        if (changed) _state.SaveSettings();
+        _pending = _model.ReadyPending(settings.PendingComponentExtensions).FirstOrDefault();
+        if (_pending is null) return;
+        PendingBar.Title = $"{_pending.ComponentName} est installé : activer {_pending.Label} maintenant ?";
+        PendingBar.Message = "Une seule demande d'autorisation administrateur.";
+        PendingBar.IsOpen = true;
+    }
+
+    private async void PendingActivate_Click(object sender, RoutedEventArgs e)
+    {
+        if (_pending is not { } pending || _state.IsBusy) return;
+        var commands = SelectionModel.BuildActivation(pending.Extensions);
+        PendingBar.IsOpen = false;
+        DiffText.Text = "Activation en cours…";
         IReadOnlyList<CliResult<CommandReport>> results;
         try
         {
-            results = await _state.RunWriteAsync(commands, progress);
+            results = await _state.RunWriteAsync(commands, null);
         }
         catch (InvalidOperationException ex)
         {
             ShowResult(InfoBarSeverity.Warning, "Patientez", ex.Message);
             return;
         }
-
         var (ok, title, text) = Messages.Summarize(results);
         var refused = results.Any(r => r.Outcome == CliOutcome.ElevationRefused);
-        // Reload even after a failure: part of the batch may have been applied.
+        if (ok)
+        {
+            _state.Settings.RemovePending(pending.Component, pending.Extensions.Select(x => x.Ext));
+            _state.SaveSettings();
+        }
         if (!refused) await ReloadAsync(keepResult: true);
         else UpdateControls();
         ShowResult(ok ? InfoBarSeverity.Success : refused ? InfoBarSeverity.Warning : InfoBarSeverity.Error, title, text);
@@ -193,9 +336,11 @@ public sealed partial class FormatsPage : Page
         }
         Section("Modules activés", d.ModulesAdded);
         Section("Modules désactivés", d.ModulesRemoved);
-        Section("Extensions ajoutées", d.ExtensionsAdded);
+        Section("Extensions ajoutées", d.ExtensionsAdded.Except(d.Blocked.Select(x => x.Ext)).ToList());
         Section("Extensions retirées", d.ExtensionsRemoved);
-        if (d.ExtensionsAdded.Count == 0 && d.ExtensionsRemoved.Count == 0)
+        foreach (var group in d.Blocked.GroupBy(b => b.Component))
+            Section($"En attente de {ModuleCatalog.ComponentName(group.Key)}", group.Select(b => b.Ext).ToList());
+        if (d.ExtensionsAdded.Count == 0 && d.ExtensionsRemoved.Count == 0 && d.Blocked.Count == 0)
             panel.Children.Add(new TextBlock { Text = "La sélection des modules change, sans effet sur les extensions.", TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(new TextBlock
         {

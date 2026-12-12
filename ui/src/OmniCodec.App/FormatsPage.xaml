@@ -6,6 +6,113 @@
     xmlns:core="using:OmniCodec.Core"
     NavigationCacheMode="Required">
 
+    <Page.Resources>
+        <!-- Usable module: usage title, one sentence, extensions in small, state + switch on the right. -->
+        <DataTemplate x:Key="ModuleTemplate" x:DataType="core:ModuleItem">
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      Visibility="{x:Bind IsVisible, Mode=OneWay}"
+                      IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}"
+                      AutomationProperties.Name="{x:Bind Title}">
+                <Expander.Header>
+                    <Grid Padding="0,10" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2" VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind TechnicalInfo}">
+                            <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind Summary}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="{x:Bind ExtensionsPreview}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center" HorizontalAlignment="Right">
+                            <ToggleSwitch MinWidth="0" OnContent="Activé" OffContent="Non activé" HorizontalAlignment="Right"
+                                          IsOn="{x:Bind IsEnabled, Mode=TwoWay}" IsEnabled="{x:Bind CanToggle}"
+                                          AutomationProperties.Name="{x:Bind ToggleAccessibleName}" />
+                            <TextBlock Text="{x:Bind SummaryText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                                       HorizontalAlignment="Right" TextAlignment="Right"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </Grid>
+                </Expander.Header>
+                <ItemsControl ItemsSource="{x:Bind Formats}" IsTabStop="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="14" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="core:FormatItem">
+                            <StackPanel Spacing="4" Visibility="{x:Bind IsVisible, Mode=OneWay}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                                    <ItemsControl ItemsSource="{x:Bind Badges}" ItemTemplateSelector="{StaticResource BadgeSelector}"
+                                                  IsTabStop="False" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </StackPanel>
+                                <ItemsRepeater ItemsSource="{x:Bind Extensions}">
+                                    <ItemsRepeater.Layout>
+                                        <UniformGridLayout MinItemWidth="250" MinColumnSpacing="12" MinRowSpacing="2"
+                                                           ItemsStretch="Fill" />
+                                    </ItemsRepeater.Layout>
+                                    <ItemsRepeater.ItemTemplate>
+                                        <DataTemplate x:DataType="core:ExtensionItem">
+                                            <Grid Visibility="{x:Bind IsVisible, Mode=OneWay}">
+                                                <!-- Found by the search: soft accent background behind the whole entry. -->
+                                                <Border CornerRadius="4" Visibility="{x:Bind IsHighlighted, Mode=OneWay}"
+                                                        Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}"
+                                                        BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" BorderThickness="1" />
+                                                <StackPanel Padding="4,0">
+                                                    <CheckBox Content="{x:Bind Ext}" MinWidth="0"
+                                                              IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
+                                                              IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
+                                                              AutomationProperties.Name="{x:Bind AccessibleName}" />
+                                                    <ItemsControl ItemsSource="{x:Bind Badges, Mode=OneWay}" ItemTemplateSelector="{StaticResource BadgeSelector}"
+                                                                  IsTabStop="False" Margin="28,-4,0,4" Visibility="{x:Bind HasBadges, Mode=OneWay}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsRepeater.ItemTemplate>
+                                </ItemsRepeater>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Expander>
+        </DataTemplate>
+
+        <!-- Module missing from this version: dimmed card, no switch. -->
+        <DataTemplate x:Key="UnavailableModuleTemplate" x:DataType="core:ModuleItem">
+            <Border Visibility="{x:Bind IsVisible, Mode=OneWay}" Opacity="0.65" Padding="16,10" CornerRadius="4"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                    ToolTipService.ToolTip="{x:Bind TechnicalInfo}"
+                    AutomationProperties.Name="{x:Bind Title}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind Summary}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{x:Bind ExtensionsPreview}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis"
+                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{x:Bind StateText}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="240"
+                               TextAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Page.Resources>
+
     <Grid Padding="32,8,32,0" RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -17,7 +124,7 @@
         <StackPanel Spacing="4">
             <TextBlock Text="Formats" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
             <TextBlock Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
-                       Text="Activez les modules et cochez les extensions qu'OmniCodec doit prendre en charge, puis appliquez. Les formats que Windows gère déjà ne sont pas cochés par défaut." />
+                       Text="Activez les types de fichiers à afficher en miniature dans l'Explorateur et à ouvrir dans Photos ou Paint, puis cliquez sur Appliquer. Ceux que Windows gère déjà ne sont pas cochés par défaut." />
         </StackPanel>
 
         <StackPanel Grid.Row="1" Spacing="8">
@@ -26,135 +133,69 @@
                     <Button Content="Choisir dans Paramètres" Click="OpenSettings_Click" />
                 </InfoBar.ActionButton>
             </InfoBar>
+            <InfoBar x:Name="PendingBar" Severity="Success" IsClosable="True" IsOpen="False">
+                <InfoBar.ActionButton>
+                    <Button x:Name="PendingButton" Content="Activer maintenant" Click="PendingActivate_Click" />
+                </InfoBar.ActionButton>
+            </InfoBar>
             <InfoBar x:Name="ResultBar" IsOpen="False" />
         </StackPanel>
 
-        <!-- Toolbar -->
-        <Grid Grid.Row="2" ColumnSpacing="8">
+        <!-- Toolbar: the search box keeps at least 220 px; when the page is narrow the two secondary buttons keep only their icon (see Toolbar_SizeChanged). -->
+        <Grid Grid.Row="2" ColumnSpacing="8" SizeChanged="Toolbar_SizeChanged">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MaxWidth="360" />
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="2*" MinWidth="220" MaxWidth="360" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <AutoSuggestBox x:Name="SearchBox" PlaceholderText="Rechercher un format ou une extension" QueryIcon="Find"
+            <AutoSuggestBox x:Name="SearchBox" PlaceholderText="Rechercher un format…" QueryIcon="Find"
                             TextChanged="SearchBox_TextChanged" AutomationProperties.Name="Rechercher un format ou une extension" />
             <Button x:Name="RecommendedButton" AutomationProperties.Name="Sélection recommandée" Grid.Column="1" Click="Recommended_Click"
-                    ToolTipService.ToolTip="Coche les extensions recommandées de chaque module disponible">
+                    ToolTipService.ToolTip="Sélection recommandée : active les types de fichiers conseillés dans chaque catégorie disponible">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xE734;" FontSize="14" />
-                    <TextBlock Text="Sélection recommandée" />
+                    <TextBlock x:Name="RecommendedLabel" Text="Sélection recommandée" />
                 </StackPanel>
             </Button>
-            <Button x:Name="ResetButton" AutomationProperties.Name="Annuler les changements" Grid.Column="2" Click="Reset_Click"
-                    ToolTipService.ToolTip="Revenir à ce qui est installé maintenant">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon Glyph="&#xE7A7;" FontSize="14" />
-                    <TextBlock Text="Annuler les changements" />
-                </StackPanel>
-            </Button>
-            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                 <ProgressRing x:Name="Busy" Width="20" Height="20" IsActive="False" AutomationProperties.Name="Opération en cours" />
                 <TextBlock x:Name="DiffText" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           AutomationProperties.LiveSetting="Polite" />
+                           TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
-            <Button x:Name="ApplyButton" AutomationProperties.Name="Appliquer…" Grid.Column="5" Style="{StaticResource AccentButtonStyle}" Click="Apply_Click"
-                    IsEnabled="False" AccessKey="A" MinWidth="120">
+            <Button x:Name="ApplyButton" AutomationProperties.Name="Appliquer" Grid.Column="4" Style="{StaticResource AccentButtonStyle}" Click="Apply_Click"
+                    IsEnabled="False" AccessKey="A" MinWidth="120"
+                    ToolTipService.ToolTip="Appliquer les changements (une seule demande d'autorisation administrateur)">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xE73E;" FontSize="14" />
-                    <TextBlock Text="Appliquer…" />
+                    <TextBlock x:Name="ApplyLabel" Text="Appliquer" />
                 </StackPanel>
             </Button>
         </Grid>
 
         <Grid Grid.Row="3">
             <ScrollViewer x:Name="ListScroller" Padding="0,0,16,24">
-                <ItemsControl x:Name="ModuleList" IsTabStop="False">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Spacing="6" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="core:ModuleItem">
-                            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                      Visibility="{x:Bind IsVisible, Mode=OneWay}"
-                                      IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}"
-                                      AutomationProperties.Name="{x:Bind Name}">
-                                <Expander.Header>
-                                    <Grid Padding="0,10" ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Spacing="2">
-                                            <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <TextBlock Text="{x:Bind StateText}" Style="{StaticResource CaptionTextBlockStyle}"
-                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                                <TextBlock Text="·" Style="{StaticResource CaptionTextBlockStyle}"
-                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                                <TextBlock Text="{x:Bind SummaryText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
-                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                                <TextBlock Text="·" Style="{StaticResource CaptionTextBlockStyle}"
-                                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                                <TextBlock Text="{x:Bind Dll}" Style="{StaticResource CaptionTextBlockStyle}"
-                                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                            </StackPanel>
-                                        </StackPanel>
-                                        <ToggleSwitch Grid.Column="1" MinWidth="0" OnContent="Activé" OffContent="Désactivé"
-                                                      IsOn="{x:Bind IsEnabled, Mode=TwoWay}" IsEnabled="{x:Bind CanToggle}"
-                                                      AutomationProperties.Name="{x:Bind ToggleAccessibleName}" />
-                                    </Grid>
-                                </Expander.Header>
-                                <ItemsControl ItemsSource="{x:Bind Formats}" IsTabStop="False">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Spacing="14" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="core:FormatItem">
-                                            <StackPanel Spacing="4" Visibility="{x:Bind IsVisible, Mode=OneWay}">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
-                                                    <ItemsControl ItemsSource="{x:Bind Badges}" ItemTemplateSelector="{StaticResource BadgeSelector}"
-                                                                  IsTabStop="False" VerticalAlignment="Center">
-                                                        <ItemsControl.ItemsPanel>
-                                                            <ItemsPanelTemplate>
-                                                                <StackPanel Orientation="Horizontal" />
-                                                            </ItemsPanelTemplate>
-                                                        </ItemsControl.ItemsPanel>
-                                                    </ItemsControl>
-                                                </StackPanel>
-                                                <ItemsRepeater ItemsSource="{x:Bind Extensions}">
-                                                    <ItemsRepeater.Layout>
-                                                        <UniformGridLayout MinItemWidth="250" MinColumnSpacing="12" MinRowSpacing="2"
-                                                                           ItemsStretch="Fill" />
-                                                    </ItemsRepeater.Layout>
-                                                    <ItemsRepeater.ItemTemplate>
-                                                        <DataTemplate x:DataType="core:ExtensionItem">
-                                                            <StackPanel Visibility="{x:Bind IsVisible, Mode=OneWay}">
-                                                                <CheckBox Content="{x:Bind Ext}" MinWidth="0"
-                                                                          IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
-                                                                          IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
-                                                                          AutomationProperties.Name="{x:Bind AccessibleName}" />
-                                                                <ItemsControl ItemsSource="{x:Bind Badges}" ItemTemplateSelector="{StaticResource BadgeSelector}"
-                                                                              IsTabStop="False" Margin="28,-4,0,4" Visibility="{x:Bind HasBadges}" />
-                                                            </StackPanel>
-                                                        </DataTemplate>
-                                                    </ItemsRepeater.ItemTemplate>
-                                                </ItemsRepeater>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </Expander>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <StackPanel x:Name="ModuleStack" Spacing="6">
+                    <ItemsControl x:Name="AvailableList" IsTabStop="False" ItemTemplate="{StaticResource ModuleTemplate}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="6" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <StackPanel x:Name="UnavailableSection" Spacing="6" Margin="0,18,0,0" Visibility="Collapsed">
+                        <TextBlock Text="Pas encore disponibles" Style="{StaticResource SubtitleTextBlockStyle}"
+                                   AutomationProperties.HeadingLevel="Level2" />
+                        <ItemsControl x:Name="UnavailableList" IsTabStop="False" ItemTemplate="{StaticResource UnavailableModuleTemplate}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="6" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
             </ScrollViewer>
 
             <StackPanel x:Name="EmptyState" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="440">

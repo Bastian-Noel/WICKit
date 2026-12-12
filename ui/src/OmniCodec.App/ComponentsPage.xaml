@@ -5,12 +5,12 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:OmniCodec.App">
 
-    <ScrollViewer Padding="32,8,32,24">
+    <ScrollViewer Padding="32,8,32,24" Background="Transparent" AllowDrop="True" DragOver="Page_DragOver" Drop="Page_Drop">
         <StackPanel Spacing="16" MaxWidth="1000" HorizontalAlignment="Stretch">
             <StackPanel Spacing="4">
                 <TextBlock Text="Composants externes" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
                 <TextBlock Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
-                           Text="Certains formats (SVG, EPS, AI…) ont besoin d'un logiciel tiers. OmniCodec ne l'embarque pas : il ouvre la page officielle, attend votre téléchargement, vérifie la signature du fichier, puis vous laisse décider de lancer l'installateur." />
+                           Text="Certains formats (EPS, anciens fichiers Illustrator…) ont besoin d'un logiciel tiers. OmniCodec ne l'embarque pas : vous le téléchargez depuis la page officielle, OmniCodec détecte le fichier, vérifie sa signature, puis vous laisse décider de lancer l'installateur." />
             </StackPanel>
 
             <InfoBar x:Name="CliMissingBar" Severity="Warning" Title="omnicodec.exe introuvable" IsClosable="False" IsOpen="False">
@@ -52,6 +52,7 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
 
                                 <StackPanel Spacing="2">
@@ -66,24 +67,33 @@
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
-                                    <Button Content="Télécharger" Style="{StaticResource AccentButtonStyle}" Click="Download_Click"
-                                            IsEnabled="{x:Bind CanStart, Mode=OneWay}" Visibility="{x:Bind ShowStart, Mode=OneWay}"
-                                            AutomationProperties.Name="{x:Bind DownloadLabel}" />
-                                    <Button Content="Choisir le fichier…" Click="ChooseFile_Click"
-                                            IsEnabled="{x:Bind CanStart, Mode=OneWay}" Visibility="{x:Bind ShowStart, Mode=OneWay}"
-                                            AutomationProperties.Name="{x:Bind ChooseLabel}" />
                                     <Button Content="Annuler" Click="Cancel_Click" Visibility="{x:Bind ShowCancel, Mode=OneWay}"
                                             AutomationProperties.Name="{x:Bind CancelLabel}" />
+                                    <Button Content="Retour aux formats" Click="Back_Click" Visibility="{x:Bind ShowBack, Mode=OneWay}"
+                                            Style="{StaticResource AccentButtonStyle}" />
                                 </StackPanel>
 
-                                <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="4" Visibility="{x:Bind ShowProgress, Mode=OneWay}">
+                                <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="6" Visibility="{x:Bind ShowStart, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Content="Ouvrir dans le navigateur" Style="{StaticResource AccentButtonStyle}" Click="OpenBrowser_Click"
+                                                IsEnabled="{x:Bind CanStart, Mode=OneWay}" AutomationProperties.Name="{x:Bind DownloadLabel}" />
+                                        <Button Content="Copier le lien" Click="CopyLink_Click"
+                                                IsEnabled="{x:Bind CanStart, Mode=OneWay}" AutomationProperties.Name="{x:Bind CopyLabel}" />
+                                        <Button Content="Choisir le fichier…" Click="ChooseFile_Click"
+                                                IsEnabled="{x:Bind CanStart, Mode=OneWay}" AutomationProperties.Name="{x:Bind ChooseLabel}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{x:Bind DropHint}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="4" Visibility="{x:Bind ShowProgress, Mode=OneWay}">
                                     <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind ProgressValue, Mode=OneWay}"
                                                  IsIndeterminate="{x:Bind IsIndeterminate, Mode=OneWay}" AutomationProperties.Name="{x:Bind ProgressLabel}" />
                                     <TextBlock Text="{x:Bind Step, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
                                                AutomationProperties.LiveSetting="Polite" />
                                 </StackPanel>
 
-                                <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="8" Visibility="{x:Bind ShowOutcome, Mode=OneWay}">
+                                <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="8" Visibility="{x:Bind ShowOutcome, Mode=OneWay}">
                                     <InfoBar Severity="{x:Bind OutcomeSeverity, Mode=OneWay}" Title="{x:Bind OutcomeTitle, Mode=OneWay}"
                                              Message="{x:Bind OutcomeMessage, Mode=OneWay}" IsOpen="True" IsClosable="False" />
                                     <StackPanel Spacing="2" Visibility="{x:Bind ShowFileInfo, Mode=OneWay}">
