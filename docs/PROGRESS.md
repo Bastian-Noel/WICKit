@@ -19,8 +19,8 @@ l'installateur, l'état à jour est dans `docs/INSTALLER.md` §10.5 ; pour les f
 | `tools/build.ps1` | ✅ fait | builds `dev` et `minimal` | `-Arch arm64` et `-InstallMissing` non testés ; bundles : jalon 3 |
 | `tools/fetch_references.ps1` | ✅ écrit | non exécuté | — |
 | `tools/sandbox/new-sandbox.ps1` | ✅ écrit | non exécuté (aucun paquet à tester) | — |
-| CI GitHub Actions (`.github/workflows/ci.yml`) | ⏳ écrit | jamais exécuté | Pas encore de dépôt GitHub |
-| Publication GitHub : licence GPL-3.0-or-later, README (EN/FR), `CONTRIBUTING`, `SECURITY`, `CHANGELOG`, modèles d'issues/PR, `release.yml`, `docs/LICENSING.md`, `docs/RELEASING.md` | ⏳ écrit | workflows jamais exécutés | Points à traiter avant publication : `docs/LICENSING.md` §7 (logos, Windows App SDK) ; vérifications du premier envoi : `docs/RELEASING.md` |
+| CI GitHub Actions (`.github/workflows/ci.yml`) | ⏳ en place | `formats.toml` et tests C# verts sur GitHub (2026-12-12) ; compilation Windows `dev` jamais allée au bout (annulée) | Dépôt SHA-256 : récupération du code en `git` simple (`actions/checkout` ne gère pas SHA-256) |
+| Publication GitHub : licence GPL-3.0-or-later, README (EN/FR), `CONTRIBUTING`, `SECURITY`, `CHANGELOG`, modèles d'issues/PR, `release.yml`, `docs/LICENSING.md`, `docs/RELEASING.md` | ✅ publié (2026-12-12) | dépôt public Bastian-Noel/WICKit ; README court + wiki GitHub (18 pages) | `docs/LICENSING.md` §7 réglé (logos de l'auteur, exception GPL § 7) ; `release.yml` jamais exécuté (aucune version publiée) |
 
 ## Jalon 1 — en cours
 
@@ -149,7 +149,7 @@ de Windows (sélection par défaut), HEIC décodé par le nôtre, TIFF ordinaire
 
 | layers | PSD / PSB | ⏳ décodage OK (branche fusionnée) | e2e (générés d'après la spécification, pixels exacts), corrompus et bombes, fuzz 20 s + 10 min | Composite 8/16/32 bits, bitmap/gris/indexé/RVB, ICC, miniatures 1036/1033. `E_NOTIMPL` : CMYK, Lab, multicanal, bichromie, données ZIP, fichiers sans « Maximiser la compatibilité ». Détails : `docs/notes/layers.md` |
 | layers | ORA / KRA | ⏳ décodage OK | idem | `mergedimage.png` lu en flux, 16 bits, iCCP, pHYs, miniature ; bornes anti-bombe zip |
-| layers | XCF | ❌ pas commencé | — | `implemented = false` |
+| layers | XCF | ⏳ décodage OK | e2e, fuzz 20 s | Parseur porté de KImageFormats (LGPL-2.1+, voir `docs/LICENSING.md` §4) ; une partie des modes de fusion des calques seulement (`docs/ROADMAP.md`) |
 | pro | HDR (Radiance) | ⏳ décodage OK | `pro.e2e` 13 fichiers + corrompus, fuzz 20 s | Flottant, RLE ancien/nouveau, XYZE, 8 orientations. Détails : `docs/notes/pro.md` |
 | pro | OpenEXR | ⏳ décodage OK | 9 fichiers | Half/float, RGB/Y/YC, display window. `E_NOTIMPL` : deep, multi-parties, multi-vues, canaux nommés seuls |
 | pro | JPEG 2000 (JP2/J2K/JPF) | ⏳ décodage OK | 9 fichiers | OpenJPEG strict, 8/16 bits, sYCC, réduction dans le backend (inaccessible sans `IWICBitmapSourceTransform`) |

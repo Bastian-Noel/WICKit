@@ -10,7 +10,7 @@ Dernière mise à jour : 2026-12-10. Travail en parallèle (DECISIONS 2026-12-10
 | layers | PSD / PSB | ⏳ décodage + enregistrement OK | dev + release ; e2e 19 fichiers pixels exacts (ou tolérance d'arrondi du détourage), 13 refusés générés + troncatures, fuzz 20 s, registre (racine HKCU) | Composite seulement. Bitmap, gris, indexé, RVB ; 8/16/32 bits ; RAW et PackBits ; PSB. Manque : Explorateur (manuel), fichiers Photoshop réels, fuzz 1 h |
 | layers | ORA | ⏳ décodage + enregistrement OK | e2e 4 fichiers pixels exacts, 5 refusés (dont 2 bombes zip) + troncatures, fuzz 20 s, registre | `mergedimage.png` 8/16 bits, gris, palette + tRNS, iCCP, pHYs, descripteurs de données ZIP. Manque : Explorateur, fichiers réels (MyPaint, GIMP, Krita) |
 | layers | KRA | ⏳ décodage + enregistrement OK | e2e 2 fichiers pixels exacts, 4 refusés (dont 2 bombes zip) + troncatures, fuzz 20 s, registre | Même chemin que ORA ; `preview.png` comme miniature. Manque : Explorateur, fichiers Krita réels |
-| layers | XCF | ❌ non écrit | — | `implemented = false` dans `formats.toml` : jamais coché ni enregistré (vérifié par `layers.registration.e2e`) |
+| layers | XCF | ⏳ décodage OK | e2e, fuzz 20 s | Parseur porté de KImageFormats ; une partie des modes de fusion des calques seulement |
 
 ### Résultats des tests
 
@@ -110,7 +110,7 @@ compressé ~1000:1, IHDR 30 000 × 30 000).
 - PSD sans « Maximize compatibility » (ressource 1057, `hasRealMergedData` = 0) → `E_NOTIMPL` : il faudrait composer
   les calques. La miniature embarquée n'est alors pas exposée non plus (l'ouverture échoue).
 - ORA / KRA sans `mergedimage.png` → `E_NOTIMPL` (composition depuis `stack.xml` / `maindoc.xml` non écrite).
-- XCF : aucun décodeur (`implemented = false`).
+- XCF : décodeur en place depuis le 2026-12-11 (composite recalculé ; modes de fusion partiels).
 - Métadonnées (EXIF/XMP des ressources PSD 1058/1060, `documentinfo.xml` de KRA) : non exposées (le `WicDecoder` commun
   n'a pas encore de lecteur de métadonnées).
 - `GetPreview` : non pris en charge (comme les autres modules).
