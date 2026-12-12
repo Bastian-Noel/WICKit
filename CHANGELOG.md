@@ -9,7 +9,24 @@ and [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ## [Unreleased]
 
+## [0.3.0-beta.1] - 2026-12-12
+
+First public beta: 36 image formats for Windows, the command line and the single-file application.
+
 ### Added
+- **Application**: `WICKit.exe`, a single self-contained WinUI 3 executable embedding the CLI and the codecs, with
+  Formats (search, Apply, per-family and per-extension choice), Status, External components (guided Ghostscript
+  install), Preview (real Explorer view, optional sample pack) and Settings pages.
+- **Portable and Installer modes**, Start menu shortcut, entry in Settings › Apps, silent install
+  (`--install --silent`), update and downgrade detection, rollback of files on failure.
+- **CLI** (`wickit.exe`): `list`, `status`, `doctor`, `install`, `uninstall` (`--all`, `--orphans`), `runtime install`,
+  `clear-cache`, `fetch`, all with `--json` (contract in `docs/CLI_JSON.md`).
+- **Optional icon pack** for file types with no icon (`install --icons`).
+- **Metadata and fast thumbnails**: EXIF/XMP/IPTC for WebP, JPEG XL, HEIF/AVIF, RAW, PSD, EXR, JPEG 2000, DPX, TGA;
+  `IWICBitmapSourceTransform` reduced decoding where the format allows it; embedded previews (RAW, PSD, KRA/ORA, EXR,
+  BPG) validated against the main image.
+- **BPG** decoder; Sigma **X3F** through LibRaw (off by default); test levels (`quick`, `full`, `long`).
+- Ghostscript 10.03.1 minimum (CVE-2023-36664, CVE-2024-29510).
 - "Open with" entry (Installer mode): WICKit is listed in Explorer's "Open with" menu for every enabled image extension
   (ProgID `WICKit.Image` + `OpenWithProgids` value, saved in `install.json` and removed on uninstall or when a format is turned
   off; the default program is never changed; nothing in Portable mode). `wickit install --open-with` / `uninstall --open-with`,
@@ -45,34 +62,18 @@ and [`docs/PROGRESS.md`](docs/PROGRESS.md).
 - CI and release workflows (`.github/workflows/`), `docs/RELEASING.md`.
 
 ### Changed
+- FLIF is off by default (abandoned format); two defects fixed in libflif (plane type confusion, unbounded metadata
+  chunk) with a regression corpus.
+- HEIC/HEIF/BPG are not enabled in the public package until a patent-free HEVC path exists (Windows decoder).
 - One project version (0.3.0) from `project(VERSION)` in CMake for the CLI, `install.json`, `vcpkg.json` and the app; SemVer comparison,
   the "older/newer install" message only appears when versions really differ.
 - LibRaw is redistributed under its LGPL-2.1 option (not CDDL-1.0), which is compatible with the GPL.
 - Documentation cleanup: broken links, personal paths, stale statuses.
 
-## [0.3.0] - 2026-12-12
-
-First version with the complete chain: decoders, command line, and the single-file application.
-
-### Added
-- **Application**: `WICKit.exe`, a single self-contained WinUI 3 executable embedding the CLI and the codecs, with
-  Formats (search, Apply, per-family and per-extension choice), Status, External components (guided Ghostscript
-  install), Preview (real Explorer view, optional sample pack) and Settings pages.
-- **Portable and Installer modes**, Start menu shortcut, entry in Settings › Apps, silent install
-  (`--install --silent`), update and downgrade detection, rollback of files on failure.
-- **CLI** (`wickit.exe`): `list`, `status`, `doctor`, `install`, `uninstall` (`--all`, `--orphans`), `runtime install`,
-  `clear-cache`, `fetch`, all with `--json` (contract in `docs/CLI_JSON.md`).
-- **Optional icon pack** for file types with no icon (`install --icons`).
-- **Metadata and fast thumbnails**: EXIF/XMP/IPTC for WebP, JPEG XL, HEIF/AVIF, RAW, PSD, EXR, JPEG 2000, DPX, TGA;
-  `IWICBitmapSourceTransform` reduced decoding where the format allows it; embedded previews (RAW, PSD, KRA/ORA, EXR,
-  BPG) validated against the main image.
-- **BPG** decoder; Sigma **X3F** through LibRaw (off by default); test levels (`quick`, `full`, `long`).
-- Ghostscript 10.03.1 minimum (CVE-2023-36664, CVE-2024-29510).
-
-### Changed
-- FLIF is off by default (abandoned format); two defects fixed in libflif (plane type confusion, unbounded metadata
-  chunk) with a regression corpus.
-- HEIC/HEIF/BPG are not enabled in the public package until a patent-free HEVC path exists (Windows decoder).
+### Known limitations
+- Beta: tested in Windows Sandbox and on the development machine, not yet on many PCs. Report problems in the issues.
+- Translations other than French and English were machine-made and have not been reviewed by native speakers.
+- HEIC/HEIF/BPG are not enabled in the public package (no patent-free HEVC decoder yet); video formats are not supported yet.
 
 ### Not signed
 - The executable is not code-signed; verify the SHA-256 published with each release.
@@ -91,5 +92,5 @@ First version with the complete chain: decoders, command line, and the single-fi
   WIC decoder, registration with registry backup and restore), `wickitprobe`, `formats.toml`.
 - Modules **legacy** (TGA, PCX, XPM, PBM/PGM/PPM/PAM) and **web** (WebP, JPEG XL, FLIF).
 
-[Unreleased]: https://github.com/Bastian-Noel/WICKit/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/Bastian-Noel/WICKit/releases/tag/v0.3.0
+[Unreleased]: https://github.com/Bastian-Noel/WICKit/compare/v0.3.0-beta.1...HEAD
+[0.3.0-beta.1]: https://github.com/Bastian-Noel/WICKit/releases/tag/v0.3.0-beta.1

@@ -60,7 +60,7 @@ EPS needs [Ghostscript](https://ghostscript.com/), which you install yourself. F
 
 ## 🚀 Quick start
 
-1. Download **`WICKit.exe`** from the [latest release](https://github.com/Bastian-Noel/WICKit/releases/latest).
+1. Download **`WICKit.exe`** from the [Releases page](https://github.com/Bastian-Noel/WICKit/releases) (newest version at the top).
 2. Run it. Windows may show a blue SmartScreen warning the first time (the exe is not code-signed): click
    *More info* › *Run anyway*. Then the wizard asks **Installer** or **Portable**, then **recommended formats** or **skip**, and shows a summary
    before the single administrator prompt.

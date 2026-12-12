@@ -62,7 +62,7 @@ Microsoft Store. EPS a besoin de [Ghostscript](https://ghostscript.com/), à ins
 
 ## 🚀 Démarrage rapide
 
-1. Téléchargez **`WICKit.exe`** depuis la [dernière version](https://github.com/Bastian-Noel/WICKit/releases/latest).
+1. Téléchargez **`WICKit.exe`** depuis la [page des versions](https://github.com/Bastian-Noel/WICKit/releases) (la plus récente en haut).
 2. Lancez-le. Au premier lancement, Windows peut afficher un avertissement SmartScreen bleu (l'exe n'est pas signé) :
    cliquez *Informations complémentaires* › *Exécuter quand même*. L'assistant demande ensuite **Installer** ou **Portable**, puis **formats recommandés** ou **passer**, et affiche
    un résumé avant l'unique demande d'autorisation administrateur.
