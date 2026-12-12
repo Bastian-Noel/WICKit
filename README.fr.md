@@ -36,7 +36,7 @@
 | | |
 |---|---|
 | 🖼️ **36 formats d'image**<br>HEIC/AVIF, WebP, JPEG XL, RAW d'appareil photo, OpenEXR, JPEG 2000, PSD, XCF, Krita, SVG, EPS, TGA… | ⚡ **Rapide dans l'Explorateur**<br>Aperçus intégrés, décodage directement à la taille de la miniature, métadonnées dans le volet Détails et les colonnes. |
-| 🧩 **Une app, un fichier**<br>`WICKit.exe` : un court assistant, puis le choix des formats par famille ou un par un. Mode Installer ou Portable. | ↩️ **Entièrement réversible**<br>Ne remplace jamais JPEG, PNG ni les autres formats gérés par Windows ; la désinstallation restaure le registre à l'identique. |
+| 🧩 **Une app, un fichier**<br>`WICKit.exe` : un court assistant, puis le choix des formats par famille ou un par un. Mode Installer ou Portable. En anglais, français, espagnol, allemand, italien ou portugais (langue de Windows par défaut). | ↩️ **Entièrement réversible**<br>Ne remplace jamais JPEG, PNG ni les autres formats gérés par Windows ; la désinstallation restaure le registre à l'identique. |
 | 🛡️ **Pensé pour les fichiers non fiables**<br>Chaque décodeur passe au fuzzing, AddressSanitizer en test, limites de taille, PostScript hors processus. | 🧰 **Bonus Explorateur**<br>Icônes de fichiers, clic droit *Convertir en PNG/JPEG*, rotation sans perte, ligne de commande. |
 
 ## 📊 Avancement

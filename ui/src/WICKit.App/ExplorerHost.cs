@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using WICKit.Core;
 
 namespace WICKit.App;
 
@@ -64,15 +65,15 @@ internal sealed class ExplorerHost : IDisposable
     /// <summary>Navigates to a file-system folder (reloads it when it is already shown). Returns an error text, or null.</summary>
     public string? Browse(string folder)
     {
-        if (_browser is null) return "La vue de l'Explorateur n'est pas créée.";
-        if (!Directory.Exists(folder)) return $"Le dossier « {folder} » n'existe pas.";
+        if (_browser is null) return Loc.Get("Host_NoView");
+        if (!Directory.Exists(folder)) return Loc.Format("Host_NoFolder", folder);
         var hr = SHParseDisplayName(folder, IntPtr.Zero, out var pidl, 0, out _);
-        if (hr != 0 || pidl == IntPtr.Zero) return $"Windows ne reconnaît pas le dossier « {folder} » (0x{hr:X8}).";
+        if (hr != 0 || pidl == IntPtr.Zero) return Loc.Format("Host_Unknown", folder, $"0x{hr:X8}");
         try
         {
             hr = _browser.BrowseToIDList(pidl, 0);   // SBSP_ABSOLUTE
             ApplyTheme();
-            return hr == 0 ? null : $"L'Explorateur n'a pas pu ouvrir « {folder} » (0x{hr:X8}).";
+            return hr == 0 ? null : Loc.Format("Host_OpenFailed", folder, $"0x{hr:X8}");
         }
         finally
         {
@@ -100,11 +101,11 @@ internal sealed class ExplorerHost : IDisposable
                 x = o.Left + (o.Right - o.Left - w) / 2;
                 y = o.Top + (o.Bottom - o.Top - h) / 2;
             }
-            _hwnd = CreateWindowEx(0, ClassName, "Aperçu des exemples - WICKit", WsOverlappedWindow | WsClipChildren,
+            _hwnd = CreateWindowEx(0, ClassName, Loc.Get("Host_WindowTitle"), WsOverlappedWindow | WsClipChildren,
                 x, y, w, h, _owner, IntPtr.Zero, GetModuleHandle(null), IntPtr.Zero);
-            if (_hwnd == IntPtr.Zero) throw new COMException("La fenêtre d'aperçu n'a pas pu être créée.", Marshal.GetHRForLastWin32Error());
+            if (_hwnd == IntPtr.Zero) throw new COMException(Loc.Get("Host_WindowFailed"), Marshal.GetHRForLastWin32Error());
             var type = Type.GetTypeFromCLSID(ClsidExplorerBrowser)
-                       ?? throw new COMException("CLSID_ExplorerBrowser n'est pas enregistré.");
+                       ?? throw new COMException("CLSID_ExplorerBrowser is not registered.");
             browser = (IExplorerBrowser)Activator.CreateInstance(type)!;
             GetClientRect(_hwnd, out var client);
             var bounds = new NativeRect(0, 0, Math.Max(1, client.Right), Math.Max(1, client.Bottom));
@@ -112,7 +113,7 @@ internal sealed class ExplorerHost : IDisposable
             Check(browser.Initialize(_hwnd, ref bounds, ref settings), "Initialize");
             // No travel log; navigating again to the same folder reloads it (used by "Actualiser").
             Check(browser.SetOptions(EboAlwaysNavigate | EboNoTravelLog | EboNoBorder), "SetOptions");
-            browser.SetEmptyText("Aucun fichier dans ce dossier.");
+            browser.SetEmptyText(Loc.Get("Host_Empty"));
             _browser = browser;
             Hosts[_hwnd] = this;
             ShowWindow(_hwnd, SwRestore);
@@ -140,7 +141,7 @@ internal sealed class ExplorerHost : IDisposable
             Cursor = LoadCursor(IntPtr.Zero, (IntPtr)32512),   // IDC_ARROW
             ClassName = ClassName,
         };
-        if (RegisterClassEx(ref wc) == 0) throw new COMException("La classe de fenêtre d'aperçu n'a pas pu être enregistrée.", Marshal.GetHRForLastWin32Error());
+        if (RegisterClassEx(ref wc) == 0) throw new COMException("The preview window class could not be registered.", Marshal.GetHRForLastWin32Error());
         s_registered = true;
     }
 
@@ -229,7 +230,7 @@ internal sealed class ExplorerHost : IDisposable
 
     private static void Check(int hr, string what)
     {
-        if (hr < 0) throw new COMException($"IExplorerBrowser::{what} a échoué (0x{hr:X8}).", hr);
+        if (hr < 0) throw new COMException($"IExplorerBrowser::{what} failed (0x{hr:X8}).", hr);
     }
 
     private delegate IntPtr WndProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);

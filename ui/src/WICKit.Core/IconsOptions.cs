@@ -40,7 +40,7 @@ public static class IconsOptions
         if (current.Enabled && current.SameAs(desired)) return [];
         var excluded = desired.Excluded.OrderBy(e => e, StringComparer.Ordinal).ToList();
         foreach (var e in excluded)
-            if (!ExtPattern.IsMatch(e)) throw new ArgumentException($"Identifiant refusé dans une commande : « {e} ».");
+            if (!ExtPattern.IsMatch(e)) throw new ArgumentException($"Identifier refused in a command: \"{e}\".");
         return
         [
             new CliCommand(
@@ -48,7 +48,7 @@ public static class IconsOptions
                  desired.ReplaceApps ? "--replace-icons" : "--replace-icons=none",
                  excluded.Count > 0 ? "--icons-exclude=" + string.Join(',', excluded) : "--icons-exclude=none",
                  "--json"],
-                true, "Icônes pour les fichiers"),
+                true, Loc.Get("Cmd_Icons")),
         ];
     }
 
@@ -75,5 +75,5 @@ public sealed class IconExtensionItem : Observable
         set => Set(ref _isChecked, value);
     }
 
-    public string AccessibleName => $"Icône pour les fichiers {Ext}";
+    public string AccessibleName => Loc.Format("Icons_AccessibleName", Ext);
 }

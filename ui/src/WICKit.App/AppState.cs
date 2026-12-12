@@ -129,13 +129,13 @@ public sealed class AppState
     public async Task<IReadOnlyList<CliResult<CommandReport>>> RunWriteAsync(IReadOnlyList<CliCommand> commands,
         IProgress<ProgressLine>? progress)
     {
-        if (IsBusy) throw new InvalidOperationException("Une opération est déjà en cours.");
+        if (IsBusy) throw new InvalidOperationException(Loc.Get("App_Busy"));
         bool install = commands.Count > 0 && commands[0].Args is ["runtime", "install", ..] && ExtractedPackage() is not null;
         var runner = install ? PackageRunner : Runner;
         // An elevated command must not start files that changed in %TEMP% after extraction.
         if (_extracted is { } pkg && (install || UsesExtractedPackage(commands, pkg)) && !pkg.Verify())
             throw new InvalidOperationException(
-                "Les fichiers d'installation extraits de WICKit.exe ont été modifiés : opération annulée. Relancez l'application.");
+                Loc.Get("App_ExtractedChanged"));
         SetBusy(true);
         try
         {

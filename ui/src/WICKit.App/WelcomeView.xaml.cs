@@ -48,16 +48,16 @@ public sealed partial class WelcomeView : UserControl
         ModeStep.Visibility = step == Mode ? Visibility.Visible : Visibility.Collapsed;
         FormatsStep.Visibility = step == Formats ? Visibility.Visible : Visibility.Collapsed;
         SummaryStep.Visibility = step == Summary ? Visibility.Visible : Visibility.Collapsed;
-        StepCounter.Text = $"Étape {step + 1} sur 4";
+        StepCounter.Text = Loc.Format("Welcome_StepCounter", step + 1, 4);
         BackButton.Visibility = step == Welcome || _done ? Visibility.Collapsed : Visibility.Visible;
         LaterButton.Visibility = _done || _running ? Visibility.Collapsed : Visibility.Visible;
         BackButton.IsEnabled = !_running;
         NextButton.IsEnabled = !_running;
-        NextButton.Content = step == Summary ? (_done ? "Ouvrir WICKit" : Plan.NeedsElevation ? "Installer" : "Terminer") : "Suivant";
+        NextButton.Content = Loc.Get(step == Summary ? (_done ? "Welcome_OpenWickit" : Plan.NeedsElevation ? "Status_Install" : "Welcome_Finish") : "Welcome_Suivant");
         if (step == Formats)
             SkipText.Text = ModePortable.IsChecked == true
-                ? "Rien n'est copié ni activé : WICKit reste portable et vous choisirez les formats dans la page Formats."
-                : "Aucun format n'est activé pour l'instant : vous choisirez dans la page Formats.";
+                ? Loc.Get("Welcome_SkipPortable")
+                : Loc.Get("Welcome_SkipInstaller");
         if (step == Summary && !_done) ShowSummary();
     }
 
@@ -65,11 +65,11 @@ public sealed partial class WelcomeView : UserControl
     {
         var plan = Plan;
         var self = Environment.ProcessPath ?? "WICKit.exe";
-        SummaryIntro.Text = plan.NeedsElevation ? "Voici ce qui va changer dans Windows :" : "Voici ce que vous avez choisi :";
+        SummaryIntro.Text = Loc.Get(plan.NeedsElevation ? "Welcome_IntroChanges" : "Welcome_IntroChosen");
         ChangeList.ItemsSource = plan.Changes(self);
         AdminNote.Text = plan.NeedsElevation
-            ? "Windows demandera une seule fois l'autorisation administrateur, pour tout cela à la fois."
-            : "Aucune autorisation administrateur n'est nécessaire.";
+            ? Loc.Get("Welcome_AdminOnce")
+            : Loc.Get("Welcome_AdminNone");
     }
 
     private void Choice_Changed(object sender, RoutedEventArgs e)
@@ -97,8 +97,7 @@ public sealed partial class WelcomeView : UserControl
             : [];
         if (plan.NeedsElevation && commands.Count == 0)
         {
-            ShowResult(InfoBarSeverity.Error, "Installation impossible",
-                "Les fichiers d'installation d'WICKit sont introuvables : retéléchargez l'application.");
+            ShowResult(InfoBarSeverity.Error, Loc.Get("Preview_InstallFailed"), Loc.Get("Welcome_FilesMissing"));
             return;
         }
         _running = true;
@@ -107,7 +106,7 @@ public sealed partial class WelcomeView : UserControl
         {
             BusyPanel.Visibility = Visibility.Visible;
             Progress.IsIndeterminate = true;
-            BusyText.Text = "En attente de l'autorisation administrateur…";
+            BusyText.Text = Loc.Get("Welcome_WaitingAdmin");
         }
         Show(Summary);
         IReadOnlyList<CliResult<CommandReport>> results = [];
@@ -119,7 +118,7 @@ public sealed partial class WelcomeView : UserControl
                 {
                     Progress.IsIndeterminate = false;
                     Progress.Value = p.Progress;
-                    BusyText.Text = p.Step ?? $"{p.Progress:P0}";
+                    BusyText.Text = Messages.CliText(p.Step, "") is { Length: > 0 } step ? step : p.Progress.ToString("P0");
                 });
                 results = await _state.RunWriteAsync(commands, progress);
             }
@@ -128,7 +127,7 @@ public sealed partial class WelcomeView : UserControl
         {
             _running = false;
             BusyPanel.Visibility = Visibility.Collapsed;
-            ShowResult(InfoBarSeverity.Warning, "Patientez", ex.Message);
+            ShowResult(InfoBarSeverity.Warning, Loc.Get("Common_Wait"), ex.Message);
             Show(Summary);
             return;
         }
@@ -139,23 +138,21 @@ public sealed partial class WelcomeView : UserControl
         {
             var (_, title, text) = Messages.Summarize(results);
             ShowResult(results.Any(r => r.Outcome == CliOutcome.ElevationRefused) ? InfoBarSeverity.Warning : InfoBarSeverity.Error,
-                title, text + " Vous pouvez réessayer, ou revenir en arrière.");
+                title, text + " " + Loc.Get("Welcome_RetryHint"));
             Show(Summary);
-            NextButton.Content = "Réessayer";
+            NextButton.Content = Loc.Get("Formats_Reessayer");
             return;
         }
         _done = true;
         _state.Settings.WelcomeDone = true;
         _state.SaveSettings();
         await _state.RefreshStatusAsync();
-        SummaryTitle.Text = "C'est terminé";
+        SummaryTitle.Text = Loc.Get("Welcome_Done");
         SummaryIntro.Text = "";
         ChangeList.ItemsSource = null;
         AdminNote.Text = "";
-        ShowResult(InfoBarSeverity.Success, "WICKit est prêt",
-            !plan.NeedsElevation ? "WICKit reste portable. Choisissez les formats à activer dans la page Formats."
-            : plan.EnableFormats ? "Les décodeurs sont installés et les formats recommandés sont activés. Vous pouvez en changer dans la page Formats."
-            : "Les décodeurs sont installés. Choisissez maintenant les formats à activer dans la page Formats.");
+        ShowResult(InfoBarSeverity.Success, Loc.Get("Welcome_Ready"),
+            Loc.Get(!plan.NeedsElevation ? "Welcome_ReadyPortable" : plan.EnableFormats ? "Welcome_ReadyFormats" : "Welcome_ReadyDecoders"));
         Show(Summary);
     }
 

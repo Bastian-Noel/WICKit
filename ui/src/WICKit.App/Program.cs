@@ -15,7 +15,10 @@ public static class Program
     {
         // The only line to change when WICKit gets a viewer of its own.
         if (PhotoViewerLauncher.FileFromArguments(args) is { } file)
+        {
+            Loc.Initialize(AppSettings.Load().Language); // messages in the user's language
             return PhotoViewerLauncher.Open(file, new Win32Host());
+        }
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Microsoft.UI.Xaml.Application.Start(p =>

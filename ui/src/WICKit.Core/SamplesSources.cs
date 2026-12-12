@@ -4,8 +4,8 @@ namespace WICKit.Core;
 /// <param name="Fallback">Local zip used when the download cannot be reached (development), or null.</param>
 public sealed record SamplesSource(string Location, string Sha256, bool IsRemote, SamplesSource? Fallback = null)
 {
-    /// <summary>French sentence for the UI.</summary>
-    public string Describe() => IsRemote ? "téléchargés depuis GitHub" : $"pris dans {Path.GetDirectoryName(Location)}";
+    /// <summary>Sentence for the UI.</summary>
+    public string Describe() => IsRemote ? Loc.Get("Samples_FromGithub") : Loc.Format("Samples_FromFolder", Path.GetDirectoryName(Location));
 }
 
 /// <summary>Finds the sample pack without asking the user anything (docs/INSTALLER.md §10.5): the GitHub download

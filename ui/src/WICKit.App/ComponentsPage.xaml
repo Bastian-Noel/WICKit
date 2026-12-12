@@ -8,26 +8,26 @@
     <ScrollViewer Padding="32,8,32,24" Background="Transparent" AllowDrop="True" DragOver="Page_DragOver" Drop="Page_Drop">
         <StackPanel Spacing="16" MaxWidth="1000" HorizontalAlignment="Stretch">
             <StackPanel Spacing="4">
-                <TextBlock Text="Composants externes" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="{local:Loc Key=Components_ComposantsExternes}" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
                 <TextBlock Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
-                           Text="Certains formats (EPS, anciens fichiers Illustrator…) ont besoin d'un logiciel tiers. WICKit ne l'embarque pas : vous le téléchargez depuis la page officielle, WICKit détecte le fichier, vérifie sa signature, puis vous laisse décider de lancer l'installateur." />
+                           Text="{local:Loc Key=Components_CertainsFormatsEpsAnciens}" />
             </StackPanel>
 
-            <InfoBar x:Name="CliMissingBar" Severity="Warning" Title="wickit.exe introuvable" IsClosable="False" IsOpen="False">
+            <InfoBar x:Name="CliMissingBar" Severity="Warning" Title="{local:Loc Key=Components_WickitExeIntrouvable}" IsClosable="False" IsOpen="False">
                 <InfoBar.ActionButton>
-                    <Button Content="Choisir dans Paramètres" Click="OpenSettings_Click" />
+                    <Button Content="{local:Loc Key=Components_ChoisirDansParametres}" Click="OpenSettings_Click" />
                 </InfoBar.ActionButton>
             </InfoBar>
             <InfoBar x:Name="ErrorBar" Severity="Error" IsOpen="False" />
 
             <Grid>
-                <TextBlock Text="Composants" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock Text="{local:Loc Key=Components_Composants}" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                    <ProgressRing x:Name="LoadingRing" Width="20" Height="20" IsActive="False" AutomationProperties.Name="Chargement" />
-                    <Button x:Name="RefreshButton" AutomationProperties.Name="Actualiser" Click="Refresh_Click">
+                    <ProgressRing x:Name="LoadingRing" Width="20" Height="20" IsActive="False" AutomationProperties.Name="{local:Loc Key=Components_Chargement}" />
+                    <Button x:Name="RefreshButton" AutomationProperties.Name="{local:Loc Key=Components_Actualiser}" Click="Refresh_Click">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE72C;" FontSize="14" />
-                            <TextBlock Text="Actualiser" />
+                            <TextBlock Text="{local:Loc Key=Components_Actualiser}" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -67,19 +67,19 @@
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
-                                    <Button Content="Annuler" Click="Cancel_Click" Visibility="{x:Bind ShowCancel, Mode=OneWay}"
+                                    <Button Content="{local:Loc Key=Components_Annuler}" Click="Cancel_Click" Visibility="{x:Bind ShowCancel, Mode=OneWay}"
                                             AutomationProperties.Name="{x:Bind CancelLabel}" />
-                                    <Button Content="Retour aux formats" Click="Back_Click" Visibility="{x:Bind ShowBack, Mode=OneWay}"
+                                    <Button Content="{local:Loc Key=Components_RetourAuxFormats}" Click="Back_Click" Visibility="{x:Bind ShowBack, Mode=OneWay}"
                                             Style="{StaticResource AccentButtonStyle}" />
                                 </StackPanel>
 
                                 <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="6" Visibility="{x:Bind ShowStart, Mode=OneWay}">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button Content="Ouvrir dans le navigateur" Style="{StaticResource AccentButtonStyle}" Click="OpenBrowser_Click"
+                                        <Button Content="{local:Loc Key=Components_OuvrirDansLeNavigateur}" Style="{StaticResource AccentButtonStyle}" Click="OpenBrowser_Click"
                                                 IsEnabled="{x:Bind CanStart, Mode=OneWay}" AutomationProperties.Name="{x:Bind DownloadLabel}" />
-                                        <Button Content="Copier le lien" Click="CopyLink_Click"
+                                        <Button Content="{local:Loc Key=Components_CopierLeLien}" Click="CopyLink_Click"
                                                 IsEnabled="{x:Bind CanStart, Mode=OneWay}" AutomationProperties.Name="{x:Bind CopyLabel}" />
-                                        <Button Content="Choisir le fichier…" Click="ChooseFile_Click"
+                                        <Button Content="{local:Loc Key=Components_ChoisirLeFichier}" Click="ChooseFile_Click"
                                                 IsEnabled="{x:Bind CanStart, Mode=OneWay}" AutomationProperties.Name="{x:Bind ChooseLabel}" />
                                     </StackPanel>
                                     <TextBlock Text="{x:Bind DropHint}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
@@ -102,7 +102,7 @@
                                         <TextBlock Text="{x:Bind HashLine, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
                                                    Style="{StaticResource CaptionTextBlockStyle}" FontFamily="Consolas" />
                                     </StackPanel>
-                                    <Button Content="Lancer l'installateur…" Click="Launch_Click" Visibility="{x:Bind ShowLaunch, Mode=OneWay}"
+                                    <Button Content="{local:Loc Key=Components_LancerLInstallateur}" Click="Launch_Click" Visibility="{x:Bind ShowLaunch, Mode=OneWay}"
                                             Style="{StaticResource AccentButtonStyle}" AutomationProperties.Name="{x:Bind LaunchLabel}" />
                                 </StackPanel>
                             </Grid>

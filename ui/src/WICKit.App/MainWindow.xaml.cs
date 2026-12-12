@@ -42,8 +42,8 @@ public sealed partial class MainWindow : Window
         {
             if (Nav.SettingsItem is NavigationViewItem settings)
             {
-                settings.Content = "Paramètres";
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(settings, "Paramètres");
+                settings.Content = Loc.Get("Nav_Settings");
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(settings, Loc.Get("Nav_Settings"));
             }
             Nav.SelectedItem = Nav.MenuItems[0];
         };

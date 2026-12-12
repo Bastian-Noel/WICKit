@@ -11,9 +11,9 @@ public sealed class IssueView(DoctorIssue issue)
     public string Explanation { get; } = Messages.ExplainIssue(issue);
     public string Details { get; } = string.Join(" · ", new[]
     {
-        issue.Level switch { IssueSeverity.Error => "Erreur", IssueSeverity.Warning => "Avertissement", _ => "Information" },
-        issue.Ext is null ? null : $"Extension {issue.Ext}",
-        string.IsNullOrEmpty(issue.Code) ? null : $"code {issue.Code}",
+        issue.Level switch { IssueSeverity.Error => Loc.Get("Issue_LevelError"), IssueSeverity.Warning => Loc.Get("Issue_LevelWarning"), _ => Loc.Get("Issue_LevelInfo") },
+        issue.Ext is null ? null : Loc.Format("Ext_AccessibleName", issue.Ext),
+        string.IsNullOrEmpty(issue.Code) ? null : Loc.Format("Issue_Code", issue.Code),
     }.Where(s => s is not null));
 }
 
@@ -25,11 +25,11 @@ public sealed class StoreEntryView(StoreEntry entry)
     public StoreEntry Entry { get; } = entry;
     public string Name => Entry.Package.Name;
     public string Title => Entry.Package.Title;
-    public string Covers => "Prend en charge : " + Entry.Package.Covers + ".";
+    public string Covers => Loc.Format("Store_Covers", Entry.Package.Covers);
     public string Detail => Entry.Installed is { } c ? c.TakeoverText : Entry.AdviceText;
-    public string StatusText => Entry.Installed is { } c ? "Installée · version " + c.Version : "Non installée";
-    public string RemoveName => "Désinstaller " + Title;
-    public string GetName => "Obtenir " + Title + " dans le Store";
+    public string StatusText => Entry.Installed is { } c ? Loc.Format("Store_StatusInstalled", c.Version) : Loc.Get("Store_StatusNot");
+    public string RemoveName => Loc.Format("Store_RemoveName", Title);
+    public string GetName => Loc.Format("Store_GetName", Title);
     public Visibility RemoveVisibility => Entry.IsInstalled ? Visibility.Visible : Visibility.Collapsed;
     public Visibility GetVisibility => Entry.CanGet ? Visibility.Visible : Visibility.Collapsed;
     public Visibility BadgeVisibility => Entry.Highlighted ? Visibility.Visible : Visibility.Collapsed;
@@ -89,7 +89,7 @@ public sealed partial class StatusPage : Page
         _updateAvailable = s is not null && (vsRuntime == PackageVsRuntime.Newer
             || (_state.PackageVersion is null && s.Runtime.Installed && s.Runtime.UpdateAvailable && !s.Runtime.RunningFromRuntime && cli is not null));
 
-        TileInstalled.Text = s is null ? "Inconnu" : summary.Installed ? "Oui" : "Non";
+        TileInstalled.Text = s is null ? Loc.Get("Status_ModeUnknown") : summary.Installed ? Loc.Get("Common_Yes") : Loc.Get("Common_No");
         TileMode.Text = summary.ModeLabel;
         TileVersion.Text = summary.Version ?? "—";
         TileFormats.Text = s is null ? "—" : summary.Installed ? summary.ActiveFormats.ToString() : "0";
@@ -99,33 +99,33 @@ public sealed partial class StatusPage : Page
         SummaryWarnIcon.Visibility = ok ? Visibility.Collapsed : Visibility.Visible;
         if (s is null)
         {
-            SummaryTitle.Text = "État inconnu";
+            SummaryTitle.Text = Loc.Get("Status_UnknownTitle");
             SummaryText.Text = status.Outcome == CliOutcome.CliMissing
-                ? "Les décodeurs d'WICKit sont introuvables."
-                : "Impossible de lire l'état : " + status.Message;
+                ? Loc.Get("Status_DecodersMissing")
+                : Loc.Format("Status_CannotRead", status.Message);
         }
         else if (!summary.Installed)
         {
-            SummaryTitle.Text = "WICKit n'est pas installé";
-            SummaryText.Text = "Installez-le pour que Windows ouvre vos formats (miniatures, aperçus, applications de photos).";
+            SummaryTitle.Text = Loc.Get("Status_NotInstalledTitle");
+            SummaryText.Text = Loc.Get("Status_NotInstalledText");
         }
         else if (_updateAvailable)
         {
-            SummaryTitle.Text = "Une mise à jour est disponible";
-            SummaryText.Text = $"La version installée est la {s.Runtime.Version ?? "inconnue"} ; cette application contient la {_state.PackageVersion ?? s.Version ?? "dernière"}.";
+            SummaryTitle.Text = Loc.Get("Status_UpdateTitle");
+            SummaryText.Text = Loc.Format("Status_UpdateText", s.Runtime.Version ?? Loc.Get("Msg_Unknown"), _state.PackageVersion ?? s.Version ?? Loc.Get("Status_Latest"));
         }
         else
         {
-            SummaryTitle.Text = "WICKit est installé";
+            SummaryTitle.Text = Loc.Get("Status_InstalledTitle");
             SummaryText.Text = summary.ActiveFormats == 0
-                ? "Aucun format n'est encore activé : choisissez-les dans la page Formats."
-                : $"{summary.ActiveFormats} format(s) actif(s), soit {summary.ActiveExtensions} extension(s) ouvertes par WICKit.";
+                ? Loc.Get("Status_NoFormats")
+                : Loc.Format("Status_ActiveSummary", Loc.Plural("Status_ActiveFormats", summary.ActiveFormats), Loc.Plural("Status_ActiveExtensions", summary.ActiveExtensions));
         }
 
         // Technical details (collapsed by default).
         RuntimeText.Text = s is null ? "" : s.Runtime.Installed
-            ? $"Installé dans {s.Runtime.Path} (version {s.Runtime.Version ?? "inconnue"})."
-            : "Non installé. Les décodeurs sont copiés dans C:\\Program Files\\WICKit à l'installation.";
+            ? Loc.Format("Status_RuntimeAt", s.Runtime.Path, s.Runtime.Version ?? Loc.Get("Msg_Unknown"))
+            : Loc.Get("Status_RuntimeNot");
         CliText.Text = cli is null ? "" : $"wickit.exe {s?.Version ?? ""} : {cli}";
     }
 
@@ -138,26 +138,24 @@ public sealed partial class StatusPage : Page
         var vsRuntime = VersionText.Classify(_state.PackageVersion, s.Runtime.Installed, s.Runtime.Version);
         if (_state.EmbeddedPackageError is { } error)
         {
-            AddBanner(InfoBarSeverity.Error, "Les fichiers d'installation sont endommagés",
-                "Ils ne correspondent pas à ce qu'WICKit.exe attend : retéléchargez l'application. (" + error + ")", null, null);
+            AddBanner(InfoBarSeverity.Error, Loc.Get("Status_Damaged"),
+                Loc.Format("Status_DamagedText", error), null, null);
         }
         else if (!_updateAvailable && s.Runtime.Installed && s.Runtime.Mode == "portable" && _state.EmbeddedManifest is not null
                  && vsRuntime == PackageVsRuntime.Same && !_state.RunningFromRuntime(s.Runtime.Path))
         {
-            AddBanner(InfoBarSeverity.Informational, "Installer aussi l'application ?",
-                "Les décodeurs sont installés en mode Portable : cette application reste où elle est. Vous pouvez la copier dans " +
-                $"{s.Runtime.Path} avec un raccourci dans le menu Démarrer.",
-                "Installer l'application", async () =>
+            AddBanner(InfoBarSeverity.Informational, Loc.Get("Status_AlsoApp"),
+                Loc.Format("Status_AlsoAppText", s.Runtime.Path),
+                Loc.Get("Status_AlsoAppButton"), async () =>
                 {
                     if (_state.PackageDirectoryForInstall() is { } package && Environment.ProcessPath is { } self)
-                        await RunAsync([InstallCommands.RuntimeInstall(package, InstallMode.Installer, self)], "Application installée");
+                        await RunAsync([InstallCommands.RuntimeInstall(package, InstallMode.Installer, self)], Loc.Get("Status_AppInstalled"));
                 });
         }
         else if (vsRuntime == PackageVsRuntime.Older)
         {
-            AddBanner(InfoBarSeverity.Warning, "Une version plus récente est déjà installée",
-                $"Cette application contient la version {_state.PackageVersion}, mais la version {s.Runtime.Version} est installée. " +
-                "Rien n'est remplacé. Pour revenir à une version antérieure, désinstallez d'abord WICKit.", null, null);
+            AddBanner(InfoBarSeverity.Warning, Loc.Get("Status_Newer"),
+                Loc.Format("Status_NewerText", _state.PackageVersion, s.Runtime.Version), null, null);
         }
 
         var previous = s.OtherInstalls.Where(o => o.IsPrevious && !string.IsNullOrWhiteSpace(o.InstallDir)).ToList();
@@ -165,20 +163,18 @@ public sealed partial class StatusPage : Page
         if (previous.Count + orphans.Count > 0)
         {
             var exts = previous.Concat(orphans).SelectMany(o => o.Extensions).Distinct().ToList();
-            AddBanner(InfoBarSeverity.Warning, "Restes d'anciennes installations d'WICKit",
-                "Windows utilise encore des décodeurs WICKit qui ne viennent pas de l'installation actuelle" +
-                (exts.Count == 0 ? "." : $" ({string.Join(", ", exts.Take(10))}{(exts.Count > 10 ? "…" : "")}).") +
-                " Les retirer évite des conflits.",
-                "Nettoyer", async () =>
+            AddBanner(InfoBarSeverity.Warning, Loc.Get("Status_Leftovers"),
+                Loc.Get("Status_LeftoversText") +
+                (exts.Count == 0 ? "" : $" ({string.Join(", ", exts.Take(10))}{(exts.Count > 10 ? "…" : "")})") +
+                " " + Loc.Get("Status_LeftoversText2"),
+                Loc.Get("Status_Clean"), async () =>
                 {
-                    if (!await ConfirmAsync("Retirer les anciennes installations ?",
-                            "Les formats enregistrés par ces anciennes installations seront retirés avec leurs fichiers, et les réglages " +
-                            "d'origine de Windows qu'elles avaient sauvegardés seront restaurés. L'installation actuelle n'est pas touchée.\n\n" +
-                            "Windows demandera l'autorisation administrateur.", "Retirer", destructive: true))
+                    if (!await ConfirmAsync(Loc.Get("Status_RemoveOldTitle"),
+                            Loc.Get("Status_RemoveOldText") + "\n\n" + Loc.Get("Common_AdminPrompt"), Loc.Get("Status_Remove"), destructive: true))
                         return;
                     var commands = previous.Select(o => CliCommands.RemovePreviousInstall(o.InstallDir!)).ToList();
                     if (orphans.Count > 0) commands.Add(CliCommands.UninstallOrphans);
-                    await RunAsync(commands, "Anciennes installations retirées");
+                    await RunAsync(commands, Loc.Get("Status_OldRemoved"));
                 });
         }
     }
@@ -210,7 +206,7 @@ public sealed partial class StatusPage : Page
         StoreList.ItemsSource = entries.Select(e => new StoreEntryView(e)).ToList();
         int replaced = entries.Count(e => e.Installed?.IsReplaced == true);
         RemoveAllHint.Visibility = replaced == 0 ? Visibility.Visible : Visibility.Collapsed;
-        RemoveAllHint.Text = "Aucune extension installée n'est remplacée par WICKit pour l'instant : activez d'abord les formats dans la page Formats.";
+        RemoveAllHint.Text = Loc.Get("Status_NothingReplaced");
     }
 
     private void ShowDoctor(CliResult<DoctorReport> doctor, bool cliMissing)
@@ -221,14 +217,14 @@ public sealed partial class StatusPage : Page
             IssueList.ItemsSource = issues;
             int errors = d.Issues.Count(i => i.Level == IssueSeverity.Error);
             int warnings = d.Issues.Count(i => i.Level == IssueSeverity.Warning);
-            DoctorSummary.Text = issues.Count == 0 ? "Aucun problème détecté."
-                : errors + warnings == 0 ? $"Aucun problème : {issues.Count} information(s)."
-                : $"{errors} erreur(s), {warnings} avertissement(s), {issues.Count - errors - warnings} information(s).";
+            DoctorSummary.Text = issues.Count == 0 ? Loc.Get("Status_NoIssue")
+                : errors + warnings == 0 ? Loc.Plural("Status_NoIssueInfos", issues.Count)
+                : string.Join(", ", Loc.Plural("Status_Errors", errors), Loc.Plural("Status_Warnings", warnings), Loc.Plural("Status_Infos", issues.Count - errors - warnings));
         }
         else
         {
             IssueList.ItemsSource = null;
-            DoctorSummary.Text = cliMissing ? "Diagnostic indisponible : les décodeurs d'WICKit sont introuvables." : "Diagnostic indisponible : " + doctor.Message;
+            DoctorSummary.Text = cliMissing ? Loc.Get("Status_DoctorMissing") : Loc.Format("Status_DoctorFailed", doctor.Message);
         }
     }
 
@@ -237,7 +233,7 @@ public sealed partial class StatusPage : Page
         ChoiceList.ItemsSource = s?.Modules
             .SelectMany(m => m.Formats.SelectMany(f => f.Extensions.Select(e => new ChoiceView(
                 e.Ext,
-                e.WicChoice ?? "Aucun décodeur",
+                e.WicChoice ?? Loc.Get("Status_NoDecoder"),
                 m.Name ?? m.Id))))
             .OrderBy(c => c.Ext, StringComparer.Ordinal)
             .ToList();
@@ -251,26 +247,26 @@ public sealed partial class StatusPage : Page
         bool fromRuntime = cli is not null && CliLocator.IsInRuntimeFolder(cli, s?.Runtime.Path);
         bool installed = s?.Runtime.Installed == true;
 
-        UpdateTitle.Text = installed ? "Mettre à jour" : "Installer WICKit";
-        UpdateButton.Content = installed ? "Mettre à jour" : "Installer…";
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UpdateButton, installed ? "Mettre à jour WICKit" : "Installer WICKit");
+        UpdateTitle.Text = installed ? Loc.Get("Status_Update") : Loc.Get("Status_InstallWickit");
+        UpdateButton.Content = installed ? Loc.Get("Status_Update") : Loc.Get("Status_InstallDots");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UpdateButton, Loc.Get(installed ? "Status_UpdateWickit" : "Status_InstallWickit"));
         UpdateButton.IsEnabled = !busy && cli is not null && s is not null
             && (installed ? _updateAvailable : !fromRuntime || _state.EmbeddedManifest is not null);
         VersionsRow.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
         if (installed)
         {
-            InstalledVersionText.Text = s!.Runtime.Version ?? "inconnue";
-            ExeVersionText.Text = _state.PackageVersion ?? s.Version ?? "inconnue";
+            InstalledVersionText.Text = s!.Runtime.Version ?? Loc.Get("Msg_Unknown");
+            ExeVersionText.Text = _state.PackageVersion ?? s.Version ?? Loc.Get("Msg_Unknown");
         }
         bool older = installed && VersionText.Classify(_state.PackageVersion, true, s!.Runtime.Version) == PackageVsRuntime.Older;
         UpdateText.Text = !installed
-            ? "Copie WICKit sur cet ordinateur, sans activer de format : vous choisissez le mode Installer ou Portable. Windows demandera l'autorisation administrateur."
+            ? Loc.Get("Status_InstallExplain")
             : _updateAvailable
                 ? s!.Runtime.Mode == "installer"
-                    ? "Remplace les décodeurs installés et l'application installée par ceux de cet exe. Les formats déjà actifs sont réenregistrés."
-                    : "Remplace les décodeurs installés par ceux de cet exe. Les formats déjà actifs sont réenregistrés."
-                : older ? "Une version plus récente est déjà installée : rien à mettre à jour."
-                : "Les deux versions sont identiques : WICKit est à jour.";
+                    ? Loc.Get("Status_UpdateExplainInstaller")
+                    : Loc.Get("Status_UpdateExplain")
+                : older ? Loc.Get("Status_NothingToUpdate")
+                : Loc.Get("Status_UpToDate");
         WelcomeButton.IsEnabled = !busy && _window is not null;
         RemoveAllStoreButton.IsEnabled = !busy && _store.Any(e => e.Installed?.IsReplaced == true);
         UninstallAllButton.IsEnabled = !busy && s is not null && (installed || s.Modules.Any(m => m.Installed));
@@ -310,7 +306,7 @@ public sealed partial class StatusPage : Page
             // Installer mode: the installed app is replaced too when this exe is newer (never with an older one).
             if (_state.PackageDirectoryForInstall() is { } package)
                 await RunAsync([InstallCommands.Update(package, s.Runtime.Mode, s.Runtime.Version, _state.PackageVersion, Environment.ProcessPath)],
-                    "WICKit est à jour");
+                    Loc.Get("Status_UpToDateTitle"));
             return;
         }
         if (_state.EmbeddedManifest is not null)
@@ -319,45 +315,40 @@ public sealed partial class StatusPage : Page
             return;
         }
         if (_state.PackageDirectoryForInstall() is not { } dir) return;
-        if (!await ConfirmAsync("Installer WICKit ?",
-                $"Les décodeurs du dossier « {dir} » seront copiés dans C:\\Program Files\\WICKit, " +
-                "et une entrée WICKit sera ajoutée dans Paramètres › Applications pour pouvoir tout désinstaller.\n\n" +
-                "Windows demandera l'autorisation administrateur.", "Installer", destructive: false))
+        if (!await ConfirmAsync(Loc.Get("Status_InstallQuestion"),
+                Loc.Format("Status_InstallFolderText", dir) + "\n\n" + Loc.Get("Common_AdminPrompt"), Loc.Get("Status_Install"), destructive: false))
             return;
-        await RunAsync([new CliCommand(["runtime", "install", "--from", dir, "--json"], true, "Installation d'WICKit")], "WICKit est installé");
+        await RunAsync([new CliCommand(["runtime", "install", "--from", dir, "--json"], true, Loc.Get("Cmd_InstallWickit"))], Loc.Get("Status_InstalledTitle"));
     }
 
     private async void UninstallAll_Click(object sender, RoutedEventArgs e)
     {
-        if (!await ConfirmAsync("Tout désinstaller ?",
-                "Tous les formats ajoutés par WICKit seront retirés, ainsi que son entrée dans Paramètres › Applications et le dossier " +
-                "C:\\Program Files\\WICKit. Les réglages d'origine de Windows sont restaurés.\n\n" +
-                "Si des fichiers sont en cours d'utilisation, leur suppression aura lieu au prochain redémarrage.",
-                "Tout désinstaller", destructive: true))
+        if (!await ConfirmAsync(Loc.Get("Status_UninstallQuestion"),
+                Loc.Get("Status_UninstallText"), Loc.Get("Status_UninstallAll"), destructive: true))
             return;
-        await RunAsync([new CliCommand(["uninstall", "--all", "--json"], true, "Désinstallation complète")], "WICKit est désinstallé");
+        await RunAsync([new CliCommand(["uninstall", "--all", "--json"], true, Loc.Get("Cmd_UninstallAll"))], Loc.Get("Status_Uninstalled"));
     }
 
     private async void ClearCache_Click(object sender, RoutedEventArgs e) =>
-        await RunAsync([new CliCommand(["clear-cache", "--json"], true, "Cache des miniatures")], "Cache des miniatures vidé");
+        await RunAsync([new CliCommand(["clear-cache", "--json"], true, Loc.Get("Cmd_ClearCache"))], Loc.Get("Cache_Cleared"));
 
     private async void RemoveStore_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not string fullName) return;
         var codec = _store.FirstOrDefault(v => v.Package.Name == fullName)?.Installed;
         if (codec is null) return;
-        if (!await ConfirmAsync($"Désinstaller « {codec.Title} » ?", codec.ConfirmText, "Désinstaller", destructive: true)) return;
+        if (!await ConfirmAsync(Loc.Format("Store_UninstallQuestion", codec.Title), codec.ConfirmText, Loc.Get("Store_Uninstall"), destructive: true)) return;
         ResultBar.IsOpen = false;
-        BusyText.Text = $"Désinstallation de {codec.Title}…";
+        BusyText.Text = Loc.Format("Store_Uninstalling", codec.Title);
         _state.SetBusyExternally(true);
         UpdateButtons();
         string? error;
         try { error = await _state.StoreCodecs.RemoveAsync(codec.FullName); }
         finally { _state.SetBusyExternally(false); BusyText.Text = ""; }
         if (error is null)
-            Show(InfoBarSeverity.Success, $"{codec.Title} désinstallé", "Les applications déjà ouvertes peuvent avoir besoin d'être relancées.");
+            Show(InfoBarSeverity.Success, Loc.Format("Store_Uninstalled", codec.Title), Loc.Get("Store_RestartApps"));
         else
-            Show(InfoBarSeverity.Error, $"{codec.Title} n'a pas pu être désinstallé", error);
+            Show(InfoBarSeverity.Error, Loc.Format("Store_UninstallFailed", codec.Title), error);
         await RefreshAsync();
     }
 
@@ -367,8 +358,7 @@ public sealed partial class StatusPage : Page
         var known = StoreCodecService.Known.FirstOrDefault(k => k.Name == name);
         if (known is null) return;
         if (!await Windows.System.Launcher.LaunchUriAsync(known.StoreUri))
-            Show(InfoBarSeverity.Warning, "Le Microsoft Store ne s'est pas ouvert",
-                $"Ouvrez le Microsoft Store et cherchez « {known.Title} ».");
+            Show(InfoBarSeverity.Warning, Loc.Get("Store_NotOpened"), Loc.Format("Store_NotOpenedText", known.Title));
     }
 
     /// <summary>« Tout désinstaller » of the Store section: the image packages WICKit replaces, after a confirmation
@@ -378,20 +368,20 @@ public sealed partial class StatusPage : Page
         var codecs = _store.Where(x => x.Installed?.IsReplaced == true).Select(x => x.Installed!).ToList();
         if (codecs.Count == 0) return;
         bool hevc = _store.Any(x => x.Package.Name == "Microsoft.HEVCVideoExtension" && x.IsInstalled);
-        if (!await ConfirmAsync("Retirer les extensions d'image remplacées ?", StoreCodecService.RemoveAllConfirmText(codecs, hevc),
-                "Tout désinstaller", destructive: true))
+        if (!await ConfirmAsync(Loc.Get("Store_RemoveAllQuestion"), StoreCodecService.RemoveAllConfirmText(codecs, hevc),
+                Loc.Get("Status_UninstallAll"), destructive: true))
             return;
         ResultBar.IsOpen = false;
-        BusyText.Text = "Désinstallation des extensions d'image…";
+        BusyText.Text = Loc.Get("Store_UninstallingAll");
         _state.SetBusyExternally(true);
         UpdateButtons();
         IReadOnlyList<string> errors;
         try { errors = await _state.StoreCodecs.RemoveAllAsync(codecs); }
         finally { _state.SetBusyExternally(false); BusyText.Text = ""; }
         if (errors.Count == 0)
-            Show(InfoBarSeverity.Success, "Extensions d'image désinstallées", "Les applications déjà ouvertes peuvent avoir besoin d'être relancées.");
+            Show(InfoBarSeverity.Success, Loc.Get("Store_AllUninstalled"), Loc.Get("Store_RestartApps"));
         else
-            Show(InfoBarSeverity.Error, "Certaines extensions n'ont pas pu être désinstallées", string.Join("\n", errors));
+            Show(InfoBarSeverity.Error, Loc.Get("Store_SomeFailed"), string.Join("\n", errors));
         await RefreshAsync();
     }
 
@@ -403,18 +393,16 @@ public sealed partial class StatusPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Installer WICKit",
+            Title = Loc.Get("Status_InstallWickit"),
             Content = new TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
-                Text = "Les décodeurs sont copiés dans C:\\Program Files\\WICKit, avec une entrée dans Paramètres › Applications. " +
-                       "Aucun format n'est activé : vous les choisirez dans la page Formats.\n\n" +
-                       "• Installer : l'application y est copiée aussi, avec un raccourci dans le menu Démarrer.\n" +
-                       "• Portable : l'application reste où elle est.\n\nWindows demandera l'autorisation administrateur.",
+                Text = Loc.Get("Status_AskMode") + "\n\n" + Loc.Get("Status_AskModeInstaller") + "\n" + Loc.Get("Status_AskModePortable") +
+                       "\n\n" + Loc.Get("Common_AdminPrompt"),
             },
-            PrimaryButtonText = "Installer",
-            SecondaryButtonText = "Portable",
-            CloseButtonText = "Annuler",
+            PrimaryButtonText = Loc.Get("Status_Install"),
+            SecondaryButtonText = Loc.Get("Status_ModePortable"),
+            CloseButtonText = Loc.Get("Common_Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             RequestedTheme = ActualTheme,
         };
@@ -431,22 +419,20 @@ public sealed partial class StatusPage : Page
     {
         if (_state.PackageDirectoryForInstall() is not { } package) return;
         bool ok = await RunAsync([InstallCommands.RuntimeInstall(package, mode, Environment.ProcessPath)],
-            mode == InstallMode.Installer ? "WICKit est installé" : "WICKit est installé (mode Portable)");
+            Loc.Get(mode == InstallMode.Installer ? "Status_InstalledTitle" : "Status_InstalledPortable"));
         if (ok && mode == InstallMode.Installer && _state.LastStatus?.Report?.Runtime is { Installed: true } rt)
-            Show(InfoBarSeverity.Success, "WICKit est installé",
-                $"L'application est copiée dans {rt.Path} et se lance depuis le menu Démarrer. Ce fichier téléchargé peut être supprimé.");
+            Show(InfoBarSeverity.Success, Loc.Get("Status_InstalledTitle"), Loc.Format("Status_InstalledApp", rt.Path));
         else if (ok)
-            Show(InfoBarSeverity.Success, "WICKit est installé",
-                "Les décodeurs sont dans C:\\Program Files\\WICKit. Choisissez maintenant les formats à activer dans la page Formats.");
+            Show(InfoBarSeverity.Success, Loc.Get("Status_InstalledTitle"), Loc.Get("Status_InstalledDecoders"));
     }
 
     /// <summary>Runs elevated commands in one batch, shows the result, refreshes; true on success.</summary>
     private async Task<bool> RunAsync(IReadOnlyList<CliCommand> commands, string successTitle)
     {
         ResultBar.IsOpen = false;
-        BusyText.Text = "En cours…";
+        BusyText.Text = Loc.Get("Common_InProgress");
         UpdateButtonsWhileBusy();
-        var progress = new Progress<ProgressLine>(p => BusyText.Text = p.Step ?? $"{p.Progress:P0}");
+        var progress = new Progress<ProgressLine>(p => BusyText.Text = Messages.CliText(p.Step, "") is { Length: > 0 } step ? step : p.Progress.ToString("P0"));
         IReadOnlyList<CliResult<CommandReport>> results;
         try
         {
@@ -454,7 +440,7 @@ public sealed partial class StatusPage : Page
         }
         catch (InvalidOperationException ex)
         {
-            Show(InfoBarSeverity.Warning, "Patientez", ex.Message);
+            Show(InfoBarSeverity.Warning, Loc.Get("Common_Wait"), ex.Message);
             return false;
         }
         finally
@@ -500,8 +486,8 @@ public sealed partial class StatusPage : Page
             Title = title,
             Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
             PrimaryButtonText = primary,
-            CloseButtonText = "Annuler",
-            // A destructive action is never the default button (Entrée annule).
+            CloseButtonText = Loc.Get("Common_Cancel"),
+            // A destructive action is never the default button (Enter cancels).
             DefaultButton = destructive ? ContentDialogButton.Close : ContentDialogButton.Primary,
             RequestedTheme = ActualTheme,
         };

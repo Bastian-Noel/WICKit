@@ -27,7 +27,7 @@
         <local:WelcomeView x:Name="WelcomeHost" Grid.Row="1" Visibility="Collapsed" />
 
         <ProgressRing x:Name="StartRing" Grid.Row="1" Width="40" Height="40" IsActive="False" Visibility="Collapsed"
-                      HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="Chargement" />
+                      HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="{local:Loc Key=MainWindow_Chargement}" />
 
         <NavigationView
             x:Name="Nav"
@@ -40,24 +40,24 @@
             CompactModeThresholdWidth="700"
             ExpandedModeThresholdWidth="1000"
             SelectionChanged="Nav_SelectionChanged"
-            AutomationProperties.Name="Navigation principale">
+            AutomationProperties.Name="{local:Loc Key=MainWindow_NavigationPrincipale}">
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="Formats" Tag="formats" AutomationProperties.Name="Formats">
+                <NavigationViewItem Content="{local:Loc Key=MainWindow_Formats}" Tag="formats" AutomationProperties.Name="{local:Loc Key=MainWindow_Formats}">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xEB9F;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="État" Tag="status" AutomationProperties.Name="État">
+                <NavigationViewItem Content="{local:Loc Key=MainWindow_Etat}" Tag="status" AutomationProperties.Name="{local:Loc Key=MainWindow_Etat}">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE9D9;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Composants externes" Tag="components" AutomationProperties.Name="Composants externes">
+                <NavigationViewItem Content="{local:Loc Key=MainWindow_ComposantsExternes}" Tag="components" AutomationProperties.Name="{local:Loc Key=MainWindow_ComposantsExternes}">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE896;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Icônes et aperçu" Tag="preview" AutomationProperties.Name="Icônes et aperçu">
+                <NavigationViewItem Content="{local:Loc Key=MainWindow_IconesEtApercu}" Tag="preview" AutomationProperties.Name="{local:Loc Key=MainWindow_IconesEtApercu}">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE8B9;" />
                     </NavigationViewItem.Icon>
@@ -65,7 +65,7 @@
             </NavigationView.MenuItems>
             <Grid>
                 <Frame x:Name="ContentFrame" />
-                <InfoBar x:Name="GlobalError" Severity="Error" Title="Erreur inattendue" IsOpen="False"
+                <InfoBar x:Name="GlobalError" Severity="Error" Title="{local:Loc Key=MainWindow_ErreurInattendue}" IsOpen="False"
                          VerticalAlignment="Bottom" Margin="24" />
             </Grid>
         </NavigationView>

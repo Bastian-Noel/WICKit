@@ -5,11 +5,11 @@ public sealed record StatusSummary(bool Installed, string ModeLabel, string? Ver
 {
     public static StatusSummary From(StatusReport? report)
     {
-        if (report is null) return new StatusSummary(false, "Inconnu", null, 0, 0);
+        if (report is null) return new StatusSummary(false, Loc.Get("Status_ModeUnknown"), null, 0, 0);
         var rt = report.Runtime;
         var mode = !rt.Installed ? "—"
-            : string.Equals(rt.Mode, "portable", StringComparison.OrdinalIgnoreCase) ? "Portable"
-            : string.Equals(rt.Mode, "installer", StringComparison.OrdinalIgnoreCase) ? "Installé" : "Installé";
+            : string.Equals(rt.Mode, "portable", StringComparison.OrdinalIgnoreCase) ? Loc.Get("Status_ModePortable")
+            : Loc.Get("Status_ModeInstalled");
         // An "active" format has at least one extension that WICKit registered (module installed, extension selected).
         var active = report.Modules.Where(m => m.Installed)
             .SelectMany(m => m.Formats)

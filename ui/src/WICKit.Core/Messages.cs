@@ -1,74 +1,80 @@
 namespace WICKit.Core;
 
-/// <summary>French texts shown to the user for CLI results and doctor issues.</summary>
+/// <summary>Texts shown to the user for CLI results and doctor issues (the CLI itself stays in English: codes are translated here).</summary>
 public static class Messages
 {
-    public const string CliMissing =
-        "wickit.exe est introuvable. Placez-le à côté de l'application ou indiquez son emplacement dans Paramètres.";
+    public static string CliMissing => Loc.Get("Msg_CliMissing");
 
     public static string For<T>(CliResult<T> r) where T : class => r.Outcome switch
     {
-        CliOutcome.Success => string.IsNullOrWhiteSpace(r.Detail) ? "Terminé." : r.Detail!,
-        CliOutcome.ElevationRefused => "Autorisation administrateur refusée : aucune modification n'a été faite.",
+        CliOutcome.Success => Messages.CliText(r.Detail, Loc.Get("Msg_Done")),
+        CliOutcome.ElevationRefused => Loc.Get("Msg_ElevationRefused"),
         CliOutcome.CliMissing => CliMissing,
         CliOutcome.BadArguments =>
-            "wickit.exe n'a pas compris la commande : sa version ne correspond peut-être pas à celle de l'application.",
+            Loc.Get("Msg_BadArguments"),
         CliOutcome.Crashed when r.Elevated && r.ExitCode is null =>
-            "Le résultat de la commande administrateur n'a pas pu être lu (fichier de résultat absent).",
-        CliOutcome.Crashed => $"wickit.exe s'est arrêté sans donner de résultat (code {r.ExitCode?.ToString() ?? "inconnu"})."
+            Loc.Get("Msg_ElevatedNoResult"),
+        CliOutcome.Crashed => Loc.Format("Msg_Crashed", r.ExitCode?.ToString() ?? Loc.Get("Msg_Unknown"))
                               + StderrHint(r.Stderr),
-        CliOutcome.MalformedOutput => $"wickit.exe a renvoyé une réponse illisible ({r.Detail})." + StderrHint(r.Stderr),
-        CliOutcome.LaunchFailed => $"Impossible de lancer wickit.exe : {r.Detail}",
-        CliOutcome.Cancelled => "Opération annulée.",
+        CliOutcome.MalformedOutput => Loc.Format("Msg_Malformed", r.Detail) + StderrHint(r.Stderr),
+        CliOutcome.LaunchFailed => Loc.Format("Msg_LaunchFailed", r.Detail),
+        CliOutcome.Cancelled => Loc.Get("Msg_Cancelled"),
         CliOutcome.Failed => FailureText(r.ErrorCode, r.Detail),
-        _ => "Erreur inconnue.",
+        _ => Loc.Get("Msg_UnknownError"),
     };
+
+    /// <summary>The CLI writes its messages in French (docs/CLI_JSON.md) and stays untranslated: they are shown as they
+    /// are only when the app is in French; in another language the app's own text (<paramref name="fallback"/>, chosen
+    /// from the code of the result) is shown instead.</summary>
+    public static string CliText(string? cliMessage, string fallback) =>
+        Loc.Code == "fr" && !string.IsNullOrWhiteSpace(cliMessage) ? cliMessage! : fallback;
 
     public static string FailureText(string? code, string? message)
     {
         var known = code switch
         {
-            CliRunner.ElevationRequired => "Cette opération demande les droits administrateur.",
-            "signature_invalid" => "Le fichier n'a pas de signature numérique valide : il n'est pas utilisé.",
-            "publisher_mismatch" => "Le fichier est signé par un autre éditeur que celui attendu : il n'est pas utilisé.",
-            "timeout" => "Aucun fichier complet n'est apparu dans le délai prévu.",
-            "file_not_found" => "Le fichier est introuvable.",
-            "downloads_not_found" => "Le dossier Téléchargements est introuvable.",
+            CliRunner.ElevationRequired => Loc.Get("Msg_ElevationRequired"),
+            "signature_invalid" => Loc.Get("Msg_SignatureInvalid"),
+            "publisher_mismatch" => Loc.Get("Msg_PublisherMismatch"),
+            "timeout" => Loc.Get("Msg_Timeout"),
+            "file_not_found" => Loc.Get("Msg_FileNotFound"),
+            "downloads_not_found" => Loc.Get("Msg_DownloadsNotFound"),
             _ => null,
         };
-        if (!string.IsNullOrWhiteSpace(message)) return message!;
+        // A code the app knows is translated here; otherwise the CLI's own message (English) is all there is.
         if (known is not null) return known;
-        return code is null ? "La commande a échoué." : $"La commande a échoué (code « {code} »).";
+        if (Loc.Code == "fr" && !string.IsNullOrWhiteSpace(message)) return message!;
+        return code is null ? Loc.Get("Msg_CommandFailed") : Loc.Format("Msg_CommandFailedCode", code);
     }
 
     /// <summary>Summary of a batch of write commands, for the result InfoBar.</summary>
     public static (bool Success, string Title, string Text) Summarize(IReadOnlyList<CliResult<CommandReport>> results)
     {
-        if (results.Count == 0) return (true, "Rien à faire", "Aucune modification à appliquer.");
+        if (results.Count == 0) return (true, Loc.Get("Msg_NothingTitle"), Loc.Get("Msg_NothingText"));
         var failure = results.FirstOrDefault(r => !r.Success);
         if (failure is not null)
         {
-            var title = failure.Outcome == CliOutcome.ElevationRefused ? "Opération annulée" : "Échec";
+            var title = failure.Outcome == CliOutcome.ElevationRefused ? Loc.Get("Msg_CancelledTitle") : Loc.Get("Msg_FailureTitle");
             var done = results.Where(r => r.Success).Sum(r => r.Report!.Changed.Count);
-            var text = failure.Message + (done > 0 ? $" ({done} extension(s) déjà modifiée(s) avant l'erreur.)" : "");
+            var text = failure.Message + (done > 0 ? " " + Loc.Plural("Msg_DoneBeforeError", done) : "");
             return (false, title, text);
         }
         var changed = results.SelectMany(r => r.Report!.Changed).Distinct().ToList();
-        var messages = results.Select(r => r.Report!.Message).Where(m => !string.IsNullOrWhiteSpace(m)).ToList();
+        var messages = Loc.Code != "fr" ? [] : results.Select(r => r.Report!.Message).Where(m => !string.IsNullOrWhiteSpace(m)).ToList();
         var body = changed.Count switch
         {
-            0 => "Aucune extension n'a changé.",
-            1 => $"1 extension modifiée : {changed[0]}.",
-            _ => $"{changed.Count} extensions modifiées : {string.Join(", ", changed.Take(12))}{(changed.Count > 12 ? "…" : "")}.",
+            0 => Loc.Get("Msg_NoneChanged"),
+            1 => Loc.Format("Msg_OneChanged", changed[0]),
+            _ => Loc.Format("Msg_ManyChanged", changed.Count, string.Join(", ", changed.Take(12)) + (changed.Count > 12 ? "…" : "")),
         };
         if (messages.Count > 0) body += " " + string.Join(" ", messages);
-        return (true, "Modifications appliquées", body);
+        return (true, Loc.Get("Msg_AppliedTitle"), body);
     }
 
     private static string StderrHint(string stderr)
     {
         var line = stderr.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0);
-        return line is null ? "" : $" Dernier message : {line}";
+        return line is null ? "" : " " + Loc.Format("Msg_LastMessage", line);
     }
 
     /// <summary>Extra explanation for a doctor issue code; the CLI message stays the main text.</summary>
@@ -78,27 +84,27 @@ public static class Messages
         string? text = code switch
         {
             _ when code.Contains("not_listed") || code.Contains("wic_missing") || code.Contains("not_enumerated") =>
-                "Windows ne voit pas le décodeur d'WICKit pour ce format : réinstallez le module ou lancez « wickit doctor » dans un terminal pour le détail.",
+                Loc.Get("Issue_NotListed"),
             _ when code.Contains("conflict") || code.Contains("other_decoder") || code.Contains("overlap") =>
-                "Un autre logiciel (extension du Microsoft Store, Icaros…) déclare aussi ce format ; Windows peut choisir son décodeur à la place d'WICKit.",
+                Loc.Get("Issue_Conflict"),
             _ when code.Contains("dll") || code.Contains("missing_file") =>
-                "Un fichier du runtime est absent ou déplacé : réinstallez le runtime depuis cette application.",
+                Loc.Get("Issue_Dll"),
             _ when code.Contains("runtime") =>
-                "Le runtime (C:\\Program Files\\WICKit) n'est pas installé ou ne correspond pas à cette version.",
+                Loc.Get("Issue_Runtime"),
             _ when code.Contains("plugin") =>
-                "Un plugin facultatif manque (par exemple un décodeur HEVC) : le format concerné reste désactivé.",
+                Loc.Get("Issue_Plugin"),
             _ when code.Contains("cache") || code.Contains("thumbnail") =>
-                "Les miniatures déjà en cache peuvent rester anciennes : videz le cache des miniatures.",
+                Loc.Get("Issue_Cache"),
             _ when code.Contains("state") || code.Contains("install_json") =>
-                "Le fichier install.json ne correspond plus au registre : réappliquez la sélection ou désinstallez tout.",
+                Loc.Get("Issue_State"),
             _ => null,
         };
         if (text is not null) return text;
         return issue.Level switch
         {
-            IssueSeverity.Error => "Ce problème empêche WICKit de fonctionner pour ce format.",
-            IssueSeverity.Warning => "Ce point peut gêner l'affichage des images ou des miniatures.",
-            _ => "Information, aucune action n'est nécessaire.",
+            IssueSeverity.Error => Loc.Get("Issue_Error"),
+            IssueSeverity.Warning => Loc.Get("Issue_Warning"),
+            _ => Loc.Get("Issue_Info"),
         };
     }
 }

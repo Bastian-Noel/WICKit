@@ -184,7 +184,7 @@ public sealed class ProcessLauncher : IProcessLauncher
     private static string Quote(string path)
     {
         if (path.IndexOfAny(['"', '%', '!', '\r', '\n']) >= 0)
-            throw new ArgumentException($"Chemin non pris en charge pour une commande élevée (caractère % ! ou \") : {path}");
+            throw new ArgumentException($"Path not supported in an elevated command (character % ! or \"): {path}");
         return "\"" + path + "\"";
     }
 

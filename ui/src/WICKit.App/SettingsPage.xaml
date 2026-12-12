@@ -3,18 +3,19 @@
     x:Class="WICKit.App.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:WICKit.App"
     xmlns:core="using:WICKit.Core">
 
     <ScrollViewer Padding="32,8,32,24">
         <StackPanel Spacing="16" MaxWidth="1000" HorizontalAlignment="Stretch">
-            <TextBlock Text="Paramètres" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock Text="{local:Loc Key=Settings_Parametres}" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
 
             <!-- CLI -->
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel Spacing="10">
-                    <TextBlock Text="Outil wickit.exe" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock Text="{local:Loc Key=Settings_OutilWickitExe}" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
                     <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               Text="L'application ne modifie jamais Windows elle-même : chaque action passe par wickit.exe. Par défaut, il est cherché à côté de l'application, dans le dossier tools du paquet, puis dans le runtime installé." />
+                               Text="{local:Loc Key=Settings_LApplicationNeModifie}" />
                     <TextBlock x:Name="DetectedText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
@@ -22,10 +23,10 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="CliPathBox" Header="Emplacement choisi (laisser vide pour la détection automatique)"
-                                 PlaceholderText="Détection automatique" LostFocus="CliPathBox_LostFocus" KeyDown="CliPathBox_KeyDown" />
-                        <Button Grid.Column="1" Content="Parcourir…" VerticalAlignment="Bottom" Click="Browse_Click" />
-                        <Button Grid.Column="2" Content="Détection automatique" VerticalAlignment="Bottom" Click="Auto_Click" />
+                        <TextBox x:Name="CliPathBox" Header="{local:Loc Key=Settings_EmplacementChoisiLaisserVide}"
+                                 PlaceholderText="{local:Loc Key=Settings_DetectionAutomatique}" LostFocus="CliPathBox_LostFocus" KeyDown="CliPathBox_KeyDown" />
+                        <Button Grid.Column="1" Content="{local:Loc Key=Settings_Parcourir}" VerticalAlignment="Bottom" Click="Browse_Click" />
+                        <Button Grid.Column="2" Content="{local:Loc Key=Settings_DetectionAutomatique}" VerticalAlignment="Bottom" Click="Auto_Click" />
                     </Grid>
                     <TextBlock x:Name="SearchedText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorTertiaryBrush}" IsTextSelectionEnabled="True" />
@@ -35,11 +36,11 @@
             <!-- Context menu -->
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel Spacing="8">
-                    <TextBlock Text="Menu « Convertir en PNG / JPEG »" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock Text="{local:Loc Key=Settings_MenuConvertirEnPng}" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
                     <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               Text="Ajoute au clic droit des fichiers des formats activés « Convertir en PNG » et « Convertir en JPEG ». Le fichier d'origine n'est jamais modifié ni écrasé. Sous Windows 11, ces entrées sont dans « Afficher d'autres options »." />
-                    <ToggleSwitch x:Name="MenuSwitch" OnContent="Activé" OffContent="Désactivé" Toggled="Menu_Toggled"
-                                  AutomationProperties.Name="Menu Convertir en PNG / JPEG" />
+                               Text="{local:Loc Key=Settings_AjouteAuClicDroit}" />
+                    <ToggleSwitch x:Name="MenuSwitch" OnContent="{local:Loc Key=Settings_Active}" OffContent="{local:Loc Key=Settings_Desactive}" Toggled="Menu_Toggled"
+                                  AutomationProperties.Name="{local:Loc Key=Settings_MenuConvertirEnPng2}" />
                     <TextBlock x:Name="MenuText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
@@ -48,12 +49,12 @@
             <!-- Open with -->
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel Spacing="8">
-                    <TextBlock Text="Menu « Ouvrir avec »" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock Text="{local:Loc Key=Settings_OpenWithTitle}" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
                     <CheckBox x:Name="OpenWithCheck" Checked="OpenWith_Changed" Unchecked="OpenWith_Changed"
-                              Content="Ajouter WICKit à &quot;Ouvrir avec&quot; (ouvre l'image dans la Visionneuse de photos Windows)"
-                              AutomationProperties.Name="Ajouter WICKit à Ouvrir avec" />
+                              Content="{local:Loc Key=Settings_OpenWithCheck}"
+                              AutomationProperties.Name="{local:Loc Key=Settings_OpenWithCheckName}" />
                     <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               Text="Le programme qui ouvre vos images par défaut ne change pas : WICKit apparaît seulement dans la liste « Ouvrir avec » du clic droit." />
+                               Text="{local:Loc Key=Settings_OpenWithNote}" />
                     <TextBlock x:Name="OpenWithText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
@@ -62,29 +63,46 @@
             <!-- Theme -->
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel Spacing="6">
-                    <TextBlock Text="Thème" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <RadioButtons x:Name="ThemeChoice" SelectionChanged="Theme_SelectionChanged" AutomationProperties.Name="Thème">
-                        <RadioButton Content="Selon Windows" />
-                        <RadioButton Content="Clair" />
-                        <RadioButton Content="Sombre" />
+                    <TextBlock Text="{local:Loc Key=Settings_Theme}" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <RadioButtons x:Name="ThemeChoice" SelectionChanged="Theme_SelectionChanged" AutomationProperties.Name="{local:Loc Key=Settings_Theme}">
+                        <RadioButton Content="{local:Loc Key=Settings_SelonWindows}" />
+                        <RadioButton Content="{local:Loc Key=Settings_Clair}" />
+                        <RadioButton Content="{local:Loc Key=Settings_Sombre}" />
                     </RadioButtons>
+                </StackPanel>
+            </Border>
+
+            <!-- Language (code in SettingsPage.Language.cs) -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="{local:Loc Key=Settings_Language}" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="{local:Loc Key=Settings_LanguageHelp}" />
+                    <ComboBox x:Name="LanguageBox" MinWidth="280" Loaded="LanguageBox_Loaded" SelectionChanged="LanguageBox_SelectionChanged"
+                              AutomationProperties.Name="{local:Loc Key=Settings_Language}" />
+                    <InfoBar x:Name="LanguageBar" Severity="Informational" IsOpen="False" IsClosable="False"
+                             Title="{local:Loc Key=Settings_LanguageRestartTitle}" Message="{local:Loc Key=Settings_LanguageRestartText}">
+                        <InfoBar.ActionButton>
+                            <Button Content="{local:Loc Key=Settings_LanguageRestart}" Click="RestartNow_Click" />
+                        </InfoBar.ActionButton>
+                    </InfoBar>
                 </StackPanel>
             </Border>
 
             <!-- About -->
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel Spacing="6">
-                    <TextBlock Text="À propos" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock Text="{local:Loc Key=Settings_APropos}" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
                     <TextBlock x:Name="AboutText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                     <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               Text="Cette application utilise .NET et le Windows App SDK (Microsoft, licence MIT), inclus dans son dossier." />
+                               Text="{local:Loc Key=Settings_CetteApplicationUtiliseNet}" />
                 </StackPanel>
             </Border>
 
-            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Licences des composants tiers">
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{local:Loc Key=Settings_LicencesDesComposantsTiers}">
                 <Expander.Header>
                     <StackPanel Padding="0,10" Spacing="2">
-                        <TextBlock Text="Licences des composants tiers" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="{local:Loc Key=Settings_LicencesDesComposantsTiers}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <TextBlock x:Name="NoticesSummary" Style="{StaticResource CaptionTextBlockStyle}"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                     </StackPanel>

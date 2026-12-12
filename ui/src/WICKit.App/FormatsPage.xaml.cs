@@ -56,11 +56,11 @@ public sealed partial class FormatsPage : Page
             {
                 CliMissingBar.Message = Messages.CliMissing;
                 CliMissingBar.IsOpen = true;
-                EmptyText.Text = "Aucun format à afficher sans wickit.exe.";
+                EmptyText.Text = Loc.Get("Formats_NoCli");
             }
             else
             {
-                EmptyText.Text = "Impossible de lire l'état des formats. " + result.Message;
+                EmptyText.Text = Loc.Format("Formats_CannotRead", result.Message);
             }
             EmptyState.Visibility = Visibility.Visible;
             UpdateControls();
@@ -81,17 +81,15 @@ public sealed partial class FormatsPage : Page
         ApplyFilter();
         if (_model.Modules.Count == 0)
         {
-            EmptyText.Text = "wickit.exe ne signale aucun module.";
+            EmptyText.Text = Loc.Get("Formats_NoModule");
             EmptyState.Visibility = Visibility.Visible;
         }
         if (result.Report!.Schema > CliJson.SupportedSchema)
-            ShowResult(InfoBarSeverity.Informational, "Version plus récente d'wickit.exe",
-                "wickit.exe utilise un format de réponse plus récent que cette application ; certaines informations peuvent manquer.");
+            ShowResult(InfoBarSeverity.Informational, Loc.Get("Formats_NewerCli"), Loc.Get("Formats_NewerCliText"));
         RefreshPendingBanner();
         UpdateControls();
         if (preselected && !ResultBar.IsOpen)
-            ShowResult(InfoBarSeverity.Informational, "Sélection recommandée pré-cochée",
-                "Vérifiez les formats cochés, puis cliquez sur Appliquer pour les activer.");
+            ShowResult(InfoBarSeverity.Informational, Loc.Get("Formats_Preselected"), Loc.Get("Formats_PreselectedText"));
     }
 
     private void Model_Changed(object? sender, EventArgs e) => UpdateControls();
@@ -107,9 +105,9 @@ public sealed partial class FormatsPage : Page
         SearchBox.IsEnabled = hasModel;
         Busy.IsActive = busy;
         if (busy) return;   // DiffText shows the progress step meanwhile
-        ApplyLabel.Text = diff is { IsEmpty: false } ? $"Appliquer ({diff.ChangeCount})" : "Appliquer";
+        ApplyLabel.Text = diff is { IsEmpty: false } ? Loc.Format("Formats_ApplyCount", diff.ChangeCount) : Loc.Get("Formats_Appliquer");
         // The number of changes is already on the Apply button: nothing more to say next to it.
-        DiffText.Text = diff is null || diff.IsEmpty ? (hasModel ? "Aucun changement" : "") : "";
+        DiffText.Text = diff is null || diff.IsEmpty ? (hasModel ? Loc.Get("Formats_NoChange") : "") : "";
     }
 
     private void ApplyView(FormatsView view)
@@ -175,11 +173,11 @@ public sealed partial class FormatsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Appliquer les modifications ?",
+            Title = Loc.Get("Formats_ApplyQuestion"),
             Content = BuildDiffView(diff, RuntimePackageToCopy() is not null),
-            PrimaryButtonText = "Appliquer",
-            SecondaryButtonText = "Revenir à l'état installé",
-            CloseButtonText = "Fermer",
+            PrimaryButtonText = Loc.Get("Formats_Appliquer"),
+            SecondaryButtonText = Loc.Get("Formats_Revert"),
+            CloseButtonText = Loc.Get("Formats_Close"),
             DefaultButton = ContentDialogButton.Primary,
             RequestedTheme = ActualTheme,
         };
@@ -211,7 +209,7 @@ public sealed partial class FormatsPage : Page
         }
         catch (ArgumentException ex)
         {
-            ShowResult(InfoBarSeverity.Error, "Échec", ex.Message);
+            ShowResult(InfoBarSeverity.Error, Loc.Get("Msg_FailureTitle"), ex.Message);
             return;
         }
 
@@ -219,9 +217,9 @@ public sealed partial class FormatsPage : Page
         if (commands.Count > 0)
         {
             ResultBar.IsOpen = false;
-            DiffText.Text = "Application en cours…";
+            DiffText.Text = Loc.Get("Formats_Applying");
             var progress = new Progress<ProgressLine>(p =>
-                DiffText.Text = p.Step is null ? $"{p.Progress:P0}" : $"{p.Step} ({p.Progress:P0})");
+                DiffText.Text = Messages.CliText(p.Step, "") is { Length: > 0 } step ? $"{step} ({p.Progress:P0})" : p.Progress.ToString("P0"));
             IReadOnlyList<CliResult<CommandReport>> results;
             try
             {
@@ -229,7 +227,7 @@ public sealed partial class FormatsPage : Page
             }
             catch (InvalidOperationException ex)
             {
-                ShowResult(InfoBarSeverity.Warning, "Patientez", ex.Message);
+                ShowResult(InfoBarSeverity.Warning, Loc.Get("Common_Wait"), ex.Message);
                 return;
             }
 
@@ -244,8 +242,7 @@ public sealed partial class FormatsPage : Page
         else
         {
             await ReloadAsync(keepResult: true);
-            ShowResult(InfoBarSeverity.Informational, "Rien à activer pour l'instant",
-                "Ces formats seront proposés dès que le composant sera installé.");
+            ShowResult(InfoBarSeverity.Informational, Loc.Get("Formats_NothingYet"), Loc.Get("Formats_NothingYetText"));
         }
 
         if (installComponent is not null && !refused)
@@ -265,21 +262,21 @@ public sealed partial class FormatsPage : Page
         content.Children.Add(new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Text = $"{formats} ne peut pas être activé tant que {component} n'est pas installé (ou n'est pas assez récent).",
+            Text = Loc.Format("Formats_Missing1", formats, component),
         });
         content.Children.Add(new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Text = $"Dans les deux cas, le reste de votre sélection est activé maintenant, sans {formats} pour l'instant ; {formats} sera proposé dès que {component} sera détecté.",
+            Text = Loc.Format("Formats_Missing2", formats, component),
         });
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"{component} est nécessaire",
+            Title = Loc.Format("Formats_MissingTitle", component),
             Content = content,
-            PrimaryButtonText = $"Activer le reste sans {formats}",
-            SecondaryButtonText = $"Installer {component}",
-            CloseButtonText = "Annuler",
+            PrimaryButtonText = Loc.Format("Formats_MissingSkip", formats),
+            SecondaryButtonText = Loc.Format("Formats_MissingInstall", component),
+            CloseButtonText = Loc.Get("Common_Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             RequestedTheme = ActualTheme,
         };
@@ -310,8 +307,8 @@ public sealed partial class FormatsPage : Page
         if (changed) _state.SaveSettings();
         _pending = _model.ReadyPending(settings.PendingComponentExtensions).FirstOrDefault();
         if (_pending is null) return;
-        PendingBar.Title = $"{_pending.ComponentName} est installé : activer {_pending.Label} maintenant ?";
-        PendingBar.Message = "Une seule demande d'autorisation administrateur.";
+        PendingBar.Title = Loc.Format("Formats_PendingTitle", _pending.ComponentName, _pending.Label);
+        PendingBar.Message = Loc.Get("Formats_PendingText");
         PendingBar.IsOpen = true;
     }
 
@@ -320,7 +317,7 @@ public sealed partial class FormatsPage : Page
         if (_pending is not { } pending || _state.IsBusy) return;
         var commands = SelectionModel.BuildActivation(pending.Extensions, RuntimePackageToCopy());
         PendingBar.IsOpen = false;
-        DiffText.Text = "Activation en cours…";
+        DiffText.Text = Loc.Get("Formats_Activating");
         IReadOnlyList<CliResult<CommandReport>> results;
         try
         {
@@ -328,7 +325,7 @@ public sealed partial class FormatsPage : Page
         }
         catch (InvalidOperationException ex)
         {
-            ShowResult(InfoBarSeverity.Warning, "Patientez", ex.Message);
+            ShowResult(InfoBarSeverity.Warning, Loc.Get("Common_Wait"), ex.Message);
             return;
         }
         var (ok, title, text) = Messages.Summarize(results);
@@ -366,23 +363,23 @@ public sealed partial class FormatsPage : Page
             block.Children.Add(new TextBlock { Text = string.Join(", ", items), TextWrapping = TextWrapping.Wrap });
             panel.Children.Add(block);
         }
-        Section("Modules activés", d.ModulesAdded);
-        Section("Modules désactivés", d.ModulesRemoved);
-        Section("Extensions ajoutées", d.ExtensionsAdded.Except(d.Blocked.Select(x => x.Ext)).ToList());
-        Section("Extensions retirées", d.ExtensionsRemoved);
+        Section(Loc.Get("Diff_ModulesOn"), d.ModulesAdded);
+        Section(Loc.Get("Diff_ModulesOff"), d.ModulesRemoved);
+        Section(Loc.Get("Diff_ExtAdded"), d.ExtensionsAdded.Except(d.Blocked.Select(x => x.Ext)).ToList());
+        Section(Loc.Get("Diff_ExtRemoved"), d.ExtensionsRemoved);
         foreach (var group in d.Blocked.GroupBy(b => b.Component))
-            Section($"En attente de {ModuleCatalog.ComponentName(group.Key)}", group.Select(b => b.Ext).ToList());
+            Section(Loc.Format("Diff_Waiting", ModuleCatalog.ComponentName(group.Key)), group.Select(b => b.Ext).ToList());
         if (d.ExtensionsAdded.Count == 0 && d.ExtensionsRemoved.Count == 0 && d.Blocked.Count == 0)
-            panel.Children.Add(new TextBlock { Text = "La sélection des modules change, sans effet sur les extensions.", TextWrapping = TextWrapping.Wrap });
+            panel.Children.Add(new TextBlock { Text = Loc.Get("Diff_ModulesOnly"), TextWrapping = TextWrapping.Wrap });
         if (copyRuntime && d.ModulesToInstall.Count > 0)
             panel.Children.Add(new TextBlock
             {
-                Text = "Les décodeurs sont d'abord copiés dans C:\\Program Files\\WICKit, pour que les formats restent actifs même si ce fichier est déplacé.",
+                Text = Loc.Get("Diff_CopyFirst"),
                 TextWrapping = TextWrapping.Wrap,
             });
         panel.Children.Add(new TextBlock
         {
-            Text = "Windows demandera l'autorisation administrateur pour cette seule opération.",
+            Text = Loc.Get("Diff_Admin"),
             TextWrapping = TextWrapping.Wrap,
             Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
         });

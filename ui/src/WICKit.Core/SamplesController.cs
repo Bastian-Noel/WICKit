@@ -4,7 +4,7 @@ namespace WICKit.Core;
 
 public enum SamplesPhase { Absent, Downloading, Installing, Installed }
 
-/// <summary>French messages for what can go wrong with the sample pack (network, missing release, bad hash, disk).</summary>
+/// <summary>Messages for what can go wrong with the sample pack (network, missing release, bad hash, disk).</summary>
 public static class SamplesMessages
 {
     /// <summary>The download itself could not be done (no network, timeout, server error): a local zip may stand in.</summary>
@@ -13,17 +13,17 @@ public static class SamplesMessages
     public static string Describe(Exception e) => e switch
     {
         SamplesHashMismatchException =>
-            "Le fichier téléchargé ne correspond pas à l'empreinte SHA-256 attendue (téléchargement corrompu ou fichier modifié) : il n'a pas été installé. Réessayez plus tard.",
+            Loc.Get("Samples_HashMismatch"),
         HttpRequestException { StatusCode: HttpStatusCode.NotFound } =>
-            "Les fichiers d'exemple ne sont pas encore publiés sur GitHub (erreur 404). Réessayez plus tard.",
+            Loc.Get("Samples_NotPublished"),
         HttpRequestException { StatusCode: { } code } =>
-            $"GitHub a répondu par une erreur ({(int)code}). Réessayez plus tard.",
+            Loc.Format("Samples_GithubError", (int)code),
         HttpRequestException =>
-            "Pas de connexion à GitHub : le téléchargement est impossible. Vérifiez votre connexion Internet, puis réessayez.",
+            Loc.Get("Samples_NoConnection"),
         TaskCanceledException or OperationCanceledException =>
-            "Le téléchargement a pris trop de temps ou a été interrompu. Vérifiez votre connexion Internet, puis réessayez.",
-        InvalidDataException => "Le fichier d'exemples est invalide ou incomplet : il n'a pas été installé. (" + e.Message + ")",
-        IOException or UnauthorizedAccessException => "Écriture impossible dans le dossier des exemples : " + e.Message,
+            Loc.Get("Samples_Timeout"),
+        InvalidDataException => Loc.Format("Samples_Invalid", e.Message),
+        IOException or UnauthorizedAccessException => Loc.Format("Samples_WriteFailed", e.Message),
         _ => e.Message,
     };
 }
@@ -108,7 +108,7 @@ public sealed class SamplesController
         try { _store.Remove(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Error = "Suppression impossible : " + e.Message;
+            Error = Loc.Format("Samples_RemoveFailed", e.Message);
         }
         var error = Error;
         Refresh();

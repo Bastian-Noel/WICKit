@@ -16,6 +16,11 @@ and [`docs/PROGRESS.md`](docs/PROGRESS.md).
   `status.open_with`, a Settings checkbox (greyed out in Portable mode) and a line in the first-launch summary. `WICKit.exe <file>`
   hands the image to the Windows Photo Viewer before WinUI starts (no window, fast), or offers to open the folder if the viewer
   is missing.
+- The app speaks English, French, Spanish, German, Italian and Portuguese (Brazil). It starts in the Windows display
+  language (first of the user's preferred languages that is supported, region ignored: fr-CA is French) and falls back
+  to English; Settings has a "Language" list (Windows language, or one of the six written in their own language), applied
+  after a restart. Texts live in `.resx` files embedded in the single exe. The CLI (`wickit.exe`) and its JSON are not
+  translated; the app turns result codes into its own sentences.
 - Formats page: Cards / List display (remembered), "select all" and "select none" icon buttons next to "Recommended", the
   recommended selection pre-checked when nothing is activated yet, a puzzle piece (red when missing, green when present)
   for formats that need Ghostscript (EPS) on the card and on each extension concerned, and one administrator prompt

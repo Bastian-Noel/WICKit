@@ -67,19 +67,19 @@
                 <local:SeverityIconSelector.ErrorTemplate>
                     <DataTemplate>
                         <FontIcon Glyph="&#xEB90;" FontSize="20" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                  AutomationProperties.Name="Erreur" />
+                                  AutomationProperties.Name="{local:Loc Key=App_Erreur}" />
                     </DataTemplate>
                 </local:SeverityIconSelector.ErrorTemplate>
                 <local:SeverityIconSelector.WarningTemplate>
                     <DataTemplate>
                         <FontIcon Glyph="&#xE7BA;" FontSize="20" Foreground="{ThemeResource SystemFillColorCautionBrush}"
-                                  AutomationProperties.Name="Avertissement" />
+                                  AutomationProperties.Name="{local:Loc Key=App_Avertissement}" />
                     </DataTemplate>
                 </local:SeverityIconSelector.WarningTemplate>
                 <local:SeverityIconSelector.InfoTemplate>
                     <DataTemplate>
                         <FontIcon Glyph="&#xE946;" FontSize="20" Foreground="{ThemeResource SystemFillColorAttentionBrush}"
-                                  AutomationProperties.Name="Information" />
+                                  AutomationProperties.Name="{local:Loc Key=App_Information}" />
                     </DataTemplate>
                 </local:SeverityIconSelector.InfoTemplate>
             </local:SeverityIconSelector>

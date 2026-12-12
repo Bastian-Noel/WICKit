@@ -43,14 +43,13 @@ public static class PhotoViewerLauncher
     };
 
     public static string MissingViewerMessage(string fileName) =>
-        $"La Visionneuse de photos Windows n'est pas disponible sur cet ordinateur : WICKit ne peut pas ouvrir « {fileName} ».\n\n"
-        + "Voulez-vous ouvrir le dossier du fichier ?";
+        Loc.Format("Viewer_Missing", fileName);
 
     public static string MissingFileMessage(string fileName) =>
-        $"Le fichier « {fileName} » est introuvable.";
+        Loc.Format("Viewer_FileMissing", fileName);
 
     public static string StartFailedMessage(string fileName, string reason) =>
-        $"WICKit n'a pas pu ouvrir « {fileName} » : {reason}\n\nVoulez-vous ouvrir le dossier du fichier ?";
+        Loc.Format("Viewer_StartFailed", fileName, reason);
 
     /// <summary>The effects the launcher needs (real implementation in the app; a fake in the tests).</summary>
     public interface IHost
