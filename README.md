@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Bastian-Noel/WICKit/wiki/Installation"><b>Install</b></a> ·
+  <a href="#-quick-start"><b>Install</b></a> ·
   <a href="https://github.com/Bastian-Noel/WICKit/wiki/Supported-Formats"><b>Formats</b></a> ·
   <a href="https://github.com/Bastian-Noel/WICKit/wiki/How-It-Works"><b>How it works</b></a> ·
   <a href="https://github.com/Bastian-Noel/WICKit/wiki/Project-Status"><b>Status</b></a> ·
@@ -59,13 +59,24 @@ EPS needs [Ghostscript](https://ghostscript.com/), which you install yourself. F
 
 ## 🚀 Quick start
 
-1. Download `WICKit.exe` and `SHA256SUMS` from the [latest release](https://github.com/Bastian-Noel/WICKit/releases/latest)
-   and check the hash: `Get-FileHash WICKit.exe`. The exe is not code-signed, so SmartScreen may warn the first time.
-2. Run it: the wizard asks **Installer** or **Portable**, then **recommended formats** or **skip**, and shows a summary
+1. Download **`WICKit.exe`** from the [latest release](https://github.com/Bastian-Noel/WICKit/releases/latest).
+2. Run it. Windows may show a blue SmartScreen warning the first time (the exe is not code-signed): click
+   *More info* › *Run anyway*. Then the wizard asks **Installer** or **Portable**, then **recommended formats** or **skip**, and shows a summary
    before the single administrator prompt.
 3. Change formats at any time in the **Formats** page. Uninstall from *Settings › Apps*.
 
+<details>
+<summary><b>For developers and IT: verify the download, silent install</b></summary>
+<br>
+
+Check the file before running it: download `SHA256SUMS` from the same release and compare.
+
+```powershell
+Get-FileHash .\WICKit.exe -Algorithm SHA256   # must match the WICKit.exe line of SHA256SUMS
+```
+
 Silent install for deployment: `WICKit.exe --install --silent` ([options](https://github.com/Bastian-Noel/WICKit/wiki/Installation)).
+</details>
 
 ## 📚 Documentation
 

@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Bastian-Noel/WICKit/wiki/Installation"><b>Installer</b></a> ·
+  <a href="#-démarrage-rapide"><b>Installer</b></a> ·
   <a href="https://github.com/Bastian-Noel/WICKit/wiki/Supported-Formats"><b>Formats</b></a> ·
   <a href="https://github.com/Bastian-Noel/WICKit/wiki/How-It-Works"><b>Fonctionnement</b></a> ·
   <a href="https://github.com/Bastian-Noel/WICKit/wiki/Project-Status"><b>Avancement</b></a> ·
@@ -61,13 +61,24 @@ Microsoft Store. EPS a besoin de [Ghostscript](https://ghostscript.com/), à ins
 
 ## 🚀 Démarrage rapide
 
-1. Téléchargez `WICKit.exe` et `SHA256SUMS` depuis la [dernière version](https://github.com/Bastian-Noel/WICKit/releases/latest)
-   et vérifiez l'empreinte : `Get-FileHash WICKit.exe`. L'exe n'est pas signé : SmartScreen peut avertir au premier lancement.
-2. Lancez-le : l'assistant demande **Installer** ou **Portable**, puis **formats recommandés** ou **passer**, et affiche
+1. Téléchargez **`WICKit.exe`** depuis la [dernière version](https://github.com/Bastian-Noel/WICKit/releases/latest).
+2. Lancez-le. Au premier lancement, Windows peut afficher un avertissement SmartScreen bleu (l'exe n'est pas signé) :
+   cliquez *Informations complémentaires* › *Exécuter quand même*. L'assistant demande ensuite **Installer** ou **Portable**, puis **formats recommandés** ou **passer**, et affiche
    un résumé avant l'unique demande d'autorisation administrateur.
 3. Changez les formats à tout moment dans la page **Formats**. Désinstallation par *Paramètres › Applications*.
 
+<details>
+<summary><b>Pour les développeurs et l'informatique : vérifier le téléchargement, installation silencieuse</b></summary>
+<br>
+
+Vérifiez le fichier avant de le lancer : téléchargez `SHA256SUMS` dans la même version et comparez.
+
+```powershell
+Get-FileHash .\WICKit.exe -Algorithm SHA256   # doit correspondre à la ligne WICKit.exe de SHA256SUMS
+```
+
 Installation silencieuse : `WICKit.exe --install --silent` ([options](https://github.com/Bastian-Noel/WICKit/wiki/Installation)).
+</details>
 
 ## 📚 Documentation
 
