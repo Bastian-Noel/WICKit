@@ -708,7 +708,7 @@ Conséquences : du code tiers sous GPL sans cette permission ne peut pas entrer 
 ## 2026-12-12 — README court, documentation publique dans le wiki GitHub
 Contexte : le README rassemblait tout ; l'utilisateur veut une vitrine courte et une documentation par catégories.
 Décision : README (anglais) et README.fr.md courts : bandeau, badges, points forts, cartes d'avancement, démarrage rapide, liens. La documentation publique est dans le wiki GitHub (anglais) : accueil, puis pages Get started / How it works / Project / Develop. Les spécifications détaillées restent dans `docs/` (français). Images générées par `tools/readme/make_banner.py` (bandeau) et `tools/readme/make_status.py` (cartes SVG, comptes tirés de `formats.toml`, bloc STATUS à mettre à jour à chaque version).
-Police du titre : Varial Two Ultra (Paavola Type Studio, licence commerciale, « Not for desktop use ») ; le fichier de police n'est pas dans le dépôt, seule l'image rendue l'est. Les droits d'usage de la police pour une image sont à confirmer par l'auteur.
+Police du titre : Varial Two Ultra (Paavola Type Studio, licence commerciale, « Not for desktop use ») ; le fichier de police n'est pas dans le dépôt, seule l'image rendue l'est. L'auteur détient une licence de la police qui couvre cet usage (confirmé le 2026-12-12).
 Alternatives écartées : tout dans le README ; GitHub Pages.
 Conséquences : mettre à jour le bloc STATUS et régénérer les images à chaque version ; le wiki est un dépôt git séparé (`WICKit.wiki.git`).
 
