@@ -1,0 +1,189 @@
+#include "omni/core/icons.h"
+
+#include <shlwapi.h>
+
+#include <algorithm>
+#include <cwctype>
+
+#include <wil/result.h>
+
+#include "omni/core/installer.h"
+
+namespace omni::icons
+{
+
+namespace
+{
+
+using reg::Hive;
+using reg::Value;
+
+std::wstring upper(std::wstring_view s)
+{
+    std::wstring out(s);
+    std::ranges::transform(out, out.begin(), [](wchar_t c) { return static_cast<wchar_t>(std::towupper(c)); });
+    return out;
+}
+
+bool nonEmptyString(const reg::Root& root, std::wstring_view key, std::wstring_view name)
+{
+    std::optional<Value> v;
+    if (FAILED(reg::readValue(root, Hive::Classes, key, name, v)) || !v || (v->type != REG_SZ && v->type != REG_EXPAND_SZ))
+    {
+        return false;
+    }
+    const auto* p = reinterpret_cast<const wchar_t*>(v->data.data());
+    return v->data.size() >= sizeof(wchar_t) && p[0] != L'\0';
+}
+
+std::wstring defaultValue(const reg::Root& root, std::wstring_view key)
+{
+    std::optional<Value> v;
+    if (FAILED(reg::readValue(root, Hive::Classes, key, L"", v)) || !v || (v->type != REG_SZ && v->type != REG_EXPAND_SZ))
+    {
+        return {};
+    }
+    std::wstring s(reinterpret_cast<const wchar_t*>(v->data.data()), v->data.size() / sizeof(wchar_t));
+    s.resize(wcsnlen(s.c_str(), s.size()));
+    return s;
+}
+
+// Reads a string value of HKEY_CLASSES_ROOT; RRF_RT_REG_SZ also takes REG_EXPAND_SZ and expands it. Empty when absent.
+std::wstring classesString(const std::wstring& subKey, const wchar_t* value)
+{
+    wchar_t buffer[MAX_PATH * 2] = {};
+    DWORD size = sizeof(buffer);
+    if (RegGetValueW(HKEY_CLASSES_ROOT, subKey.c_str(), value, RRF_RT_REG_SZ, nullptr, buffer,
+                     &size) != ERROR_SUCCESS)
+    {
+        return {};
+    }
+    return buffer;
+}
+
+// True when `icon` is only the generic icon of the extension's perceived type
+// (HKCR\SystemFileAssociations\<PerceivedType>\DefaultIcon, e.g. shell32.dll,-16823 for "image"). Our own
+// registration writes PerceivedType=image, so AssocQueryStringW then answers with that generic picture icon even
+// though no program gives the extension an icon (seen in Windows Sandbox on 2026-12-12).
+bool isPerceivedTypeIcon(const std::wstring& ext, const wchar_t* icon)
+{
+    const std::wstring perceived = classesString(ext, L"PerceivedType");
+    if (perceived.empty())
+    {
+        return false;
+    }
+    const std::wstring generic = classesString(L"SystemFileAssociations\\" + perceived + L"\\DefaultIcon", nullptr);
+    return !generic.empty() && CompareStringOrdinal(generic.c_str(), -1, icon, -1, TRUE) == CSTR_EQUAL;
+}
+
+} // namespace
+
+std::wstring_view logoFor(const formats::Format& format, std::wstring_view extension) noexcept
+{
+    for (const auto& o : format.iconOverrides)
+    {
+        if (o.extension == extension)
+        {
+            return o.icon;
+        }
+    }
+    return format.icon;
+}
+
+std::wstring progId(std::wstring_view extension)
+{
+    return L"OmniCodec." + std::wstring(extension.starts_with(L'.') ? extension.substr(1) : extension);
+}
+
+Verdict decide(const reg::Root& root, std::wstring_view extension, const std::filesystem::path& iconsDir)
+{
+    const formats::Format* f = registration::findExtension(extension);
+    const std::wstring_view logo = f ? logoFor(*f, extension) : std::wstring_view{};
+    if (logo.empty())
+    {
+        return Verdict::NoLogo;
+    }
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(iconsDir / (std::wstring(logo) + L".ico"), ec))
+    {
+        return Verdict::MissingFile;
+    }
+    const std::wstring ext(extension);
+    if (root.isSystem())
+    {
+        // ASSOCSTR_DEFAULTICON: succeeds with a path when Windows draws an icon for this extension.
+        // ASSOCF_INIT_IGNOREUNKNOWN (Shlwapi.h: "dont use the Unknown progid, instead fail"): without it an
+        // extension nobody handles still answers with the generic "Unknown" icon (shell32.dll,0).
+        // The generic icon of the perceived type does not count either (isPerceivedTypeIcon). Seen in Windows
+        // Sandbox on 2026-12-12: without both checks every extension looked taken.
+        wchar_t buffer[MAX_PATH * 2] = {};
+        DWORD size = static_cast<DWORD>(std::size(buffer));
+        const HRESULT hr =
+            AssocQueryStringW(ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR_DEFAULTICON, ext.c_str(), nullptr, buffer, &size);
+        if (SUCCEEDED(hr) && buffer[0] != L'\0' && !isPerceivedTypeIcon(ext, buffer))
+        {
+            return Verdict::HasIcon;
+        }
+    }
+    else
+    {
+        if (nonEmptyString(root, ext + L"\\DefaultIcon", L""))
+        {
+            return Verdict::HasIcon;
+        }
+        const std::wstring prog = defaultValue(root, ext);
+        if (!prog.empty() && nonEmptyString(root, prog + L"\\DefaultIcon", L""))
+        {
+            return Verdict::HasIcon;
+        }
+    }
+    return defaultValue(root, ext).empty() ? Verdict::Provide : Verdict::Associated;
+}
+
+HRESULT planIcons(const reg::Root& root, const std::filesystem::path& iconsDir, std::span<const std::wstring> extensions,
+                  std::span<const std::wstring> keep, IconPlan& out) noexcept
+try
+{
+    RETURN_HR_IF(E_INVALIDARG, !iconsDir.is_absolute());
+    out = IconPlan{};
+    out.plan.module = std::string(installer::kIconsOwner);
+    out.plan.dllPath = iconsDir.wstring();
+    for (const auto& ext : extensions)
+    {
+        const formats::Format* f = registration::findExtension(ext);
+        RETURN_HR_IF(E_INVALIDARG, f == nullptr);
+        const bool owned = std::ranges::find(keep, ext) != keep.end();
+        if (!owned)
+        {
+            if (const Verdict v = decide(root, ext, iconsDir); v != Verdict::Provide)
+            {
+                out.skipped.push_back(Skipped{ext, v});
+                continue;
+            }
+        }
+        const std::wstring logo(logoFor(*f, ext));
+        if (logo.empty())
+        {
+            continue;
+        }
+        const std::wstring prog = progId(ext);
+        const std::wstring friendly = upper(ext.substr(1)) + L" image";
+        registration::OwnedKey key{Hive::Classes, prog, {}};
+        key.values.push_back(registration::ValueWrite{Hive::Classes, prog, L"", Value::sz(friendly)});
+        key.values.push_back(registration::ValueWrite{Hive::Classes, prog, L"FriendlyTypeName", Value::sz(friendly)});
+        key.values.push_back(registration::ValueWrite{Hive::Classes, prog + L"\\DefaultIcon", L"",
+                                                      Value::sz((iconsDir / (logo + L".ico")).wstring())});
+        out.plan.ownedKeys.push_back(std::move(key));
+
+        registration::ExtensionPlan e{ext, std::string(f->id), {}};
+        e.values.push_back(registration::ValueWrite{Hive::Classes, ext + L"\\OpenWithProgids", prog, Value::sz(L"")});
+        // The extension has no default ProgID (checked by decide): ours becomes it, which is what gives the icon.
+        // An extension we already own keeps what is recorded (its backup holds the original state).
+        e.values.push_back(registration::ValueWrite{Hive::Classes, ext, L"", Value::sz(prog)});
+        out.plan.extensions.push_back(std::move(e));
+    }
+    return S_OK;
+}
+CATCH_RETURN()
+
+} // namespace omni::icons

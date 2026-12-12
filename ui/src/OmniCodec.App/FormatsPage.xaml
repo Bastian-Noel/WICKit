@@ -19,12 +19,28 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="2" VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind TechnicalInfo}">
-                            <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-                            <TextBlock Text="{x:Bind Summary}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Text="{x:Bind ExtensionsPreview}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis"
-                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="14" ToolTipService.ToolTip="{x:Bind TechnicalInfo}">
+                            <!-- Logos of the module's formats (assets/icons): decorative, the title says what the card is. -->
+                            <ItemsControl ItemsSource="{x:Bind LogoUris}" IsTabStop="False" VerticalAlignment="Center"
+                                          AutomationProperties.AccessibilityView="Raw">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="-6" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <Image Source="{x:Bind}" Width="36" Height="36" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                                <TextBlock Text="{x:Bind Summary}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="{x:Bind ExtensionsPreview}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis"
+                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            </StackPanel>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center" HorizontalAlignment="Right">
                             <ToggleSwitch MinWidth="0" OnContent="Activé" OffContent="Non activé" HorizontalAlignment="Right"
@@ -46,6 +62,8 @@
                         <DataTemplate x:DataType="core:FormatItem">
                             <StackPanel Spacing="4" Visibility="{x:Bind IsVisible, Mode=OneWay}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Image Source="{x:Bind LogoUri}" Width="24" Height="24" Visibility="{x:Bind HasLogo}"
+                                           AutomationProperties.AccessibilityView="Raw" />
                                     <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                                     <ItemsControl ItemsSource="{x:Bind Badges}" ItemTemplateSelector="{StaticResource BadgeSelector}"
                                                   IsTabStop="False" VerticalAlignment="Center">
@@ -99,12 +117,27 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-                        <TextBlock Text="{x:Bind Summary}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock Text="{x:Bind ExtensionsPreview}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis"
-                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                        <ItemsControl ItemsSource="{x:Bind LogoUris}" IsTabStop="False" VerticalAlignment="Center"
+                                      AutomationProperties.AccessibilityView="Raw">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="-6" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Image Source="{x:Bind}" Width="30" Height="30" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind Summary}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="{x:Bind ExtensionsPreview}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        </StackPanel>
                     </StackPanel>
                     <TextBlock Grid.Column="1" Text="{x:Bind StateText}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="240"
                                TextAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

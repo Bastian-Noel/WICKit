@@ -78,6 +78,14 @@ public static class CliCommands
     public static CliCommand RemovePreviousInstall(string installDirectory) =>
         new(["uninstall", "--all", "--install-dir", installDirectory, "--json"], true, "Retrait de l'ancienne installation");
 
+    /// <summary><c>install --icons</c>: registers the icon pack for the installed extensions that have no icon.</summary>
+    public static CliCommand IconsInstall { get; } =
+        new(["install", "--icons", "--json"], true, "Icônes pour les fichiers");
+
+    /// <summary><c>uninstall --icons</c>: removes the icon pack, nothing else.</summary>
+    public static CliCommand IconsRemove { get; } =
+        new(["uninstall", "--icons", "--json"], true, "Retrait des icônes");
+
     /// <summary><c>uninstall --orphans</c>: removes registrations no install.json describes.</summary>
     public static CliCommand UninstallOrphans { get; } =
         new(["uninstall", "--orphans", "--json"], true, "Nettoyage des enregistrements orphelins");

@@ -188,6 +188,21 @@ try
         }
         s.runtime = std::move(rt);
     }
+    if (j.contains("icons") && !j.at("icons").is_null())
+    {
+        const json& i = j.at("icons");
+        IconsState ic;
+        ic.dir = u2w(i.at("dir"));
+        for (const auto& e : i.at("extensions"))
+        {
+            ic.extensions.push_back(u2w(e));
+        }
+        for (const auto& k : i.at("ownedKeys"))
+        {
+            ic.ownedKeys.push_back(OwnedKeyRef{hiveFromJson(k.at("hive")), u2w(k.at("key"))});
+        }
+        s.icons = std::move(ic);
+    }
     out = std::move(s);
     return S_OK;
 }
@@ -263,6 +278,20 @@ try
             r["files"].push_back(w2u(f));
         }
         j["runtime"] = std::move(r);
+    }
+
+    if (icons)
+    {
+        json i{{"dir", w2u(icons->dir)}, {"extensions", json::array()}, {"ownedKeys", json::array()}};
+        for (const auto& e : icons->extensions)
+        {
+            i["extensions"].push_back(w2u(e));
+        }
+        for (const auto& k : icons->ownedKeys)
+        {
+            i["ownedKeys"].push_back(json{{"hive", reg::hiveName(k.hive)}, {"key", w2u(k.key)}});
+        }
+        j["icons"] = std::move(i);
     }
 
     if (file.has_parent_path())
@@ -422,8 +451,16 @@ try
         b.written = v.value;
         m_state.backups.push_back(std::move(b));
     }
-    auto& mod = *std::ranges::find_if(m_state.modules, [&](const ModuleState& m) { return m.id == module; });
-    mod.extensions.push_back(ext.extension);
+    if (module == kIconsOwner)
+    {
+        RETURN_HR_IF(E_UNEXPECTED, !m_state.icons);
+        m_state.icons->extensions.push_back(ext.extension);
+    }
+    else
+    {
+        auto& mod = *std::ranges::find_if(m_state.modules, [&](const ModuleState& m) { return m.id == module; });
+        mod.extensions.push_back(ext.extension);
+    }
     RETURN_IF_FAILED(m_state.save(m_file));
 
     for (const auto& v : ext.values)
@@ -475,6 +512,10 @@ try
         {
             std::erase(m.extensions, std::wstring(extension));
         }
+    }
+    if (module == kIconsOwner && m_state.icons)
+    {
+        std::erase(m_state.icons->extensions, std::wstring(extension));
     }
     RETURN_IF_FAILED(m_state.save(m_file));
     return S_OK;
@@ -547,6 +588,80 @@ try
     // Parents created for the owned keys.
     RETURN_IF_FAILED(pruneCreatedKeys([&](const CreatedKey& c) { return c.module == module; }));
     std::erase_if(m_state.modules, [&](const ModuleState& s) { return s.id == module; });
+    RETURN_IF_FAILED(m_state.save(m_file));
+    return S_OK;
+}
+CATCH_RETURN()
+
+HRESULT Installer::applyIcons(const registration::ModulePlan& plan) noexcept
+try
+{
+    if (plan.extensions.empty())
+    {
+        return removeIcons();
+    }
+    if (!m_state.icons)
+    {
+        m_state.icons = IconsState{};
+    }
+    // Extensions that lose their icon.
+    const std::vector<std::wstring> installed = m_state.icons->extensions;
+    for (const auto& e : installed)
+    {
+        if (!std::ranges::any_of(plan.extensions, [&](const auto& p) { return p.extension == e; }))
+        {
+            RETURN_IF_FAILED(restoreExtension(kIconsOwner, e));
+        }
+    }
+    for (const auto& k : m_state.icons->ownedKeys)
+    {
+        RETURN_IF_FAILED(reg::deleteTree(m_root, k.hive, k.key));
+    }
+    m_state.icons->dir = plan.dllPath;
+    m_state.icons->ownedKeys.clear();
+    for (const auto& k : plan.ownedKeys)
+    {
+        m_state.icons->ownedKeys.push_back(OwnedKeyRef{k.hive, k.key});
+    }
+    RETURN_IF_FAILED(m_state.save(m_file));
+    for (const auto& k : plan.ownedKeys)
+    {
+        RETURN_IF_FAILED(reg::createKey(m_root, k.hive, k.key));
+        for (const auto& v : k.values)
+        {
+            RETURN_IF_FAILED(writeValue(v));
+        }
+    }
+    for (const auto& ext : plan.extensions)
+    {
+        const auto& have = m_state.icons->extensions;
+        if (std::ranges::find(have, ext.extension) == have.end())
+        {
+            RETURN_IF_FAILED(writeExtension(kIconsOwner, ext));
+        }
+    }
+    return S_OK;
+}
+CATCH_RETURN()
+
+HRESULT Installer::removeIcons() noexcept
+try
+{
+    if (!m_state.icons)
+    {
+        return S_FALSE;
+    }
+    const std::vector<std::wstring> extensions = m_state.icons->extensions;
+    for (const auto& e : extensions)
+    {
+        RETURN_IF_FAILED(restoreExtension(kIconsOwner, e));
+    }
+    for (const auto& k : m_state.icons->ownedKeys)
+    {
+        RETURN_IF_FAILED(reg::deleteTree(m_root, k.hive, k.key));
+    }
+    RETURN_IF_FAILED(pruneCreatedKeys([](const CreatedKey& c) { return c.module == kIconsOwner; }));
+    m_state.icons.reset();
     RETURN_IF_FAILED(m_state.save(m_file));
     return S_OK;
 }
@@ -643,6 +758,19 @@ try
             if (!current)
             {
                 issues.push_back(Issue{L"value missing: " + m_root.describe(v.hive, v.key) + L" [" + v.name + L"]"});
+            }
+        }
+    }
+    if (m_state.icons)
+    {
+        for (const auto& k : m_state.icons->ownedKeys)
+        {
+            bool exists = false;
+            RETURN_IF_FAILED(reg::keyExists(m_root, k.hive, k.key, exists));
+            if (!exists)
+            {
+                issues.push_back(Issue{L"key missing: " + m_root.describe(k.hive, k.key), "key_missing", Severity::Error,
+                                       L"", L"clé absente : " + m_root.describe(k.hive, k.key)});
             }
         }
     }

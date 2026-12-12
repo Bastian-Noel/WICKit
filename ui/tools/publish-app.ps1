@@ -57,6 +57,10 @@ foreach ($f in Get-ChildItem $modules -File -Recurse) {
     $rel = $f.FullName.Substring($modules.Length + 1).Replace('\', '/')
     $files["modules/$rel"] = $f.FullName
 }
+$icons = Join-Path $Package 'icons'
+if (Test-Path $icons) {
+    foreach ($f in Get-ChildItem $icons -File -Filter '*.ico') { $files["icons/$($f.Name)"] = $f.FullName } # the icon pack (§6.4)
+}
 $asan = @($files.Keys | Where-Object { $_ -like '*clang_rt.asan*' })
 if ($asan -and -not $AllowAsan) {
     throw "The package was built with AddressSanitizer ($($asan -join ', ')): use the release preset, or -AllowAsan for a local test."

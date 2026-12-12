@@ -29,6 +29,14 @@ if(TARGET img_legacy)
                 ${CMAKE_CURRENT_BINARY_DIR}/cli_work)
 endif()
 
+# Icon pack: install --icons / uninstall --icons (test root and work folder only).
+if(TARGET img_legacy)
+    add_test(NAME icons.e2e
+        COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_SOURCE_DIR}/e2e/test_icons.py
+                $<TARGET_FILE:omnicodec> $<TARGET_FILE:img_legacy> ${PROJECT_SOURCE_DIR}/formats.toml
+                ${PROJECT_SOURCE_DIR}/assets/icons/ico ${CMAKE_CURRENT_BINARY_DIR}/icons_work)
+endif()
+
 add_executable(test_runtime unit/test_runtime.cpp)
 target_link_libraries(test_runtime PRIVATE omnicodec_cli omni::core)
 omni_target_defaults(test_runtime)

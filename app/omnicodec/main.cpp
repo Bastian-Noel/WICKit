@@ -52,6 +52,7 @@
 #include "fetch.h"
 #include "files.h"
 #include "omni/core/external_tools.h"
+#include "omni/core/icons.h"
 #include "omni/core/installer.h"
 #include "omni/core/registration.h"
 #include "omni/core/self_registration.h"
@@ -136,8 +137,8 @@ void usage()
     err(L"usage: omnicodec list      [--json]\n"
         L"       omnicodec status    [--json] [--samples DIR]\n"
         L"       omnicodec doctor    [--json]\n"
-        L"       omnicodec install   [--modules a,b] [--ext +.x,-.y] [--dry-run] [--json]\n"
-        L"       omnicodec uninstall [--modules a,b | --all] [--restart-explorer] [--json]\n"
+        L"       omnicodec install   [--modules a,b] [--ext +.x,-.y] [--icons] [--dry-run] [--json]\n"
+        L"       omnicodec uninstall [--modules a,b | --all | --icons] [--restart-explorer] [--json]\n"
         L"       omnicodec runtime install --from PACKAGE [--runtime-dir DIR] [--json]\n"
         L"       omnicodec clear-cache [--restart-explorer] [--cache-dir DIR] [--json]\n"
         L"       omnicodec fetch --list | <sdk> [--file F] [--downloads DIR] [--timeout S] [--no-open]\n"
@@ -281,6 +282,7 @@ struct Options
     bool noOpen = false;  // fetch --no-open: do not open the download page
     bool list = false;    // fetch --list
     bool orphans = false; // uninstall --orphans
+    bool icons = false;   // install --icons / uninstall --icons: the icon pack (docs/WINDOWS_INTEGRATION.md §6.4)
 };
 
 // Empty string on success, else the French reason.
@@ -340,6 +342,10 @@ std::wstring parse(int argc, wchar_t** argv, Options& o)
         else if (a == L"--orphans")
         {
             o.orphans = true;
+        }
+        else if (a == L"--icons")
+        {
+            o.icons = true;
         }
         else if (a == L"--file" || a == L"--downloads" || a == L"--timeout")
         {
@@ -828,6 +834,107 @@ Result installModules(const Options& o, const Context& c, installer::Installer& 
     return r;
 }
 
+// ---------------------------------------------------------------------------------------------
+// icon pack (docs/WINDOWS_INTEGRATION.md §6.4)
+
+const wchar_t* verdictCode(icons::Verdict v)
+{
+    switch (v)
+    {
+    case icons::Verdict::HasIcon:
+        return L"has_icon";
+    case icons::Verdict::Associated:
+        return L"associated";
+    case icons::Verdict::NoLogo:
+        return L"no_logo";
+    case icons::Verdict::MissingFile:
+        return L"missing_file";
+    default:
+        return L"provide";
+    }
+}
+
+std::wstring verdictFr(icons::Verdict v)
+{
+    switch (v)
+    {
+    case icons::Verdict::HasIcon:
+        return L"Windows affiche déjà une icône";
+    case icons::Verdict::Associated:
+        return L"associé à un programme (son icône n'est pas remplacée)";
+    case icons::Verdict::NoLogo:
+        return L"pas de logo pour ce format";
+    case icons::Verdict::MissingFile:
+        return L"fichier .ico absent du dossier icons";
+    default:
+        return L"";
+    }
+}
+
+// Brings the icon pack in line with the extensions of the installed modules (registered when `enable`, or
+// already registered: a module change then adds or removes icons). Writes the result under r.extra["icons"].
+// With dryRun nothing is written. Returns false (and fills r) on failure.
+bool syncIcons(const Context& c, installer::Installer& inst, bool enable, bool dryRun, Result& r)
+{
+    if (!enable && !inst.state().icons)
+    {
+        return true;
+    }
+    const fs::path dir = c.installDir / L"icons";
+    std::error_code ec;
+    if (!fs::is_directory(dir, ec))
+    {
+        r = failed("icons_not_found", L"Dossier d'icônes introuvable : " + dir.wstring());
+        return false;
+    }
+    std::vector<std::wstring> exts;
+    for (const auto& m : inst.state().modules)
+    {
+        for (const auto& e : m.extensions)
+        {
+            const formats::Format* f = registration::findExtension(e);
+            if (f != nullptr && !icons::logoFor(*f, e).empty())
+            {
+                exts.push_back(e);
+            }
+        }
+    }
+    std::ranges::sort(exts);
+    const std::vector<std::wstring> keep = inst.state().icons ? inst.state().icons->extensions : std::vector<std::wstring>{};
+    icons::IconPlan plan;
+    if (const HRESULT hr = icons::planIcons(c.root, dir, exts, keep, plan); FAILED(hr))
+    {
+        r = fromHresult(hr, L"plan des icônes");
+        return false;
+    }
+    json registered = json::array();
+    for (const auto& e : plan.plan.extensions)
+    {
+        registered.push_back(toUtf8(e.extension));
+        out(std::format(L"icon  {} -> {}", e.extension, icons::logoFor(*registration::findExtension(e.extension), e.extension)));
+    }
+    json skipped = json::array();
+    for (const auto& s : plan.skipped)
+    {
+        out(std::format(L"icon  {} not provided: {}", s.extension, verdictCode(s.verdict)));
+        skipped.push_back(json{{"ext", toUtf8(s.extension)}, {"reason", toUtf8(verdictCode(s.verdict))},
+                               {"message", toUtf8(s.extension + L" : " + verdictFr(s.verdict))}});
+    }
+    if (!dryRun)
+    {
+        if (const HRESULT hr = inst.applyIcons(plan.plan); FAILED(hr))
+        {
+            printWarnings(inst, r);
+            r = fromHresult(hr, L"enregistrement des icônes");
+            r.message += L" (état gardé dans install.json : `omnicodec uninstall --icons` l'annule)";
+            return false;
+        }
+        printWarnings(inst, r);
+    }
+    r.extra["icons"] = json{{"registered", registered}, {"skipped", skipped}};
+    return true;
+}
+
 int cmdInstall(const Options& o, const Context& c)
 {
     // Arguments first (exit 2), then elevation, then the state.
@@ -911,6 +1018,10 @@ int cmdInstall(const Options& o, const Context& c)
     out(L"install.json  : " + c.stateFile.wstring());
     Result r = installModules(o, c, inst, targets);
     if (!r.ok)
+    {
+        return finish(r);
+    }
+    if (!syncIcons(c, inst, o.icons, o.dryRun, r))
     {
         return finish(r);
     }
@@ -1114,6 +1225,29 @@ int cmdUninstall(const Options& o, const Context& c, int argc, wchar_t** argv)
     {
         return finish(r);
     }
+    if (o.icons)
+    {
+        // Only the icon pack goes: modules and runtime stay.
+        Result ri;
+        const HRESULT hr = inst.removeIcons();
+        printWarnings(inst, ri);
+        if (FAILED(hr))
+        {
+            return finish(fromHresult(hr, L"retrait des icônes"));
+        }
+        if (inst.empty())
+        {
+            std::error_code ec;
+            fs::remove(c.stateFile, ec);
+        }
+        if (c.root.isSystem())
+        {
+            registration::notifyShell();
+        }
+        out(hr == S_FALSE ? L"icons: nothing to remove" : L"icons removed");
+        ri.message = hr == S_FALSE ? L"Le pack d'icônes n'était pas installé." : L"Icônes retirées.";
+        return finish(ri);
+    }
     Result r;
     const std::set<std::wstring> before = installedExtensions(inst.state());
     std::vector<std::string> targets = o.modules;
@@ -1138,6 +1272,20 @@ int cmdUninstall(const Options& o, const Context& c, int argc, wchar_t** argv)
     }
     printWarnings(inst, r);
     r.changed = diff(before, installedExtensions(inst.state()));
+    // Icons follow the modules: all gone with the last one, else recomputed for the extensions left.
+    if (o.modules.empty())
+    {
+        if (const HRESULT hr = inst.removeIcons(); FAILED(hr))
+        {
+            printWarnings(inst, r);
+            return finish(fromHresult(hr, L"retrait des icônes"));
+        }
+        printWarnings(inst, r);
+    }
+    else if (Result ri; !syncIcons(c, inst, false, false, ri))
+    {
+        return finish(ri);
+    }
 
     cli::FileReport files;
     std::wstring note;
@@ -1242,7 +1390,7 @@ int cmdUninstall(const Options& o, const Context& c, int argc, wchar_t** argv)
 std::vector<fs::path> packageFiles(const fs::path& package)
 {
     std::vector<fs::path> files;
-    for (const wchar_t* sub : {L"tools", L"modules"})
+    for (const wchar_t* sub : {L"tools", L"modules", L"icons"})
     {
         std::error_code ec;
         const fs::path base = package / sub;
@@ -1438,6 +1586,7 @@ int cmdRuntimeInstall(const Options& o, const Context& ctx)
     const std::set<std::wstring> before = installedExtensions(inst.state());
     std::vector<fs::path> others{package / L"install.json", exeBasedInstallDir(c.exeDir) / L"install.json"};
     std::vector<std::string> moved;
+    bool iconsMoved = false; // the icon pack of the other folder moves too
     for (const auto& file : others)
     {
         if (fs::equivalent(file, c.stateFile, ec) || !fs::exists(file, ec))
@@ -1448,6 +1597,16 @@ int cmdRuntimeInstall(const Options& o, const Context& ctx)
         if (FAILED(old.open()))
         {
             continue; // another root or unreadable: left alone
+        }
+        // The icon pack goes first: the keys it shares with the modules are then freed in the right order, and
+        // the pack is registered again from the runtime folder below.
+        if (old.state().icons)
+        {
+            if (const HRESULT hr = old.removeIcons(); FAILED(hr))
+            {
+                return finish(fromHresult(hr, L"retrait des anciennes icônes"));
+            }
+            iconsMoved = true;
         }
         const std::vector<installer::ModuleState> mods = old.state().modules;
         for (const auto& m : mods)
@@ -1502,6 +1661,11 @@ int cmdRuntimeInstall(const Options& o, const Context& ctx)
         {
             return finish(fromHresult(hr, L"enregistrement de " + toUtf16(m.id)));
         }
+    }
+    // The icon pack, if registered, now points to the copies in the runtime folder.
+    if (Result ri; !syncIcons(c, inst, iconsMoved, false, ri))
+    {
+        return finish(ri);
     }
     printWarnings(inst, r);
     r.changed = diff(before, installedExtensions(inst.state()));
@@ -1946,7 +2110,18 @@ int cmdStatus(const Options& o, const Context& c)
         jm["name"] = jstr(moduleName);
         j["modules"].push_back(std::move(jm));
     }
-    j["icons"] = json{{"enabled", false}};
+    {
+        json ic{{"enabled", state.icons.has_value()}, {"extensions", json::array()}, {"dir", nullptr}};
+        if (state.icons)
+        {
+            ic["dir"] = jstr(state.icons->dir);
+            for (const auto& e : state.icons->extensions)
+            {
+                ic["extensions"].push_back(toUtf8(e));
+            }
+        }
+        j["icons"] = std::move(ic);
+    }
     if (g_json)
     {
         printJson(j);

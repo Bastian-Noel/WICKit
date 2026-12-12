@@ -28,6 +28,9 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="Assets\OmniCodec.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Logos of the formats on the Formats page: the PNG files of assets\icons\source (jpeg and png left out). -->
+    <Content Include="..\..\..\assets\icons\source\*\*.png" Exclude="..\..\..\assets\icons\source\fichier\jpeg.png;..\..\..\assets\icons\source\fichier\png.png"
+             Link="Assets\Logos\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Licences shown in Paramètres › À propos. -->
     <Content Include="..\..\..\THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

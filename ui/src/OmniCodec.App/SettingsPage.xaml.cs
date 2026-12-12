@@ -29,6 +29,32 @@ public sealed partial class SettingsPage : Page
         _loading = false;
         ShowCli();
         ShowAbout();
+        ShowIcons();
+    }
+
+    private void ShowIcons()
+    {
+        var icons = _state.LastStatus?.Report?.Icons;
+        _loading = true;
+        IconsSwitch.IsOn = icons?.Enabled ?? false;
+        IconsSwitch.IsEnabled = !_state.IsBusy && _state.LastStatus?.Report is not null;
+        _loading = false;
+        IconsText.Text = icons is { Enabled: true } ? $"{icons.Extensions.Count} type(s) de fichier ont une icône OmniCodec." : "";
+    }
+
+    private async void Icons_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var enable = IconsSwitch.IsOn;
+        IconsSwitch.IsEnabled = false;
+        IconsText.Text = enable ? "Ajout des icônes…" : "Retrait des icônes…";
+        var results = await _state.RunWriteAsync([enable ? CliCommands.IconsInstall : CliCommands.IconsRemove], null);
+        var (ok, _, text) = Messages.Summarize(results);
+        await _state.RefreshStatusAsync();
+        ShowIcons();
+        if (!ok) IconsText.Text = text;
+        else if (enable && _state.LastStatus?.Report?.Icons is { Enabled: false } or null)
+            IconsText.Text = "Aucune icône ajoutée : activez d'abord des formats, ou Windows en affiche déjà une.";
     }
 
     private void ShowCli()

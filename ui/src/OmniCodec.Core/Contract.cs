@@ -92,7 +92,11 @@ public sealed class RuntimeInfo
 
 public sealed class IconsInfo
 {
+    /// <summary>The icon pack is registered (docs/WINDOWS_INTEGRATION.md §6.4).</summary>
     public bool Enabled { get; set; }
+    /// <summary>Extensions that got one of our icons.</summary>
+    public List<string> Extensions { get; set; } = [];
+    public string? Dir { get; set; }
 }
 
 public sealed class ModuleInfo

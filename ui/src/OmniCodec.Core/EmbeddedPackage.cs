@@ -27,7 +27,7 @@ public static class EmbeddedPackage
     /// <summary>Upper bound of the uncompressed package (a zip bomb must not fill the disk).</summary>
     public const long MaxTotalBytes = 2L << 30;
 
-    private static readonly string[] AllowedRoots = ["tools/", "modules/"];
+    private static readonly string[] AllowedRoots = ["tools/", "modules/", "icons/"];
 
     /// <summary>The manifest embedded in <paramref name="assembly"/>, or null when the app was built without a
     /// package (development builds).</summary>
@@ -115,7 +115,7 @@ public static class EmbeddedPackage
         }
     }
 
-    /// <summary>Relative path with forward slashes, under tools/ or modules/, no "." or ".." segment, no drive,
+    /// <summary>Relative path with forward slashes, under tools/, modules/ or icons/, no "." or ".." segment, no drive,
     /// no stream name.</summary>
     internal static void CheckEntryName(string name)
     {

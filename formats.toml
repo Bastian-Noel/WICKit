@@ -31,6 +31,10 @@
 #   requires_external  WIC decoders: components installed separately that the decoder needs, all of
 #               them (known: "ghostscript", see core/external_tools.h). Without them the format is
 #               neither selected nor registered, and `omnicodec doctor` says why.
+#   icon        logo of the format in the icon pack (assets/icons/ico/<icon>.ico, docs/WINDOWS_INTEGRATION.md
+#               §6.4): applies to every extension of the format. Absent: no icon (video, and the formats
+#               Windows already draws: jpeg, png).
+#   icon_overrides  table extension -> icon for the extensions whose logo differs from `icon` (".psb" = "psb").
 #   lossless, animation, multiframe   WIC decoders: SupportLossless / SupportAnimation /
 #               SupportMultiframe registry values. Defaults: true, false, false.
 
@@ -110,6 +114,7 @@ container = "{D8153A05-F53C-4DEF-97BE-4973BA457589}"  # container format GUID (O
 extensions = [".tga", ".icb", ".vda", ".vst"]
 mime = ["image/x-tga"]
 kind = "picture"
+icon = "tga"
 default = true
 # No magic number: color map type (offset 1) + image type (offset 2) + pixel depth
 # (offset 16), other bytes masked. QueryCapability then validates the whole header.
@@ -139,6 +144,7 @@ container = "{DAC8A3EA-37CB-4142-A5E8-1EE5AD3EE014}"  # container format GUID (O
 extensions = [".pcx"]
 mime = ["image/vnd.zbrush.pcx", "image/x-pcx"]
 kind = "picture"
+icon = "pcx"
 default = true
 # Manufacturer 0x0A, version 0-7, encoding 0-1 (raw or RLE), bits per plane 0-15 (mask).
 patterns = [{ position = 0, pattern = "0A000000", mask = "FFF8FEF0" }]
@@ -152,6 +158,7 @@ container = "{3E648185-EC36-4E9D-BED0-2F1EC2D28E81}"  # container format GUID (O
 extensions = [".xpm"]
 mime = ["image/x-xpixmap"]
 kind = "picture"
+icon = "xpm"
 default = true
 patterns = [{ position = 0, pattern = "2F2A2058504D202A2F" }]  # "/* XPM */"
 
@@ -164,6 +171,7 @@ container = "{8C8FD8FD-1AF4-4F38-9F47-11F73469C792}"  # container format GUID (O
 extensions = [".pbm"]
 mime = ["image/x-portable-bitmap"]
 kind = "picture"
+icon = "pbm"
 default = true
 patterns = [{ position = 0, pattern = "5031" }, { position = 0, pattern = "5034" }]  # P1, P4
 
@@ -176,6 +184,7 @@ container = "{C7710608-5634-485D-B18D-F37691EC72E2}"  # container format GUID (O
 extensions = [".pgm"]
 mime = ["image/x-portable-graymap"]
 kind = "picture"
+icon = "pgm"
 default = true
 pixel_formats = ["bgra8", "rgba16"]
 patterns = [{ position = 0, pattern = "5032" }, { position = 0, pattern = "5035" }]  # P2, P5
@@ -189,6 +198,7 @@ container = "{B692E011-0FBD-4FF3-90C1-1A180D48F813}"  # container format GUID (O
 extensions = [".ppm", ".pnm"]
 mime = ["image/x-portable-pixmap", "image/x-portable-anymap"]
 kind = "picture"
+icon = "ppm"
 default = true
 pixel_formats = ["bgra8", "rgba16"]
 patterns = [{ position = 0, pattern = "5033" }, { position = 0, pattern = "5036" }]  # P3, P6
@@ -202,6 +212,7 @@ container = "{95E1645D-B882-4EBC-913E-3E150A9E009A}"  # container format GUID (O
 extensions = [".pam"]
 mime = ["image/x-portable-arbitrarymap"]
 kind = "picture"
+icon = "pam"
 default = true
 pixel_formats = ["bgra8", "rgba16"]
 patterns = [{ position = 0, pattern = "50370A" }]  # "P7\n"
@@ -219,6 +230,7 @@ container = "{12BCE55C-27A9-4C1F-ABD4-24194D2565E0}"  # container format GUID (O
 extensions = [".webp"]
 mime = ["image/webp"]
 kind = "picture"
+icon = "webp"
 default = true
 overlap = "Microsoft WebP Image Extension"
 patterns = [{ position = 0, pattern = "524946460000000057454250", mask = "FFFFFFFF00000000FFFFFFFF" }]
@@ -233,6 +245,7 @@ container = "{C9AF1F8D-39EB-4FD8-A320-593C42FABC8D}"  # container format GUID (O
 extensions = [".jxl"]
 mime = ["image/jxl"]
 kind = "picture"
+icon = "jxl"
 default = true
 overlap = "Microsoft JPEG XL Image Extension (recent Windows 11 builds)"
 patterns = [
@@ -251,6 +264,7 @@ container = "{D5C04C41-32B9-4470-9F70-78DEC3E687EB}"  # container format GUID (O
 extensions = [".flif"]
 mime = ["image/flif"]
 kind = "picture"
+icon = "flif"
 default = false
 # Not ticked by default: abandoned format (libflif 0.4 is the last release) and a fragile library (two defects
 # fixed by ports/libflif patches, docs/notes/web.md). Can still be ticked by hand.
@@ -271,6 +285,7 @@ container = "{A23393E2-D4A6-499A-BC7C-3B19023B6E2A}"  # container format GUID (O
 extensions = [".heic", ".hif"]
 mime = ["image/heic", "image/heic-sequence"]
 kind = "picture"
+icon = "heic"
 default = true
 overlap = "Microsoft HEIF Image Extension + HEVC Video Extensions"
 patterns = [
@@ -291,6 +306,7 @@ container = "{964FC671-4F8E-4B4E-A73C-A29BED8EA4E2}"  # container format GUID (O
 extensions = [".heif"]
 mime = ["image/heif", "image/heif-sequence"]
 kind = "picture"
+icon = "heif"
 default = true
 overlap = "Microsoft HEIF Image Extension"
 patterns = [
@@ -309,6 +325,7 @@ container = "{4FFE4565-2976-431A-B70A-CC76FFB9D0DE}"  # container format GUID (O
 extensions = [".avif"]
 mime = ["image/avif"]
 kind = "picture"
+icon = "avif"
 default = true
 overlap = "Microsoft AV1 Video Extension"
 patterns = [
@@ -326,6 +343,7 @@ container = "{214DD562-C792-4ACF-9E9C-29D22F7CBC24}"  # container format GUID (O
 extensions = [".bpg"]
 mime = ["image/bpg"]
 kind = "picture"
+icon = "bpg"
 default = true
 patterns = [{ position = 0, pattern = "425047FB" }]
 pixel_formats = ["bgra8", "rgba16"]
@@ -345,6 +363,7 @@ container = "{49AE617A-AF52-45A1-9334-2B87D38335E2}"  # container format GUID (O
 extensions = [".cr2", ".cr3", ".crw"]
 mime = ["image/x-canon-cr2", "image/x-canon-cr3", "image/x-canon-crw"]
 kind = "picture"
+icon = "raw"
 pixel_formats = ["rgba16"]           # 16-bit development (LibRaw output_bps 16)
 default = true
 overlap = "Microsoft Raw Image Extension"
@@ -363,6 +382,7 @@ container = "{32F1E54E-9709-471C-8228-E8156AF5EE32}"  # container format GUID (O
 extensions = [".nef", ".nrw"]
 mime = ["image/x-nikon-nef", "image/x-nikon-nrw"]
 kind = "picture"
+icon = "raw"
 pixel_formats = ["rgba16"]           # 16-bit development (LibRaw output_bps 16)
 default = true
 overlap = "Microsoft Raw Image Extension"
@@ -380,6 +400,7 @@ container = "{EB62EE01-B815-49C8-BE1F-C8AFFFBEA95B}"  # container format GUID (O
 extensions = [".arw", ".srf", ".sr2"]
 mime = ["image/x-sony-arw", "image/x-sony-srf", "image/x-sony-sr2"]
 kind = "picture"
+icon = "raw"
 pixel_formats = ["rgba16"]           # 16-bit development (LibRaw output_bps 16)
 default = true
 overlap = "Microsoft Raw Image Extension"
@@ -397,6 +418,7 @@ container = "{2259EC85-24AA-484C-B617-C1E82D4BF10C}"  # container format GUID (O
 extensions = [".orf"]
 mime = ["image/x-olympus-orf"]
 kind = "picture"
+icon = "raw"
 pixel_formats = ["rgba16"]           # 16-bit development (LibRaw output_bps 16)
 default = true
 overlap = "Microsoft Raw Image Extension"
@@ -415,6 +437,7 @@ container = "{9A5A419A-DB53-4B91-A5E4-6F0246A9A1B7}"  # container format GUID (O
 extensions = [".raf"]
 mime = ["image/x-fuji-raf"]
 kind = "picture"
+icon = "raw"
 pixel_formats = ["rgba16"]           # 16-bit development (LibRaw output_bps 16)
 default = true
 overlap = "Microsoft Raw Image Extension"
@@ -429,6 +452,7 @@ container = "{9EB6A9CB-9AB5-4B46-8AB6-6EDF76CF7B02}"  # container format GUID (O
 extensions = [".dng"]
 mime = ["image/x-adobe-dng"]
 kind = "picture"
+icon = "dng"
 pixel_formats = ["rgba16"]           # 16-bit development (LibRaw output_bps 16)
 default = true
 overlap = "DNG Decoder (built into Windows) and Microsoft Raw Image Extension"
@@ -449,6 +473,7 @@ container = "{2042B87B-630F-4420-9D94-C4F75F72D9EC}"  # container format GUID (O
 extensions = [".rw2", ".rwl"]
 mime = ["image/x-panasonic-rw2", "image/x-leica-rwl"]
 kind = "picture"
+icon = "raw"
 pixel_formats = ["rgba16"]           # 16-bit development (LibRaw output_bps 16)
 default = true
 overlap = "Microsoft Raw Image Extension"
@@ -463,6 +488,7 @@ container = "{D2879A4C-756B-40F5-A110-562823CE6217}"  # container format GUID (O
 extensions = [".pef"]
 mime = ["image/x-pentax-pef"]
 kind = "picture"
+icon = "raw"
 pixel_formats = ["rgba16"]           # 16-bit development (LibRaw output_bps 16)
 default = true
 overlap = "Microsoft Raw Image Extension"
@@ -480,6 +506,7 @@ container = "{CE2C3954-ABC9-4A3C-A840-5B0D0C07D73A}"  # container format GUID (O
 extensions = [".x3f"]
 mime = ["image/x-sigma-x3f"]
 kind = "picture"
+icon = "raw"
 pixel_formats = ["rgba16"]           # 16-bit development (LibRaw output_bps 16)
 # Not ticked by default: LibRaw's X3F reader (Foveon "x3f_tools", ported into LibRaw) is rarely used and less
 # tested than the rest; Windows' Raw Image Extension declares .x3f (DECISIONS 2026-12-12).
@@ -496,6 +523,7 @@ container = "{63EDC7FE-4514-437B-878A-CB804FC25DA1}"  # container format GUID (O
 extensions = [".srw", ".3fr", ".mef", ".mos", ".erf", ".kdc", ".dcr", ".iiq"]
 mime = ["image/x-dcraw"]
 kind = "picture"
+icon = "raw"
 pixel_formats = ["rgba16"]           # 16-bit development (LibRaw output_bps 16)
 default = true
 overlap = "Microsoft Raw Image Extension"
@@ -517,6 +545,7 @@ container = "{5446338D-55F8-478F-B316-DF12ED8BEDF5}"  # container format GUID (O
 extensions = [".exr"]
 mime = ["image/x-exr"]
 kind = "picture"
+icon = "exr"
 default = true
 patterns = [{ position = 0, pattern = "762F3101" }]
 pixel_formats = ["rgbahalf", "rgbafloat"]
@@ -530,6 +559,7 @@ container = "{FA373248-D289-4578-A978-4CE114B5AE7F}"  # container format GUID (O
 extensions = [".jp2", ".jpf", ".jpx"]
 mime = ["image/jp2", "image/jpx"]
 kind = "picture"
+icon = "jp2"
 default = true
 patterns = [{ position = 0, pattern = "0000000C6A5020200D0A870A" }]
 pixel_formats = ["bgra8", "rgba16"]
@@ -543,6 +573,7 @@ container = "{755B7287-92F6-4F40-94CE-A6E2F581DEB4}"  # container format GUID (O
 extensions = [".j2k", ".j2c", ".jpc", ".jhc"]
 mime = ["image/x-jp2-codestream"]
 kind = "picture"
+icon = "jp2"
 default = true
 patterns = [{ position = 0, pattern = "FF4FFF51" }]
 pixel_formats = ["bgra8", "rgba16"]
@@ -556,6 +587,7 @@ container = "{E8DD758D-2744-43F3-BF38-4945304AB0BB}"  # container format GUID (O
 extensions = [".dpx"]
 mime = ["image/x-dpx"]
 kind = "picture"
+icon = "dpx"
 default = true
 patterns = [{ position = 0, pattern = "53445058" }, { position = 0, pattern = "58504453" }]  # SDPX, XPDS
 pixel_formats = ["bgra8", "rgba16"]
@@ -569,6 +601,7 @@ container = "{3B819547-E414-4D55-99B2-198BD92CD42F}"  # container format GUID (O
 extensions = [".hdr", ".rgbe", ".pic"]
 mime = ["image/vnd.radiance"]
 kind = "picture"
+icon = "hdr"
 default = true
 patterns = [
   { position = 0, pattern = "233F52414449414E4345" },  # #?RADIANCE
@@ -589,6 +622,8 @@ container = "{6030F299-0D42-4530-86E1-DEFC5D96D2F6}"  # container format GUID (O
 extensions = [".psd", ".psb"]
 mime = ["image/vnd.adobe.photoshop"]
 kind = "picture"
+icon = "psd"
+icon_overrides = { ".psb" = "psb" }
 default = true
 patterns = [{ position = 0, pattern = "384250530001" }, { position = 0, pattern = "384250530002" }]
 pixel_formats = ["bgra8", "rgba16", "rgbafloat"]
@@ -602,6 +637,7 @@ container = "{318F5B8D-DC9B-49A1-837E-1BC80F78BCF9}"  # container format GUID (O
 extensions = [".xcf"]
 mime = ["image/x-xcf"]
 kind = "picture"
+icon = "xcf"
 default = true
 patterns = [{ position = 0, pattern = "67696D7020786366" }]  # "gimp xcf"
 pixel_formats = ["bgra8", "rgba16", "rgbahalf", "rgbafloat"]
@@ -615,6 +651,7 @@ container = "{30C24350-3AA2-4B60-8010-1C3A98DC1ED8}"  # container format GUID (O
 extensions = [".kra"]
 mime = ["application/x-krita"]
 kind = "picture"
+icon = "kra"
 default = true
 # ZIP whose first stored entry is "mimetype" containing "application/x-krita"
 patterns = [{ position = 30, text = "mimetypeapplication/x-krita" }]
@@ -629,6 +666,7 @@ container = "{71475AB2-1DFF-4655-A5D6-54DFDE917F3D}"  # container format GUID (O
 extensions = [".ora"]
 mime = ["image/openraster"]
 kind = "picture"
+icon = "ora"
 default = true
 # ZIP whose first stored entry is "mimetype" containing "image/openraster"
 patterns = [{ position = 30, text = "mimetypeimage/openraster" }]
@@ -647,6 +685,7 @@ container = "{67BAB00F-E814-4986-8DC8-2CB81225C09A}"  # container format GUID (O
 extensions = [".svg", ".svgz"]
 mime = ["image/svg+xml"]
 kind = "picture"
+icon = "svg"
 default = true
 # WIC offers a stream only to decoders with a matching pattern (docs/WINDOWS_REFERENCE.md): the
 # usual starts of an SVG document, and gzip for SVGZ. XML or gzip files that are not SVG are
@@ -670,6 +709,7 @@ container = "{DD549472-5D3E-466A-91A7-1160FA0C3F36}"  # container format GUID (O
 extensions = [".eps", ".epsf", ".epsi"]
 mime = ["application/postscript", "image/x-eps"]
 kind = "picture"
+icon = "eps"
 default = true
 # DOS EPS binary header, and plain EPS ("%!PS-Adobe-n.n EPSF-n.n"): QueryCapability accepts plain
 # PostScript only when its first line says EPSF (other PostScript documents are refused).
@@ -691,6 +731,7 @@ container = "{142857D6-6AA4-496B-A0FC-9E82BC8C9AE0}"  # container format GUID (O
 extensions = [".ai"]
 mime = ["application/illustrator"]
 kind = "picture"
+icon = "ai"
 default = true
 # PDF-compatible AI (Illustrator 9 and later) and PostScript AI (Illustrator 8 and earlier).
 # QueryCapability refuses PDF and PostScript documents not written by Illustrator.

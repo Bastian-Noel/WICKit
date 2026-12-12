@@ -41,7 +41,7 @@ permis ; en retirer ou en renommer un ne l'est pas.
       ]
     }
   ],
-  "icons": { "enabled": false }
+  "icons": { "enabled": false, "extensions": [], "dir": null }
 }
 ```
 
@@ -85,7 +85,8 @@ Précisions sur l'implémentation :
   que l'app ne fournit pas `--samples`.
 - Champs supplémentaires : `install_dir`, `root`, `wic_inventory` (énumération WIC réussie), par module `wic`,
   par extension `wic_choice_sample` (fichier utilisé, ou `null`).
-- `icons.enabled` vaut toujours `false` : le pack d'icônes (§6.4) n'est pas encore écrit.
+- `icons` (2026-12-12) : `enabled` vrai quand le pack d'icônes (WINDOWS_INTEGRATION §6.4) est enregistré ;
+  `extensions` : extensions qui ont une icône OmniCodec ; `dir` : dossier des `.ico` (`null` si non enregistré).
 
 ## `omnicodec doctor --json`
 
@@ -113,6 +114,13 @@ Chacune écrit :
 - `omnicodec install --modules web,heif --ext +.jxl,-.flif --json` (sélection ; sans `--ext` = sélection par
   défaut). `changed` : extensions ajoutées ou retirées. Champs en plus : `not_selected` (extensions laissées à un
   décodeur déjà présent), `warnings`, `dry_run` (avec `--dry-run`, qui n'exige pas l'élévation).
+- `omnicodec install --icons --json` : enregistre le pack d'icônes pour les extensions installées qui n'en ont
+  aucune (jamais de remplacement d'une icône existante), puis `SHChangeNotify`. Champ en plus : `icons` =
+  `{ "registered": [".psd", …], "skipped": [ { "ext": ".svg", "reason": "has_icon|associated|no_logo|missing_file",
+  "message": "texte français" } ] }`. Sans `--icons`, un pack déjà enregistré est seulement remis à jour
+  (modules ajoutés ou retirés). Erreur `icons_not_found` : pas de dossier `icons\` à côté de `modules\`.
+- `omnicodec uninstall --icons --json` : retire seulement le pack d'icônes (modules et runtime restent) et rétablit
+  les valeurs d'origine ; sans effet (`ok`) s'il n'est pas enregistré.
 - `omnicodec uninstall --modules web --json` / `omnicodec uninstall --all --json`. Sans `--modules` ni `--all` :
   tous les modules, le runtime reste. `--all` retire aussi l'entrée Applications et les fichiers du runtime.
   Champs en plus avec `--all` : `runtime_removed`, `files` (voir ci-dessous), `deleted_after_exit` (fichiers en

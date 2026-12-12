@@ -56,6 +56,11 @@ if (-not $haveWsb) {
     # guest script in the sandbox's session. Only the sandbox processes started by this script are stopped.
     $wsbFile = Join-Path $results 'app-install.wsb'
     Set-Content $wsbFile ($config -replace 'LOGON_COMMAND', "<LogonCommand><Command>$(ConvertTo-XmlText $guest)</Command></LogonCommand>") -Encoding UTF8
+    # A sandbox started while the previous one is still closing never runs its LogonCommand (seen twice on
+    # 2026-12-12, runs started a minute after the last one): wait for the old client to go, then a short grace.
+    $wait = (Get-Date).AddMinutes(3)
+    while ((Get-Process -Name 'WindowsSandbox*' -ErrorAction SilentlyContinue) -and (Get-Date) -lt $wait) { Start-Sleep -Seconds 2 }
+    Start-Sleep -Seconds 20
     $before = @(Get-Process -Name 'WindowsSandbox*' -ErrorAction SilentlyContinue | ForEach-Object Id)
     Write-Host 'starting Windows Sandbox (.wsb file)...'
     Start-Process $wsbFile | Out-Null

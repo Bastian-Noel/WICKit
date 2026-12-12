@@ -117,6 +117,12 @@ l'exe sert **seulement** à installer ou mettre à jour.
 | Exemples téléchargés par l'app | Fait (2026-12-12) : plus de sélecteur de fichier ; source = URL GitHub (constante vide tant que la release n'existe pas), sinon `exemples-<version>.zip` + `.sha256` à côté de l'exe puis dans un dossier `builds\app` au-dessus de l'exe ou du dossier de travail ; aucune source : bouton grisé et phrase explicative ; barre de progression ; vérifications de `Samples.cs` inchangées |
 | Signature de code | Non (décision de l'utilisateur, 2026-12-12) |
 
+**Icônes (2026-12-12).** Le paquet, l'exe unique (`icons/` dans l'archive embarquée) et le runtime contiennent un
+dossier `icons\` (un `.ico` par logo, voir `WINDOWS_INTEGRATION.md` §6.4), copié et listé dans `runtime.files` comme
+le reste, donc retiré par `uninstall --all`. Paramètres › « Icônes pour les fichiers » appelle `install --icons` /
+`uninstall --icons` (élévation comme toute écriture) ; la page Formats affiche le logo de chaque carte et de chaque
+format (`FormatLogos`, PNG dans `Assets\Logos`).
+
 ### 10.6 Exe unique : construction et fonctionnement (2026-12-12)
 
 **Modes (ajout du 2026-12-12).** Au premier lancement, quand aucun runtime n'est installé, l'app propose

@@ -10,3 +10,6 @@ target_compile_definitions(omnicodec PRIVATE OMNI_VERSION="${PROJECT_VERSION}")
 omni_target_defaults(omnicodec)
 
 install(TARGETS omnicodec RUNTIME DESTINATION tools)
+
+# Icon pack (docs/WINDOWS_INTEGRATION.md §6.4): the .ico files go to <package>\icons, copied by `runtime install`.
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/assets/icons/ico/ DESTINATION icons FILES_MATCHING PATTERN "*.ico")

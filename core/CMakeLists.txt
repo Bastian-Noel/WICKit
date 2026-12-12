@@ -4,6 +4,7 @@ add_library(omni_core STATIC
     src/embedded.cpp
     src/external_tools.cpp
     src/exif.cpp
+    src/icons.cpp
     src/image.cpp
     src/installer.cpp
     src/registration.cpp

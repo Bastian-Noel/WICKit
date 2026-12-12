@@ -56,15 +56,37 @@ Règles :
 
 ### 6.4 Pack d'icônes (décision du 2026-12-10)
 
-- Par extension : ProgID `OmniCodec.<ext>` avec `DefaultIcon` et `FriendlyTypeName`, ajouté à
-  `OpenWithProgids` de l'extension. Noms et emplacements des valeurs **à vérifier dans la doc Microsoft** (règle 9).
-- **Ne fournir l'icône que si Windows n'en affiche aucune** : test `AssocQueryStringW(ASSOCSTR_DEFAULTICON)`
-  dans la session de l'utilisateur. **Ne jamais remplacer une icône existante** (Adobe pour PSD/AI,
-  navigateur ou Inkscape pour SVG, lecteur vidéo associé…).
-- Réversible par le même modèle de sauvegarde que les autres clés (`install.json`).
-- Icônes par extension (pas selon le contenu) : une couleur par famille, nom du format en badge,
-  variantes par extension (`.svgz`, `.psb`…). Champs `icon_family`, `icon_label`, `icon_variant`
-  dans `formats.toml`, générées par `tools/gen_icons.py`.
+**État (2026-12-12) : réalisé.** Valeurs relevées dans la documentation Microsoft : `docs/WINDOWS_REFERENCE.md`, « Pack d'icônes ».
+
+- **Logos** : fournis par l'utilisateur (PNG RGBA dans `assets/icons/source/`, provenance dans `THIRD_PARTY_NOTICES.md`).
+  `tools/make-icons.py` produit un `.ico` par logo (`assets/icons/ico/<logo>.ico`, images 16, 20, 24, 32, 40, 48, 64
+  et 256 px, logo recadré et centré sur un carré transparent sans déformation, netteté retouchée en 16 à 48 px) ;
+  les `.ico` sont versionnés, la compilation n'a pas besoin de Python. jpeg et png n'ont pas d'icône (Windows
+  les gère). Remplace l'idée d'icônes générées (`tools/gen_icons.py`, abandonnée).
+- **Correspondance** : champ `icon` de chaque format de `formats.toml` (la famille : tous les RAW → `raw`, `.hif` →
+  `heic`, `.svgz` → `svg`, `.jpf/.jpx/.j2k…` → `jp2`, `.rgbe/.pic` → `hdr`, `.pnm` → `ppm`), `icon_overrides`
+  pour une extension qui a son propre logo (`.psb`). Les formats vidéo n'ont pas d'icône. Les `.ico` sont livrés dans
+  le dossier `icons\` du paquet et du runtime (choix motivé dans `docs/DECISIONS.md`).
+- **Enregistrement** (option explicite : `install --icons`, retrait `uninstall --icons`), par extension installée :
+  - `HKCR\OmniCodec.<ext>` (clé à nous, supprimée en entier) : `(Par défaut)` et `FriendlyTypeName` = « <EXT> image » ;
+    `DefaultIcon` = chemin complet du `.ico` ;
+  - `HKCR\.<ext>\OpenWithProgids` : valeur `OmniCodec.<ext>` (sauvegardée puis restaurée) ;
+  - `HKCR\.<ext>` `(Par défaut)` = `OmniCodec.<ext>` (sauvegardé puis restauré, comme les autres valeurs d'extension :
+    la restauration n'a lieu que si la valeur n'a pas changé entre-temps). C'est cette valeur qui donne l'icône.
+  - puis `SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL)`.
+- **Jamais remplacer une icône existante** : l'icône n'est fournie que si `AssocQueryStringW(ASSOCSTR_DEFAULTICON)`
+  échoue pour l'extension **et** que l'extension n'a aucune valeur par défaut (aucun programme associé). Dans une
+  racine de test (`--test-root`), la même recherche est faite à la main dans la racine de test (extension →
+  ProgID → `DefaultIcon`). Les extensions écartées sont listées dans `icons.skipped` du résultat (`has_icon` :
+  Windows affiche déjà une icône, par exemple Adobe pour PSD/AI ou un navigateur pour SVG ; `associated` :
+  associée à un programme sans icône, laissée telle quelle). Une extension qui a déjà notre icône la garde
+  sans nouvelle question (si un programme s'installe ensuite, sa valeur par défaut gagne et la restauration la laisse).
+- **Réversible** : `install.json` (`icons` : dossier, extensions, ProgID ; sauvegardes et clés créées sous le
+  propriétaire `@icons`). `uninstall` (tous les modules) et `uninstall --all` retirent aussi les icônes ;
+  `install`, `uninstall --modules` et `runtime install` remettent le pack à jour (extensions ajoutées ou retirées,
+  chemin des `.ico` suivant le runtime).
+- **Application** : logo de chaque format sur les cartes de la page Formats (PNG embarqués), réglage
+  « Icônes pour les fichiers » dans Paramètres (appelle `install --icons` / `uninstall --icons`).
 
 ---
 

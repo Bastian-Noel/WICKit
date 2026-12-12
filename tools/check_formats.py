@@ -198,6 +198,24 @@ def check(data: dict) -> list[str]:
             if fmt.get("kind") != "video":
                 errors.append(f"{where}: shell modules handle video formats only")
 
+    icon_dir = Path(__file__).resolve().parent.parent / "assets" / "icons" / "ico"
+    for fmt in formats:
+        where = f"format {fmt.get('id', '?')}"
+        icon = fmt.get("icon")
+        if icon is not None and not (isinstance(icon, str) and (icon_dir / f"{icon}.ico").is_file()):
+            errors.append(f"{where}: icon {icon!r} has no assets/icons/ico/{icon}.ico (run tools/make-icons.py)")
+        ov = fmt.get("icon_overrides", {})
+        if ov and icon is None:
+            errors.append(f"{where}: icon_overrides needs icon")
+        if not isinstance(ov, dict):
+            errors.append(f"{where}: icon_overrides must be a table")
+            continue
+        for e, i in ov.items():
+            if e not in fmt.get("extensions", []):
+                errors.append(f"{where}: icon_overrides: {e} is not an extension of the format")
+            if not (icon_dir / f"{i}.ico").is_file():
+                errors.append(f"{where}: icon_overrides: no assets/icons/ico/{i}.ico")
+
     used_modules = {f.get("module") for f in formats}
     for key in modules:
         if key not in used_modules:

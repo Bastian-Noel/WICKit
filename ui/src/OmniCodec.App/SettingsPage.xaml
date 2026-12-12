@@ -32,6 +32,19 @@
                 </StackPanel>
             </Border>
 
+            <!-- Icons -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Icônes pour les fichiers" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="Affiche un logo sur les fichiers des formats activés (PSD, RAW, HEIC, SVG…). Une icône que Windows ou un autre programme affiche déjà n'est jamais remplacée. Désactiver le réglage rétablit l'état d'origine." />
+                    <ToggleSwitch x:Name="IconsSwitch" OnContent="Activées" OffContent="Désactivées" Toggled="Icons_Toggled"
+                                  AutomationProperties.Name="Icônes pour les fichiers" />
+                    <TextBlock x:Name="IconsText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Border>
+
             <!-- Theme -->
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel Spacing="6">

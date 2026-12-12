@@ -54,3 +54,13 @@ Pour chaque extension du module :
 - [ ] Fichier dans un dossier OneDrive (fichier en ligne uniquement : pas de téléchargement forcé à l'affichage du dossier).
 - [ ] `omnicodec doctor` indique le décodeur choisi.
 - [ ] Désinstallation : plus de miniature, clés restaurées (associations d'origine de retour).
+
+## Pack d'icônes (Bac à sable, à faire une fois)
+
+- [ ] `omnicodec install --modules legacy --icons` : les `.tga` / `.pbm` / `.ppm` ont leur logo dans l'Explorateur (tailles Petites icônes à Très grandes icônes, thème clair et sombre), sans redémarrer l'Explorateur.
+- [ ] Une extension qui a déjà une icône (par exemple `.svg` avec un navigateur, `.psd` avec Photoshop) la garde ; elle figure dans `icons.skipped` (`has_icon`).
+- [ ] Une extension associée à un programme sans icône garde son association (`associated`).
+- [ ] Clic droit › Ouvrir avec : aucune entrée « OmniCodec.<ext> » inutilisable gênante ; double-clic sur un `.tga` : Windows propose le choix d'un programme comme avant.
+- [ ] `omnicodec uninstall --icons` : les icônes génériques reviennent ; `.tga` retrouve son état d'origine (`reg query HKCR\.tga`).
+- [ ] `runtime install` après `install --icons` : les icônes restent (chemin dans `C:\Program Files\OmniCodec\icons`) ; `uninstall --all` : aucune clé `OmniCodec.*` ne reste.
+- [ ] App : réglage Paramètres › Icônes pour les fichiers (une seule demande UAC), page Formats avec les logos.

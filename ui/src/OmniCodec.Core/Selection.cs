@@ -152,6 +152,10 @@ public sealed class FormatItem : Observable
     public ModuleItem Module { get; }
     public string Id { get; }
     public string Name { get; }
+    /// <summary>Logo of the format (Assets/Logos/&lt;name&gt;.png), null when it has none.</summary>
+    public string? LogoName => FormatLogos.For(Id);
+    public string? LogoUri => FormatLogos.Uri(LogoName);
+    public bool HasLogo => LogoName is not null;
     public bool Implemented { get; }
     public bool Available { get; }
     /// <summary>External components this format needs and that are missing.</summary>
@@ -204,6 +208,9 @@ public sealed class ModuleItem : Observable
     public bool Installed { get; }
     public IReadOnlyList<FormatItem> Formats { get; }
     public IEnumerable<ExtensionItem> Extensions => Formats.SelectMany(f => f.Extensions);
+
+    /// <summary>Distinct logos of the module's formats (at most <see cref="FormatLogos.CardMax"/>), for the card header.</summary>
+    public IReadOnlyList<string> LogoUris => FormatLogos.CardLogos(Formats.Select(f => f.Id)).Select(n => FormatLogos.Uri(n)!).ToList();
 
     /// <summary>The toggle can be used: something to install, or an installed module to remove.</summary>
     public bool CanToggle => Installed || (Present && Extensions.Any(e => e.Selectable));

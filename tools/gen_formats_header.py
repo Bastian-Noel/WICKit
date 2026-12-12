@@ -60,6 +60,12 @@ def generate(data: dict) -> str:
     w("// Same values as omni::PixelFormat (core/image.h).")
     w("enum class PixelFormat : uint8_t { Bgra8, Rgba16, RgbaHalf, RgbaFloat };")
     w("")
+    w("struct IconOverride")
+    w("{")
+    w("    std::wstring_view extension; // \".psb\"")
+    w("    std::wstring_view icon;      // icon name (assets/icons/ico/<icon>.ico)")
+    w("};")
+    w("")
     w("struct Format")
     w("{")
     w("    std::string_view id;")
@@ -88,6 +94,9 @@ def generate(data: dict) -> str:
     w("    // External components (not shipped with OmniCodec) the decoder needs, all of them; known names:")
     w("    // \"ghostscript\" (core/external_tools.h). Without them the format is neither selected nor registered.")
     w("    std::span<const std::wstring_view> requiresExternal;")
+    w("    // Logo of the icon pack for every extension of the format (empty: none), and the extensions whose logo differs.")
+    w("    std::wstring_view icon;")
+    w("    std::span<const IconOverride> iconOverrides;")
     w("};")
     w("")
     w("struct Module")
@@ -136,10 +145,15 @@ def generate(data: dict) -> str:
         if ext_req:
             w(f"inline constexpr std::wstring_view f_{fid}_ext_req[] = {{{', '.join(cpp_string(r, wide=True) for r in ext_req)}}};")
         ext_req_span = f"detail::f_{fid}_ext_req" if ext_req else "std::span<const std::wstring_view>{}"
+        overrides = fmt.get("icon_overrides", {})
+        if overrides:
+            ov = ", ".join(f"IconOverride{{{cpp_string(e, wide=True)}, {cpp_string(i, wide=True)}}}" for e, i in overrides.items())
+            w(f"inline constexpr IconOverride f_{fid}_icons[] = {{{ov}}};")
+        ov_span = f"detail::f_{fid}_icons" if overrides else "std::span<const IconOverride>{}"
         entries.append(
             f"    Format{{{cpp_string(fid)}, {cpp_string(fmt['name'], wide=True)}, {cpp_string(fmt['module'])}, "
             f"{'true' if is_wic else 'false'}, {clsid}, {container}, detail::f_{fid}_ext, detail::f_{fid}_mime, {patterns_span}, "
-            f"{kind}, {'true' if fmt['default'] else 'false'}, {pf_span}, {flags}, {cpp_string(fmt.get('overlap', ''), wide=True)}, {'true' if fmt.get('implemented', True) else 'false'}, {req_span}, {'true' if fmt.get('replace_windows', False) else 'false'}, {ext_req_span}}},"
+            f"{kind}, {'true' if fmt['default'] else 'false'}, {pf_span}, {flags}, {cpp_string(fmt.get('overlap', ''), wide=True)}, {'true' if fmt.get('implemented', True) else 'false'}, {req_span}, {'true' if fmt.get('replace_windows', False) else 'false'}, {ext_req_span}, {cpp_string(fmt.get('icon', ''), wide=True)}, {ov_span}}},"
         )
     w("} // namespace detail")
     w("")

@@ -9,6 +9,24 @@ $results = 'C:\OmniCodec\results'
 $log = Join-Path $results 'log.txt'
 $checks = [System.Collections.Generic.List[object]]::new()
 function Say([string]$m) { Add-Content -Path $log -Value "$(Get-Date -Format HH:mm:ss) $m" }
+# Diagnostic: what AssocQueryStringW(ASSOCSTR_DEFAULTICON) answers, with ASSOCF_NONE and ASSOCF_INIT_IGNOREUNKNOWN.
+Add-Type -Namespace Diag -Name Assoc -MemberDefinition @'
+[DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+public static extern int AssocQueryStringW(int flags, int str, string assoc, string extra, System.Text.StringBuilder outBuf, ref int size);
+'@
+function Write-IconDiag([string]$when) {
+    foreach ($e in '.tga', '.icb', '.xpm') {
+        foreach ($f in 0, 0x400) {
+            $sb = New-Object System.Text.StringBuilder 1024; $n = 1024
+            $hr = [Diag.Assoc]::AssocQueryStringW($f, 15, $e, $null, $sb, [ref]$n)
+            Say ("icondiag {0} {1} flags=0x{2:x} hr=0x{3:x8} icon='{4}'" -f $when, $e, $f, $hr, $sb.ToString())
+        }
+        $k = Get-Item "Registry::HKEY_CLASSES_ROOT\$e" -ErrorAction SilentlyContinue
+        if ($k) { Say ("icondiag {0} {1} HKCR default='{2}' perceived='{3}' subkeys={4}" -f $when, $e, $k.GetValue(''), $k.GetValue('PerceivedType'), (($k.GetSubKeyNames()) -join ',')) }
+        else { Say "icondiag $when $e no HKCR key" }
+    }
+}
+
 function Check([string]$name, [bool]$ok, [string]$detail = '') {
     $checks.Add([ordered]@{ name = $name; ok = $ok; detail = $detail })
     Say "$(if ($ok) { 'OK    ' } else { 'FAILED' }) $name $detail"
@@ -44,9 +62,11 @@ function Uninstall-All([string]$label) {
     Check "$label uninstall: runtime folder gone" (-not (Test-Path $pf))
     Check "$label uninstall: Apps entry gone" (-not (Test-Path $apps))
     Check "$label uninstall: no shortcut" (-not (Test-Path $lnk))
+    Check "$label uninstall: no OmniCodec ProgID left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\OmniCodec.tga'))
 }
 
 try {
+    Write-IconDiag 'fresh'
     # 1. Bad arguments: exit code 2, nothing installed.
     $code = Invoke-App @('--install', '--silent', '--frob') 60
     Check 'bad arguments: exit 2' ($code -eq 2) "exit=$code"
@@ -78,6 +98,21 @@ try {
     do { Start-Sleep -Milliseconds 500; $app.Refresh() } until ($app.MainWindowHandle -ne 0 -or $app.HasExited -or (Get-Date) -gt $deadline)
     Check 'installed app: window shown' ($app.MainWindowHandle -ne 0) "title=$($app.MainWindowTitle)"
     if (-not $app.HasExited) { $app.CloseMainWindow() | Out-Null; if (-not $app.WaitForExit(10000)) { $app.Kill() } }
+
+    Write-IconDiag 'after-install'
+    # 3b. Icon pack (WINDOWS_INTEGRATION 6.4): .tga has no icon on a fresh Windows, so ours is registered.
+    $cli = Join-Path $pf 'tools\omnicodec.exe'
+    $icons = & $cli install --icons --json 2>$null | Out-String
+    Set-Content (Join-Path $results 'icons-install.json') $icons
+    $iconsDoc = $null; try { $iconsDoc = $icons | ConvertFrom-Json } catch { }
+    Check 'icons: install --icons ok' ($iconsDoc -and $iconsDoc.ok) "$($iconsDoc.message)"
+    $progId = (Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\.tga' -ErrorAction SilentlyContinue).'(default)'
+    Check 'icons: .tga uses the OmniCodec ProgID' ($progId -eq 'OmniCodec.tga') "$progId"
+    $iconValue = (Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\OmniCodec.tga\DefaultIcon' -ErrorAction SilentlyContinue).'(default)'
+    $iconFile = if ($iconValue) { ($iconValue -split ',')[0].Trim('"') } else { '' }
+    Check 'icons: DefaultIcon points to a shipped .ico' ($iconFile -and (Test-Path $iconFile) -and $iconFile.StartsWith($pf)) "$iconValue"
+    $s = Get-Status
+    Check 'icons: status icons.enabled' ($s -and $s.icons.enabled) ''
 
     # 4. Running the downloaded exe again in silent Installer mode: idempotent.
     $code = Invoke-App @('--install', '--silent', '--modules', 'legacy')

@@ -80,6 +80,18 @@ struct RuntimeState
 // Owner recorded for the keys created for the runtime's Apps entry.
 inline constexpr std::string_view kRuntimeOwner = "@runtime";
 
+// Owner recorded in the backups and created keys of the icon pack (docs/WINDOWS_INTEGRATION.md §6.4).
+inline constexpr std::string_view kIconsOwner = "@icons";
+
+// Icon pack: one ProgID (an owned key) per extension, plus the extension values written for it (saved
+// in `backups` under kIconsOwner). Absent when the pack is not registered.
+struct IconsState
+{
+    std::wstring dir;                      // folder of the .ico files the ProgIDs point to
+    std::vector<std::wstring> extensions;  // extensions that got an icon
+    std::vector<OwnedKeyRef> ownedKeys;    // OmniCodec.<ext>
+};
+
 struct InstallState
 {
     std::wstring root; // reg::Root::id() the state applies to
@@ -87,6 +99,7 @@ struct InstallState
     std::vector<BackupEntry> backups;
     std::vector<CreatedKey> createdKeys;
     std::optional<RuntimeState> runtime; // absent: modules registered from a package folder
+    std::optional<IconsState> icons;     // absent: icon pack not registered
 
     [[nodiscard]] const ModuleState* module(std::string_view id) const noexcept;
 
@@ -140,10 +153,16 @@ class Installer
     // Deletes the Apps entry (and the parents created for it) and forgets the runtime. Files are
     // the caller's job. S_FALSE when no runtime is recorded.
     HRESULT removeRuntime() noexcept;
+    // Brings the icon pack to `plan` (module kIconsOwner, dllPath = the .ico folder, ownedKeys = ProgIDs,
+    // extensions = values to write): extensions it no longer has are restored, ProgIDs rewritten, new
+    // extensions written with backup. An empty plan removes the pack.
+    HRESULT applyIcons(const registration::ModulePlan& plan) noexcept;
+    // Undoes the icon pack. S_FALSE when it is not registered.
+    HRESULT removeIcons() noexcept;
     // Nothing left to undo: install.json can be deleted.
     [[nodiscard]] bool empty() const noexcept
     {
-        return m_state.modules.empty() && m_state.createdKeys.empty() && !m_state.runtime;
+        return m_state.modules.empty() && m_state.createdKeys.empty() && !m_state.runtime && !m_state.icons;
     }
 
     // Compares the registry with the state: missing owned keys, extension values changed by others.

@@ -53,6 +53,18 @@ public class ContractTests
     """;
 
     [Fact]
+    public void Status_icons_section_lists_the_extensions_that_got_an_icon()
+    {
+        var r = CliJson.ParseStatus("{\"schema\": 1, \"icons\": {\"enabled\": true, \"extensions\": [\".psd\", \".tga\"], \"dir\": \"C:\\\\Icons\"}}");
+        Assert.True(r.Success);
+        Assert.True(r.Value!.Icons.Enabled);
+        Assert.Equal([".psd", ".tga"], r.Value.Icons.Extensions);
+        Assert.Equal(@"C:\Icons", r.Value.Icons.Dir);
+        var old = CliJson.ParseStatus("{\"schema\": 1, \"icons\": {\"enabled\": false}}");
+        Assert.Empty(old.Value!.Icons.Extensions);
+    }
+
+    [Fact]
     public void Status_parses_contract_sample_and_ignores_extra_fields()
     {
         var r = CliJson.ParseStatus(SampleStatus);

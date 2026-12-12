@@ -24,6 +24,7 @@
 | LibRaw 0.22.3 — LibRaw LLC (inclut du code de dcraw, DCB/FBDD BSD-3-Clause, extraits du SDK DNG d'Adobe MIT) | CDDL-1.0 (double licence LGPL-2.1/CDDL, CDDL retenue) | Lié statiquement dans `img_raw.dll` (avec le lecteur X3F de Roland Karlsson, licence BSD, `ENABLE_X3FTOOLS`) ; COPYRIGHT et LICENSE.CDDL à joindre |
 | Little CMS (lcms2) — Marti Maria | MIT | Dépendance de LibRaw, liée dans `img_raw.dll` |
 | KImageFormats — KDE | LGPL-2.0-or-later | Lu seulement pour des cas limites (PSD, HDR) ; aucun code repris |
+| Logos des formats (`assets/icons/source`, `assets/icons/ico`, `ui/.../Assets/Logos`) | Fournis par l'utilisateur du projet pour OmniCodec ; licence de redistribution à confirmer par lui avant toute publication | Icônes des types de fichier et logos de la page Formats |
 | libavif — AOMedia | BSD-2-Clause | Seulement dans l'outil de test `make_heif_samples`, jamais distribué |
 | libaom — AOMedia | BSD-2-Clause | Seulement dans l'outil de test `make_heif_samples`, jamais distribué |
 

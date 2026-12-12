@@ -596,3 +596,12 @@ Décision :
 Alternatives écartées : correctif amont FLIF (projet archivé) ; garder `.x3f` dans `raw_other` (défaut coché) ; ne pas faire X3F.
 Conséquences : un nouveau port overlay à rebaser si la baseline vcpkg change ; le code X3F de LibRaw (BSD, Roland Karlsson)
 est lié dans `img_raw.dll` ; `THIRD_PARTY_NOTICES.md` à jour. Les `.x3f` ne sont décodés que si l'utilisateur coche X3F.
+
+## 2026-12-12 — Pack d'icônes : logos fournis, fichiers `.ico` dans `icons\`, option explicite
+Contexte : le jalon 3 prévoyait des icônes générées par script (§6.4). L'utilisateur a fourni 33 logos PNG (dont jpeg et png, non utilisés).
+Décision :
+- Logos importés dans `assets/icons/source/`, `tools/make-icons.py` produit les `.ico` multi-tailles (16 à 256) dans `assets/icons/ico/` ; les `.ico` sont versionnés (pas de Python à la compilation). Correspondance par le champ `icon` de `formats.toml` (+ `icon_overrides`), contrôlée par `check_formats.py`.
+- Livraison en fichiers `.ico` dans `icons\` (paquet, exe unique, runtime) plutôt qu'en ressources d'une `omnicodec_icons.dll` : pas de cible de compilation ni de ressources à générer, les `.ico` se remplacent sans recompiler (l'utilisateur peut changer un logo), une DLL de plus n'apporte rien (l'Explorateur charge aussi bien un `.ico` : `DefaultIcon` accepte un chemin de `.ico`). Contrepartie : un chemin de fichier dans le registre, mis à jour par `runtime install` ; l'icône disparaît si le dossier est supprimé à la main.
+- Enregistrement seulement sur demande (`install --icons`, réglage de l'app), jamais par défaut ; une icône n'est fournie que si Windows n'en affiche aucune et si l'extension n'a pas de programme associé ; état et sauvegardes dans `install.json` (`icons`, propriétaire `@icons`), restitution identique.
+Alternatives écartées : icônes générées par script (remplacées par les logos) ; DLL de ressources ; `SystemFileAssociations` (non documenté) ; remplacer l'association par défaut d'un programme sans icône (ce serait voler l'ouverture des fichiers).
+Conséquences : à vérifier dans le Bac à sable (voir `docs/MANUAL_TESTS.md`) : rendu réel dans l'Explorateur (tailles, thème sombre), `SHChangeNotify` sans redémarrage, cas d'une extension déjà associée.
