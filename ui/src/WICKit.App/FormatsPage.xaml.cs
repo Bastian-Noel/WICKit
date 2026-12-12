@@ -115,22 +115,22 @@ public sealed partial class FormatsPage : Page
     private void ApplyView(FormatsView view)
     {
         _settingView = true;
-        AvailableList.ItemTemplate = (DataTemplate)Resources[view == FormatsView.List ? "ModuleListTemplate" : "ModuleTemplate"];
-        ViewSelector.SelectedItem = view == FormatsView.List ? ListItem : CardsItem;
+        AvailableList.ItemTemplate = (DataTemplate)Resources[view == FormatsView.Compact ? "ModuleCompactTemplate" : "ModuleTemplate"];
+        ViewSelector.SelectedItem = view == FormatsView.Compact ? CompactItem : DetailedItem;
         _settingView = false;
     }
 
     private void ViewSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
         if (_settingView) return;
-        var view = ReferenceEquals(sender.SelectedItem, ListItem) ? FormatsView.List : FormatsView.Cards;
+        var view = ReferenceEquals(sender.SelectedItem, CompactItem) ? FormatsView.Compact : FormatsView.Detailed;
         if (view == _state.Settings.FormatsView) return;
         _state.Settings.FormatsView = view;
         _state.SaveSettings();
         // A new item template only applies to items generated afterwards: hand the same list over again.
         var items = AvailableList.ItemsSource;
         AvailableList.ItemsSource = null;
-        AvailableList.ItemTemplate = (DataTemplate)Resources[view == FormatsView.List ? "ModuleListTemplate" : "ModuleTemplate"];
+        AvailableList.ItemTemplate = (DataTemplate)Resources[view == FormatsView.Compact ? "ModuleCompactTemplate" : "ModuleTemplate"];
         AvailableList.ItemsSource = items;
     }
 

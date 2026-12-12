@@ -4,8 +4,8 @@ namespace WICKit.Core;
 
 public enum ThemeChoice { System, Light, Dark }
 
-/// <summary>Display of the Formats page.</summary>
-public enum FormatsView { Cards, List }
+/// <summary>Display of the Formats page: detailed rows (summary and extensions) or one dense line per family.</summary>
+public enum FormatsView { Detailed, Compact }
 
 /// <summary>User preferences, stored in %LOCALAPPDATA%\WICKit\app-settings.json (the app is portable and
 /// may run from a read-only folder).</summary>
@@ -70,8 +70,8 @@ public sealed class AppSettings
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    /// <summary>How the Formats page shows the file types: cards or one line per type (remembered).</summary>
-    public FormatsView FormatsView { get; set; } = FormatsView.Cards;
+    /// <summary>How the Formats page shows the families: detailed or compact (remembered).</summary>
+    public FormatsView FormatsView { get; set; } = FormatsView.Detailed;
 
     /// <summary>Icon pack choices made on the "Icônes et aperçu" page, kept while the pack is off:
     /// extensions left out, and whether the icon of programs is replaced too.</summary>

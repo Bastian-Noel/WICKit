@@ -186,10 +186,10 @@ public class FormatsViewAndIconsTests
         var path = Path.Combine(Path.GetTempPath(), "wickit-settings-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {
-            Assert.Equal(FormatsView.Cards, AppSettings.Load(path).FormatsView);
-            new AppSettings { FormatsView = FormatsView.List, IconsExcluded = [".tga"] }.Save(path);
+            Assert.Equal(FormatsView.Detailed, AppSettings.Load(path).FormatsView);
+            new AppSettings { FormatsView = FormatsView.Compact, IconsExcluded = [".tga"] }.Save(path);
             var back = AppSettings.Load(path);
-            Assert.Equal(FormatsView.List, back.FormatsView);
+            Assert.Equal(FormatsView.Compact, back.FormatsView);
             Assert.Equal([".tga"], back.IconsExcluded);
         }
         finally { File.Delete(path); }

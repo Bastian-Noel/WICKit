@@ -34,7 +34,16 @@ internal sealed class ExplorerHost : IDisposable
                        ?? throw new COMException("CLSID_ExplorerBrowser n'est pas enregistré.");
             browser = (IExplorerBrowser)Activator.CreateInstance(type)!;
             var settings = new FolderSettings { ViewMode = FvmThumbnail, Flags = FwfNone };
-            Check(browser.Initialize(_parent, ref bounds, ref settings), "Initialize");
+            // The XAML content of a WinUI 3 window is composed over every child window of the main window, so a
+            // child view stays invisible (the Preview page looked empty). The view lives in a borderless window owned
+            // by the main one, placed over the placeholder and kept in step by Reposition.
+            _clientBounds = bounds;
+            _host = CreateWindowEx(WsExToolWindow | WsExNoActivate, "Static", "", WsPopup | WsVisible | WsClipChildren,
+                0, 0, Math.Max(1, bounds.Width), Math.Max(1, bounds.Height), _parent, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            if (_host == IntPtr.Zero) throw new COMException("La fenêtre de la vue n'a pas pu être créée.", Marshal.GetHRForLastWin32Error());
+            Reposition();
+            var inner = new NativeRect(0, 0, Math.Max(1, bounds.Width), Math.Max(1, bounds.Height));
+            Check(browser.Initialize(_host, ref inner, ref settings), "Initialize");
             // No travel log; navigating again to the same folder reloads it (used by "Actualiser").
             Check(browser.SetOptions(EboAlwaysNavigate | EboNoTravelLog | EboNoBorder), "SetOptions");
             browser.SetEmptyText("Aucun fichier dans ce dossier.");
@@ -44,14 +53,17 @@ internal sealed class ExplorerHost : IDisposable
         catch (Exception e) when (e is COMException or InvalidCastException or InvalidOperationException or TypeLoadException)
         {
             ReleaseQuietly(browser, destroy: browser is not null);
+            DestroyHost();
             return e.Message;
         }
     }
 
     public void SetBounds(NativeRect bounds)
     {
-        _browser?.SetRect(IntPtr.Zero, bounds);
+        _clientBounds = bounds;
+        Reposition();
     }
+
 
     /// <summary>Navigates to a file-system folder. Returns an error text, or null.</summary>
     public string? Browse(string folder)
@@ -77,7 +89,48 @@ internal sealed class ExplorerHost : IDisposable
         var b = _browser;
         _browser = null;
         ReleaseQuietly(b, destroy: true);
+        DestroyHost();
     }
+
+    private IntPtr _host;
+    private NativeRect _clientBounds;
+
+    /// <summary>Puts the view window over the placeholder: converts the main window's client rectangle to screen
+    /// coordinates (the main window may have moved) and resizes the browser inside. Cheap when nothing changed.</summary>
+    public void Reposition()
+    {
+        if (_host == IntPtr.Zero) return;
+        var origin = new Point { X = _clientBounds.Left, Y = _clientBounds.Top };
+        if (!ClientToScreen(_parent, ref origin)) return;
+        int w = Math.Max(1, _clientBounds.Width), h = Math.Max(1, _clientBounds.Height);
+        if (GetWindowRect(_host, out var current) && current.Left == origin.X && current.Top == origin.Y
+            && current.Right - current.Left == w && current.Bottom - current.Top == h) return;
+        SetWindowPos(_host, IntPtr.Zero, origin.X, origin.Y, w, h, SwpNoActivate | SwpNoZOrder);
+        _browser?.SetRect(IntPtr.Zero, new NativeRect(0, 0, w, h));
+    }
+
+    private void DestroyHost()
+    {
+        var h = _host;
+        _host = IntPtr.Zero;
+        if (h != IntPtr.Zero) DestroyWindow(h);
+    }
+
+    private const uint WsPopup = 0x80000000, WsVisible = 0x10000000, WsClipChildren = 0x02000000;
+    private const uint WsExToolWindow = 0x80, WsExNoActivate = 0x08000000;
+    private const uint SwpNoZOrder = 0x4, SwpNoActivate = 0x10;
+
+    [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] private struct WinRect { public int Left, Top, Right, Bottom; }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateWindowEx(uint exStyle, string cls, string title, uint style, int x, int y, int w, int h,
+        IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool DestroyWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr hwnd, ref Point p);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out WinRect r);
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
     public void Dispose() => Destroy();
 

@@ -7,80 +7,53 @@
     NavigationCacheMode="Required">
 
     <Page.Resources>
-        <!-- The formats of a module and their extensions: shared by the card and the list view. -->
+        <!-- The formats of a module and their extensions: shared by the detailed and compact views. -->
         <DataTemplate x:Key="ModuleFormatsTemplate" x:DataType="core:ModuleItem">
-                <ItemsControl ItemsSource="{x:Bind Formats}" IsTabStop="False">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Spacing="14" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="core:FormatItem">
-                            <StackPanel Spacing="4" Visibility="{x:Bind IsVisible, Mode=OneWay}">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Image Source="{x:Bind LogoUri}" Width="24" Height="24" Visibility="{x:Bind HasLogo}"
-                                           AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
-                                    <ItemsControl ItemsSource="{x:Bind Badges}" ItemTemplateSelector="{StaticResource BadgeSelector}"
-                                                  IsTabStop="False" VerticalAlignment="Center">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <StackPanel Orientation="Horizontal" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                    </ItemsControl>
+            <!-- Responsive columns: as many 220 px columns as the width allows; one cell per extension, with its format name. -->
+            <ItemsRepeater ItemsSource="{x:Bind VisibleExtensions, Mode=OneWay}" Margin="0,4,0,8">
+                <ItemsRepeater.Layout>
+                    <UniformGridLayout MinItemWidth="220" MinColumnSpacing="12" MinRowSpacing="6" ItemsStretch="Fill" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="core:ExtensionItem">
+                        <Grid>
+                            <!-- Found by the search: soft accent background behind the whole entry. -->
+                            <Border CornerRadius="4" Visibility="{x:Bind IsHighlighted, Mode=OneWay}"
+                                    Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}"
+                                    BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" BorderThickness="1" />
+                            <StackPanel Padding="4,2">
+                                <StackPanel Orientation="Horizontal" Spacing="2">
+                                    <CheckBox Content="{x:Bind Ext}" MinWidth="0"
+                                              IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
+                                              IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
+                                              AutomationProperties.Name="{x:Bind AccessibleName}" />
+                                    <!-- Component this extension needs (Ghostscript for .eps, not for .svg): red missing, green present. -->
+                                    <FontIcon Glyph="&#xEA86;" FontSize="14" VerticalAlignment="Center"
+                                              Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                              Visibility="{x:Bind ShowComponentMissing}"
+                                              ToolTipService.ToolTip="{x:Bind ComponentTooltip}"
+                                              AutomationProperties.AccessibilityView="Content"
+                                              AutomationProperties.Name="{x:Bind ComponentTooltip}" />
+                                    <FontIcon Glyph="&#xEA86;" FontSize="14" VerticalAlignment="Center"
+                                              Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                              Visibility="{x:Bind ShowComponentOk}"
+                                              ToolTipService.ToolTip="{x:Bind ComponentTooltip}"
+                                              AutomationProperties.AccessibilityView="Content"
+                                              AutomationProperties.Name="{x:Bind ComponentTooltip}" />
                                 </StackPanel>
-                                <ItemsRepeater ItemsSource="{x:Bind Extensions}">
-                                    <ItemsRepeater.Layout>
-                                        <UniformGridLayout MinItemWidth="250" MinColumnSpacing="12" MinRowSpacing="2"
-                                                           ItemsStretch="Fill" />
-                                    </ItemsRepeater.Layout>
-                                    <ItemsRepeater.ItemTemplate>
-                                        <DataTemplate x:DataType="core:ExtensionItem">
-                                            <Grid Visibility="{x:Bind IsVisible, Mode=OneWay}">
-                                                <!-- Found by the search: soft accent background behind the whole entry. -->
-                                                <Border CornerRadius="4" Visibility="{x:Bind IsHighlighted, Mode=OneWay}"
-                                                        Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}"
-                                                        BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" BorderThickness="1" />
-                                                <StackPanel Padding="4,0">
-                                                    <Grid ColumnSpacing="2">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <CheckBox Content="{x:Bind Ext}" MinWidth="0"
-                                                                  IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
-                                                                  IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
-                                                                  AutomationProperties.Name="{x:Bind AccessibleName}" />
-                                                        <!-- Component this extension needs (Ghostscript for .eps, not for .svg): red missing, green present. -->
-                                                        <FontIcon Grid.Column="1" Glyph="&#xEA86;" FontSize="14" VerticalAlignment="Center"
-                                                                  Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                                                  Visibility="{x:Bind ShowComponentMissing}"
-                                                                  ToolTipService.ToolTip="{x:Bind ComponentTooltip}"
-                                                                  AutomationProperties.AccessibilityView="Content"
-                                                                  AutomationProperties.Name="{x:Bind ComponentTooltip}" />
-                                                        <FontIcon Grid.Column="1" Glyph="&#xEA86;" FontSize="14" VerticalAlignment="Center"
-                                                                  Foreground="{ThemeResource SystemFillColorSuccessBrush}"
-                                                                  Visibility="{x:Bind ShowComponentOk}"
-                                                                  ToolTipService.ToolTip="{x:Bind ComponentTooltip}"
-                                                                  AutomationProperties.AccessibilityView="Content"
-                                                                  AutomationProperties.Name="{x:Bind ComponentTooltip}" />
-                                                    </Grid>
-                                                    <ItemsControl ItemsSource="{x:Bind Badges, Mode=OneWay}" ItemTemplateSelector="{StaticResource BadgeSelector}"
-                                                                  IsTabStop="False" Margin="28,-4,0,4" Visibility="{x:Bind HasBadges, Mode=OneWay}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsRepeater.ItemTemplate>
-                                </ItemsRepeater>
+                                <TextBlock Text="{x:Bind FormatName}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis"
+                                           Margin="28,-6,0,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           ToolTipService.ToolTip="{x:Bind FormatName}" />
+                                <ItemsControl ItemsSource="{x:Bind Badges, Mode=OneWay}" ItemTemplateSelector="{StaticResource BadgeSelector}"
+                                              IsTabStop="False" Margin="28,0,0,2" Visibility="{x:Bind HasBadges, Mode=OneWay}" />
                             </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
         </DataTemplate>
 
-        <!-- Usable module: usage title, one sentence, extensions in small, state + switch on the right. -->
+        <!-- Detailed view: usage title, one sentence, extensions in small, state + switch on the right. -->
         <DataTemplate x:Key="ModuleTemplate" x:DataType="core:ModuleItem">
             <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                       Visibility="{x:Bind IsVisible, Mode=OneWay}"
@@ -144,8 +117,8 @@
             </Expander>
         </DataTemplate>
 
-        <!-- List view: one compact line per file type, unfolded by extension. -->
-        <DataTemplate x:Key="ModuleListTemplate" x:DataType="core:ModuleItem">
+        <!-- Compact view: one dense line per family, unfolded into the extension grid. -->
+        <DataTemplate x:Key="ModuleCompactTemplate" x:DataType="core:ModuleItem">
             <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                       Visibility="{x:Bind IsVisible, Mode=OneWay}"
                       IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}"
@@ -267,7 +240,7 @@
             <InfoBar x:Name="ResultBar" IsOpen="False" />
         </StackPanel>
 
-        <!-- Toolbar: the search box keeps at least 220 px; when the page is narrow the two secondary buttons keep only their icon (see Toolbar_SizeChanged). -->
+        <!-- Toolbar: every control is 32 px high. The search box keeps at least 220 px; when the page is narrow the two secondary buttons keep only their icon (see Toolbar_SizeChanged). -->
         <Grid Grid.Row="2" ColumnSpacing="8" SizeChanged="Toolbar_SizeChanged">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="2*" MinWidth="220" MaxWidth="360" />
@@ -279,20 +252,20 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <AutoSuggestBox x:Name="SearchBox" PlaceholderText="Rechercher un format…" QueryIcon="Find"
+            <AutoSuggestBox x:Name="SearchBox" Height="32" VerticalAlignment="Center" PlaceholderText="Rechercher un format…" QueryIcon="Find"
                             TextChanged="SearchBox_TextChanged" AutomationProperties.Name="Rechercher un format ou une extension" />
-            <Button x:Name="RecommendedButton" AutomationProperties.Name="Sélection recommandée" Grid.Column="1" Click="Recommended_Click"
+            <Button x:Name="RecommendedButton" Height="32" VerticalAlignment="Center" AutomationProperties.Name="Sélection recommandée" Grid.Column="1" Click="Recommended_Click"
                     ToolTipService.ToolTip="Sélection recommandée : active les types de fichiers conseillés dans chaque catégorie disponible">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xE734;" FontSize="14" />
                     <TextBlock x:Name="RecommendedLabel" Text="Recommandés" />
                 </StackPanel>
             </Button>
-            <Button x:Name="SelectAllButton" Grid.Column="2" AutomationProperties.Name="Tout sélectionner" Click="SelectAll_Click"
+            <Button x:Name="SelectAllButton" Height="32" VerticalAlignment="Center" Grid.Column="2" AutomationProperties.Name="Tout sélectionner" Click="SelectAll_Click"
                     ToolTipService.ToolTip="Tout sélectionner">
                 <FontIcon Glyph="&#xE73A;" FontSize="14" />
             </Button>
-            <Button x:Name="SelectNoneButton" Grid.Column="3" AutomationProperties.Name="Tout désélectionner" Click="SelectNone_Click"
+            <Button x:Name="SelectNoneButton" Height="32" VerticalAlignment="Center" Grid.Column="3" AutomationProperties.Name="Tout désélectionner" Click="SelectNone_Click"
                     ToolTipService.ToolTip="Tout désélectionner">
                 <FontIcon Glyph="&#xE739;" FontSize="14" />
             </Button>
@@ -301,17 +274,13 @@
                 <TextBlock x:Name="DiffText" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                            TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
-            <SelectorBar x:Name="ViewSelector" Grid.Column="6" SelectionChanged="ViewSelector_SelectionChanged"
+            <SelectorBar x:Name="ViewSelector" Grid.Column="6" VerticalAlignment="Center" SelectionChanged="ViewSelector_SelectionChanged"
                          AutomationProperties.Name="Affichage des formats">
-                <SelectorBarItem x:Name="CardsItem" Text="Cartes" AutomationProperties.Name="Affichage en cartes">
-                    <SelectorBarItem.Icon><FontIcon Glyph="&#xF0E2;" /></SelectorBarItem.Icon>
-                </SelectorBarItem>
-                <SelectorBarItem x:Name="ListItem" Text="Liste" AutomationProperties.Name="Affichage en liste">
-                    <SelectorBarItem.Icon><FontIcon Glyph="&#xE8FD;" /></SelectorBarItem.Icon>
-                </SelectorBarItem>
+                <SelectorBarItem x:Name="DetailedItem" Text="Détaillé" AutomationProperties.Name="Affichage détaillé" />
+                <SelectorBarItem x:Name="CompactItem" Text="Compact" AutomationProperties.Name="Affichage compact" />
             </SelectorBar>
-            <Button x:Name="ApplyButton" AutomationProperties.Name="Appliquer" Grid.Column="7" Style="{StaticResource AccentButtonStyle}" Click="Apply_Click"
-                    IsEnabled="False" AccessKey="A" MinWidth="120"
+            <Button x:Name="ApplyButton" Height="32" VerticalAlignment="Center" AutomationProperties.Name="Appliquer" Grid.Column="7" Style="{StaticResource AccentButtonStyle}" Click="Apply_Click"
+                    IsEnabled="False" AccessKey="A" MinWidth="120" Padding="12,0"
                     ToolTipService.ToolTip="Appliquer les changements (une seule demande d'autorisation administrateur)">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xE73E;" FontSize="14" />

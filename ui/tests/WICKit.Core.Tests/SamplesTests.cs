@@ -46,7 +46,7 @@ public sealed class SamplesTests : IDisposable
     public void Wrong_hash_installs_nothing()
     {
         var zip = Zip(("a.tga", "a"));
-        Assert.Throws<InvalidDataException>(() => _store.Install(zip, new string('0', 64)));
+        Assert.Throws<SamplesHashMismatchException>(() => _store.Install(zip, new string('0', 64)));
         Assert.False(Directory.Exists(_store.Folder));
     }
 
@@ -102,10 +102,12 @@ public sealed class SamplesTests : IDisposable
     }
 
     [Fact]
-    public async Task Download_is_off_while_constants_are_empty()
+    public void Download_points_at_the_github_release_with_a_valid_hash()
     {
-        Assert.False(SamplesStore.DownloadAvailable);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _store.DownloadAndInstallAsync());
+        Assert.Equal("https://github.com/Bastian-Noel/WICKit/releases/download/samples-1/wickit-samples-1.zip", SamplesStore.DownloadUrl);
+        Assert.EndsWith("/" + SamplesStore.PackName, SamplesStore.DownloadUrl);
+        Assert.Equal(64, SamplesStore.DownloadSha256.Length);
+        Assert.True(SamplesStore.DownloadAvailable);
     }
 
     [Fact]
@@ -147,7 +149,7 @@ public sealed class SamplesProgressTests : IDisposable
         using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
             using (var w = zip.CreateEntry("a.tga").Open()) w.Write(new byte[10]);
         var store = new SamplesStore(Path.Combine(_root, "Exemples"));
-        await Assert.ThrowsAsync<InvalidDataException>(() => store.InstallFromSourceAsync(new SamplesSource(zipPath, new string('0', 64), false)));
+        await Assert.ThrowsAsync<SamplesHashMismatchException>(() => store.InstallFromSourceAsync(new SamplesSource(zipPath, new string('0', 64), false)));
         Assert.False(Directory.Exists(store.Folder));
     }
 }

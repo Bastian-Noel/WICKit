@@ -11,10 +11,10 @@ namespace WICKit.App;
 /// (a Win32 window would otherwise stay on top of every other page).</summary>
 public sealed partial class PreviewPage : Page
 {
-    private readonly SamplesStore _samples = new();
+    private readonly AppState _state = AppState.Current;
+    private readonly SamplesController _samples;
     private string? _folder;   // the sample folder while installed; null = empty state, no native view
 
-    private readonly AppState _state = AppState.Current;
     private MainWindow? _window;
     private ExplorerHost? _host;
     private ExplorerHost.NativeRect _lastRect;
@@ -22,10 +22,14 @@ public sealed partial class PreviewPage : Page
     private bool _syncing;
     private bool _syncQueued;
     private XamlRoot? _root;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _follow;   // keeps the view window over the placeholder when the main window moves
 
     public PreviewPage()
     {
         InitializeComponent();
+        _samples = new SamplesController(new SamplesStore(),
+            () => SamplesSources.Locate(_state.AppVersion, _state.AppDirectory, Environment.CurrentDirectory));
+        _samples.Changed += (_, _) => DispatcherQueue.TryEnqueue(UpdateSamplesUi);
         LayoutUpdated += (_, _) => QueueSync();
         Unloaded += (_, _) => DestroyView();
     }
@@ -34,6 +38,8 @@ public sealed partial class PreviewPage : Page
     {
         _window = e.Parameter as MainWindow ?? _window;
         _active = true;
+        _follow ??= CreateFollowTimer();
+        _follow.Start();
         UpdateMode();
         _ = LoadIconsAsync();
         _root = XamlRoot;
@@ -44,6 +50,7 @@ public sealed partial class PreviewPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         _active = false;
+        _follow?.Stop();
         if (_root is not null) _root.Changed -= Root_Changed;
         _root = null;
         DestroyView();
@@ -52,15 +59,49 @@ public sealed partial class PreviewPage : Page
     /// <summary>Decides what the page shows: the view of the sample folder, or the empty state (no native view).</summary>
     private void UpdateMode()
     {
-        _folder = _samples.GetState().Installed ? _samples.Folder : null;
-        bool view = _folder is not null;
+        _samples.Refresh();
+        UpdateSamplesUi();
+    }
+
+    private void UpdateSamplesUi()
+    {
+        bool view = _samples.Phase == SamplesPhase.Installed;
+        _folder = view ? _samples.Store.Folder : null;
         EmptyPanel.Visibility = view ? Visibility.Collapsed : Visibility.Visible;
         Toolbar.Visibility = ViewHost.Visibility = view ? Visibility.Visible : Visibility.Collapsed;
         IntroText.Text = view
             ? "La vue ci-dessous est celle de l'Explorateur Windows : ce que vous y voyez est ce que Windows affiche réellement."
-            : "Installez un dossier d'exemples pour voir les miniatures de chaque format.";
-        if (!view) { DestroyView(); UpdateSource(); }
-        else QueueSync();
+            : "Installez des fichiers d'exemple (un par format) pour voir dans l'Explorateur les miniatures que Windows affiche.";
+        if (!view)
+        {
+            DestroyView();
+            var busy = _samples.IsBusy;
+            InstallButton.IsEnabled = _samples.CanInstall;
+            ProgressPanel.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+            InstallProgress.Value = _samples.Fraction;
+            ProgressText.Text = _samples.Phase == SamplesPhase.Downloading
+                ? $"Téléchargement depuis GitHub… {_samples.Fraction / SamplesStore.DownloadFraction:P0}"
+                : busy ? $"Installation… {_samples.Fraction:P0}" : "";
+            SourceText.Text = _samples.Source is null
+                ? "Les fichiers d'exemple ne sont pas disponibles : le téléchargement n'est pas configuré et aucun fichier " +
+                  $"{SamplesStore.PackName} (avec son empreinte .sha256) n'a été trouvé à côté de l'application."
+                : busy ? "" : $"Ils seront {_samples.Source.Describe()}.";
+            if (_samples.Error is { } error) ShowMessage(InfoBarSeverity.Error, "Installation impossible", error);
+            else if (MessageBar.Severity == InfoBarSeverity.Error && !busy) MessageBar.IsOpen = false;
+        }
+        else
+        {
+            if (_samples.Error is { } error) ShowMessage(InfoBarSeverity.Error, "Suppression impossible", error);
+            QueueSync();
+        }
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer CreateFollowTimer()
+    {
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(100);
+        timer.Tick += (_, _) => _host?.Reposition();
+        return timer;
     }
 
     private void Root_Changed(XamlRoot sender, XamlRootChangedEventArgs args) => QueueSync();
@@ -149,68 +190,20 @@ public sealed partial class PreviewPage : Page
         MessageBar.IsOpen = true;
     }
 
-    private SamplesSource? _source;
-
-    /// <summary>Looks for the pack (download address, else a zip next to the exe or in builds\app) and enables the
-    /// button, or explains why there is nothing to install.</summary>
-    private void UpdateSource()
-    {
-        _source = SamplesSources.Locate(_state.AppVersion, _state.AppDirectory, Environment.CurrentDirectory);
-        InstallButton.IsEnabled = _source is not null && !_installing;
-        SourceText.Text = _source is null
-            ? "Les fichiers d'exemple ne sont pas disponibles pour le moment : le téléchargement n'est pas encore en ligne et aucun fichier " +
-              $"{SamplesSources.ZipName(_state.AppVersion)} (avec son empreinte .sha256) n'a été trouvé à côté de l'application."
-            : $"Ils seront {_source.Describe()}.";
-    }
-
-    private bool _installing;
-
     private async void Install_Click(object sender, RoutedEventArgs e)
     {
-        if (_source is not { } source || _installing) return;
-        _installing = true;
-        InstallButton.IsEnabled = false;
-        ProgressPanel.Visibility = Visibility.Visible;
-        InstallProgress.Value = 0;
-        ProgressText.Text = source.IsRemote ? "Téléchargement…" : "Copie des exemples…";
-        var progress = new Progress<double>(f =>
-        {
-            InstallProgress.Value = f;
-            ProgressText.Text = (source.IsRemote && f < 0.7 ? "Téléchargement… " : "Installation… ") + $"{f:P0}";
-        });
-        try
-        {
-            await _samples.InstallFromSourceAsync(source, progress);
-            MessageBar.IsOpen = false;
-            _installing = false;
-            UpdateMode();
-            ShowMessage(InfoBarSeverity.Success, "Exemples installés", $"{_samples.GetState().FileCount} fichiers dans {_samples.Folder}");
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or HttpRequestException or TaskCanceledException)
-        {
-            ShowMessage(InfoBarSeverity.Error, "Installation impossible", ex.Message);
-        }
-        finally
-        {
-            _installing = false;
-            ProgressPanel.Visibility = Visibility.Collapsed;
-            UpdateSource();
-        }
+        if (!_samples.CanInstall) return;
+        MessageBar.IsOpen = false;
+        await _samples.InstallAsync();
+        if (_samples.Phase == SamplesPhase.Installed)
+            ShowMessage(InfoBarSeverity.Success, "Exemples installés", $"{_samples.FileCount} fichiers dans {_samples.Store.Folder}");
     }
 
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
         DestroyView();   // the view holds the folder open
-        try
-        {
-            _samples.Remove();
-            MessageBar.IsOpen = false;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            ShowMessage(InfoBarSeverity.Error, "Suppression impossible", ex.Message);
-        }
-        UpdateMode();
+        MessageBar.IsOpen = false;
+        _samples.Remove();
     }
 
     private void Refresh_Click(object sender, RoutedEventArgs e)

@@ -15,79 +15,73 @@
 
         <TextBlock Text="Icônes et aperçu" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
 
-        <!-- Icon pack options (moved here from Paramètres): chosen, then confirmed with one Apply (one administrator prompt). -->
-        <Expander x:Name="IconsExpander" Grid.Row="1" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                  AutomationProperties.Name="Icônes pour les fichiers">
-            <Expander.Header>
-                <StackPanel Padding="0,8" Spacing="2">
-                    <TextBlock Text="Icônes pour les fichiers" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock x:Name="IconsSummary" Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                </StackPanel>
-            </Expander.Header>
-            <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="10" Padding="0,0,12,8">
-                    <ToggleSwitch x:Name="IconsSwitch" OnContent="Activées" OffContent="Désactivées" Toggled="IconsOption_Changed"
-                                  AutomationProperties.Name="Icônes pour les fichiers" />
-                    <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               Text="Un logo s'affiche sur les fichiers des formats activés (PSD, RAW, HEIC, SVG…). Il n'apparaît que là où Windows n'affiche pas de miniature (vues Détails et Liste, petites icônes) et ne remplace jamais une miniature." />
-                    <RadioButtons x:Name="ModeChoice" Header="Quand un fichier a déjà une icône" SelectionChanged="IconsOption_Changed"
-                                  AutomationProperties.Name="Mode des icônes">
-                        <RadioButton Content="Seulement si le fichier n'a aucune icône" AutomationProperties.Name="Seulement si le fichier n'a aucune icône" />
-                        <RadioButton Content="Remplacer aussi l'icône des applications" AutomationProperties.Name="Remplacer aussi l'icône des applications" />
-                    </RadioButtons>
-                    <InfoBar x:Name="ReplaceWarning" IsOpen="False" IsClosable="False" Severity="Warning" IsTabStop="False"
-                             Message="Le logo WICKit prend la place de l'icône qu'un programme fournit déjà (Adobe pour les PSD, par exemple). Seule l'icône change : le programme qui ouvre les fichiers reste le même. Une icône définie pour un seul utilisateur, ou liée à un paquet Windows, ne peut pas être remplacée. Revenir au premier choix rétablit l'icône d'origine." />
-                    <Expander x:Name="ExtensionsExpander" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                              AutomationProperties.Name="Extensions concernées">
-                        <Expander.Header>
-                            <TextBlock x:Name="ExtensionsHeader" Style="{StaticResource BodyStrongTextBlockStyle}" Padding="0,8" />
-                        </Expander.Header>
-                        <StackPanel Spacing="8">
-                            <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       Text="Décochez les extensions pour lesquelles vous ne voulez pas d'icône WICKit." />
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Content="Tout cocher" Click="IconsAll_Click" AutomationProperties.Name="Cocher toutes les extensions" />
-                                <Button Content="Tout décocher" Click="IconsNone_Click" AutomationProperties.Name="Décocher toutes les extensions" />
-                            </StackPanel>
-                            <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto">
-                                <ItemsRepeater x:Name="IconExtensionList">
-                                    <ItemsRepeater.Layout>
-                                        <UniformGridLayout MinItemWidth="110" MinColumnSpacing="8" MinRowSpacing="0" ItemsStretch="Fill" />
-                                    </ItemsRepeater.Layout>
-                                    <ItemsRepeater.ItemTemplate>
-                                        <DataTemplate x:DataType="core:IconExtensionItem">
-                                            <CheckBox Content="{x:Bind Ext}" MinWidth="0" IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
-                                                      AutomationProperties.Name="{x:Bind AccessibleName}" />
-                                        </DataTemplate>
-                                    </ItemsRepeater.ItemTemplate>
-                                </ItemsRepeater>
-                            </ScrollViewer>
+        <!-- Section 1: logos of the formats on the files. Same level as the preview section (heading + content). Chosen, then
+             confirmed with one Apply (one administrator prompt). -->
+        <ScrollViewer Grid.Row="1" MaxHeight="400" VerticalScrollBarVisibility="Auto" IsTabStop="False">
+            <StackPanel Spacing="10" Padding="0,0,12,4">
+                <TextBlock Text="Icônes des fichiers" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock x:Name="IconsSummary" Style="{StaticResource BodyTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Text="Chaque type de fichier pris en charge (PSD, RAW, HEIC, SVG…) reçoit le logo de son propre format, jamais le logo de WICKit. Les miniatures gardent toujours la priorité : quand Windows peut afficher l'aperçu d'une image, c'est l'aperçu qui est montré, et le logo n'apparaît que là où il n'y a pas de miniature (vues Détails et Liste, petites icônes)." />
+                <ToggleSwitch x:Name="IconsSwitch" OnContent="Logos de format activés" OffContent="Logos de format désactivés" Toggled="IconsOption_Changed"
+                              AutomationProperties.Name="Logos de format sur les fichiers" />
+                <RadioButtons x:Name="ModeChoice" Header="Quand un programme fournit déjà une icône pour ces fichiers" SelectionChanged="IconsOption_Changed"
+                              AutomationProperties.Name="Mode des icônes">
+                    <RadioButton Content="Ne rien changer : le logo n'est ajouté que pour les fichiers qui n'ont aucune icône" AutomationProperties.Name="Ne rien changer" />
+                    <RadioButton Content="Remplacer aussi l'icône des autres applications par le logo du format" AutomationProperties.Name="Remplacer l'icône des autres applications" />
+                </RadioButtons>
+                <InfoBar x:Name="ReplaceWarning" IsOpen="False" IsClosable="False" Severity="Warning" IsTabStop="False"
+                         Message="Le logo du format prend la place de l'icône qu'un autre programme fournit déjà (Adobe pour les PSD, par exemple). Seule l'icône change : le programme qui ouvre les fichiers reste le même, et les miniatures ne sont pas touchées. Une icône définie pour un seul utilisateur, ou liée à un paquet Windows, ne peut pas être remplacée. Revenir au premier choix rétablit l'icône d'origine." />
+                <Expander x:Name="ExtensionsExpander" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          AutomationProperties.Name="Extensions concernées">
+                    <Expander.Header>
+                        <TextBlock x:Name="ExtensionsHeader" Style="{StaticResource BodyStrongTextBlockStyle}" Padding="0,8" />
+                    </Expander.Header>
+                    <StackPanel Spacing="8">
+                        <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Text="Décochez les extensions pour lesquelles vous ne voulez pas de logo de format." />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Tout cocher" Click="IconsAll_Click" AutomationProperties.Name="Cocher toutes les extensions" />
+                            <Button Content="Tout décocher" Click="IconsNone_Click" AutomationProperties.Name="Décocher toutes les extensions" />
                         </StackPanel>
-                    </Expander>
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Button x:Name="IconsApplyButton" Style="{StaticResource AccentButtonStyle}" Click="IconsApply_Click" IsEnabled="False"
-                                AutomationProperties.Name="Appliquer les icônes"
-                                ToolTipService.ToolTip="Appliquer (une seule demande d'autorisation administrateur)">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xE73E;" FontSize="14" />
-                                <TextBlock Text="Appliquer" />
-                            </StackPanel>
-                        </Button>
-                        <ProgressRing x:Name="IconsBusy" Width="20" Height="20" IsActive="False" AutomationProperties.Name="Opération en cours" />
-                        <TextBlock x:Name="IconsStatus" VerticalAlignment="Center" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
+                        <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto">
+                            <ItemsRepeater x:Name="IconExtensionList">
+                                <ItemsRepeater.Layout>
+                                    <UniformGridLayout MinItemWidth="110" MinColumnSpacing="8" MinRowSpacing="0" ItemsStretch="Fill" />
+                                </ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate x:DataType="core:IconExtensionItem">
+                                        <CheckBox Content="{x:Bind Ext}" MinWidth="0" IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
+                                                  AutomationProperties.Name="{x:Bind AccessibleName}" />
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                        </ScrollViewer>
                     </StackPanel>
+                </Expander>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Button x:Name="IconsApplyButton" Style="{StaticResource AccentButtonStyle}" Click="IconsApply_Click" IsEnabled="False"
+                            AutomationProperties.Name="Appliquer les icônes"
+                            ToolTipService.ToolTip="Appliquer (une seule demande d'autorisation administrateur)">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE73E;" FontSize="14" />
+                            <TextBlock Text="Appliquer" />
+                        </StackPanel>
+                    </Button>
+                    <ProgressRing x:Name="IconsBusy" Width="20" Height="20" IsActive="False" AutomationProperties.Name="Opération en cours" />
+                    <TextBlock x:Name="IconsStatus" VerticalAlignment="Center" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
-            </ScrollViewer>
-        </Expander>
+            </StackPanel>
+        </ScrollViewer>
 
         <StackPanel Grid.Row="2" Spacing="8">
             <TextBlock Text="Aperçu" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
             <TextBlock Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
-                       x:Name="IntroText" Text="Installez un dossier d'exemples pour voir les miniatures de chaque format." />
+                       x:Name="IntroText" Text="Installez des fichiers d'exemple (un par format) pour voir dans l'Explorateur les miniatures que Windows affiche." />
         <StackPanel x:Name="Toolbar" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
             <Button x:Name="RefreshButton" AutomationProperties.Name="Actualiser" Click="Refresh_Click">
                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -118,10 +112,10 @@
         <StackPanel x:Name="EmptyPanel" Grid.Row="4" Spacing="12" MaxWidth="560" HorizontalAlignment="Left" Margin="0,4,0,0">
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <Button x:Name="InstallButton" Style="{StaticResource AccentButtonStyle}" Click="Install_Click"
-                        AutomationProperties.Name="Installer les fichiers d'exemple">
+                        AutomationProperties.Name="Télécharger les fichiers d'exemple">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE896;" FontSize="14" />
-                        <TextBlock Text="Installer les fichiers d'exemple" />
+                        <TextBlock x:Name="InstallLabel" Text="Télécharger les fichiers d'exemple" />
                     </StackPanel>
                 </Button>
             </StackPanel>

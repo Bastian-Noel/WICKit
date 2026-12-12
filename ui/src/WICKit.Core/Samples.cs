@@ -3,6 +3,9 @@ using System.Security.Cryptography;
 
 namespace WICKit.Core;
 
+/// <summary>The zip is not the expected one (its SHA-256 differs): corrupted download or tampered file.</summary>
+public sealed class SamplesHashMismatchException(string message) : Exception(message);
+
 /// <summary>What is installed in the sample folder.</summary>
 public readonly record struct SamplesState(bool Installed, int FileCount);
 
@@ -12,12 +15,14 @@ public readonly record struct SamplesState(bool Installed, int FileCount);
 /// failed install leaves the previous samples untouched.</summary>
 public sealed class SamplesStore
 {
-    /// <summary>Download location and SHA-256 of the pack. Empty until a host is chosen: no download option then.</summary>
-    public const string DownloadUrl = "";
-    public const string DownloadSha256 = "";
+    /// <summary>Download location (GitHub release asset) and SHA-256 of the pack.</summary>
+    public const string PackName = "wickit-samples-1.zip";
+    public const string DownloadUrl = "https://github.com/Bastian-Noel/WICKit/releases/download/samples-1/" + PackName;
+    public const string DownloadSha256 = "5ca2f906b55e04a60a58b66814adb5ee794901748bfb5234892f79aed19a7eb6";
 
     /// <summary>Share of the progress bar given to the download (the rest is the extraction).</summary>
-    private const double DownloadShare = 0.7;
+    internal const double DownloadShare = 0.7;
+    public const double DownloadFraction = DownloadShare;
 
     public const string ManifestName = "manifest.json";
     public const int MaxEntries = 200;
@@ -74,8 +79,20 @@ public sealed class SamplesStore
     public async Task InstallFromSourceAsync(SamplesSource source, IProgress<double>? progress = null, HttpClient? client = null,
         CancellationToken ct = default)
     {
-        if (source.IsRemote) await DownloadAndInstallAsync(source.Location, source.Sha256, client, ct, progress);
-        else await Task.Run(() => InstallFromFile(source.Location, source.Sha256, progress), ct);
+        if (!source.IsRemote)
+        {
+            await Task.Run(() => InstallFromFile(source.Location, source.Sha256, progress), ct);
+            return;
+        }
+        try
+        {
+            await DownloadAndInstallAsync(source.Location, source.Sha256, client, ct, progress);
+        }
+        catch (Exception e) when (source.Fallback is not null && SamplesMessages.IsNetworkFailure(e))
+        {
+            // Development builds: a local zip stands in when the download is not reachable (offline, release not published).
+            await Task.Run(() => InstallFromFile(source.Fallback.Location, source.Fallback.Sha256, progress), ct);
+        }
     }
 
     /// <summary>Downloads the pack (HTTPS, constants above) and installs it. Throws InvalidOperationException when
@@ -135,7 +152,7 @@ public sealed class SamplesStore
             if (!IsSha256(expectedSha256)) throw new InvalidDataException("bad SHA-256 value");
             zip.Position = 0;
             if (!string.Equals(Convert.ToHexString(SHA256.HashData(zip)), expectedSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("SHA-256 of the zip differs from the expected one");
+                throw new SamplesHashMismatchException("SHA-256 of the zip differs from the expected one");
         }
         zip.Position = 0;
 

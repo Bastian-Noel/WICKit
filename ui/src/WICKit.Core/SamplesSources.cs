@@ -1,15 +1,17 @@
 namespace WICKit.Core;
 
 /// <summary>Where the sample pack comes from: a download (HTTPS) or a zip found on disk. The SHA-256 is always known.</summary>
-public sealed record SamplesSource(string Location, string Sha256, bool IsRemote)
+/// <param name="Fallback">Local zip used when the download cannot be reached (development), or null.</param>
+public sealed record SamplesSource(string Location, string Sha256, bool IsRemote, SamplesSource? Fallback = null)
 {
     /// <summary>French sentence for the UI.</summary>
     public string Describe() => IsRemote ? "téléchargés depuis GitHub" : $"pris dans {Path.GetDirectoryName(Location)}";
 }
 
-/// <summary>Finds the sample pack without asking the user anything (docs/INSTALLER.md §10.5): the download address
-/// when one is configured, else <c>exemples-&lt;version&gt;.zip</c> with its <c>.sha256</c> next to the exe, else in
-/// a <c>builds\app</c> folder above the exe or the working folder (development builds).</summary>
+/// <summary>Finds the sample pack without asking the user anything (docs/INSTALLER.md §10.5): the GitHub download
+/// by default, with as fallback (development) a local <c>wickit-samples-1.zip</c> or <c>exemples-&lt;version&gt;.zip</c>
+/// next to its <c>.sha256</c>, next to the exe or in a <c>builds\app</c> folder above the exe or the working folder.
+/// Without a download address the local zip is the source.</summary>
 public static class SamplesSources
 {
     public const string FileNameFormat = "exemples-{0}.zip";
@@ -20,19 +22,24 @@ public static class SamplesSources
     public static SamplesSource? Locate(string version, string appDirectory, string? workDirectory = null,
         string downloadUrl = SamplesStore.DownloadUrl, string downloadSha256 = SamplesStore.DownloadSha256)
     {
+        var local = LocateLocal(version, appDirectory, workDirectory);
         if (downloadUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && SamplesStore.IsSha256(downloadSha256))
-            return new SamplesSource(downloadUrl, downloadSha256, IsRemote: true);
+            return new SamplesSource(downloadUrl, downloadSha256, IsRemote: true, Fallback: local);
+        return local;
+    }
 
-        var name = ZipName(version);
+    private static SamplesSource? LocateLocal(string version, string appDirectory, string? workDirectory)
+    {
         foreach (var dir in CandidateFolders(appDirectory, workDirectory))
-        {
-            try
+            foreach (var name in new[] { SamplesStore.PackName, ZipName(version) })
             {
-                var zip = Path.Combine(dir, name);
-                if (File.Exists(zip) && ReadSha256(zip) is { } sha) return new SamplesSource(zip, sha, IsRemote: false);
+                try
+                {
+                    var zip = Path.Combine(dir, name);
+                    if (File.Exists(zip) && ReadSha256(zip) is { } sha) return new SamplesSource(zip, sha, IsRemote: false);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }
-        }
         return null;
     }
 

@@ -50,6 +50,9 @@ public sealed class ExtensionItem : Observable
     public FormatItem Format { get; }
     public string Ext { get; }
 
+    /// <summary>Name of the format the extension belongs to (shown under the extension in the grid).</summary>
+    public string FormatName => Format.Name;
+
     /// <summary>The external component this very extension needs (formats.toml requires_external), or null.</summary>
     public ComponentRequirement? Requirement => ComponentRequirement.Of([Format]);
 
@@ -128,7 +131,7 @@ public sealed class ExtensionItem : Observable
 
     private List<Badge> BuildBadges()
     {
-        var badges = new List<Badge>();
+        var badges = new List<Badge>(Format.Badges);
         if (IsDecodedByWICKit)
             badges.Add(new Badge("Géré par WICKit", BadgeKind.WICKit,
                 $"Windows utilise actuellement le décodeur « {WicChoice} » pour {Ext} : miniatures et ouverture dans Photos ou Paint."));
@@ -237,6 +240,12 @@ public sealed class ModuleItem : Observable
     public bool Installed { get; }
     public IReadOnlyList<FormatItem> Formats { get; }
     public IEnumerable<ExtensionItem> Extensions => Formats.SelectMany(f => f.Extensions);
+
+    /// <summary>The extensions the current search keeps, for the responsive grid of an expanded family (a hidden
+    /// item would still take a cell, so the grid is given only the visible ones).</summary>
+    public IReadOnlyList<ExtensionItem> VisibleExtensions => Extensions.Where(e => e.IsVisible).ToList();
+
+    internal void NotifyVisibleExtensionsChanged() => OnPropertyChanged(nameof(VisibleExtensions));
 
     /// <summary>Distinct logos of the module's formats (at most <see cref="FormatLogos.CardMax"/>), for the card header.</summary>
     public IReadOnlyList<string> LogoUris => FormatLogos.CardLogos(Formats.Select(f => f.Id)).Select(n => FormatLogos.Uri(n)!).ToList();
@@ -462,6 +471,7 @@ public sealed class SelectionModel
                 if (_expandedBeforeSearch is not null && _expandedBeforeSearch.TryGetValue(m.Id, out var was)) m.IsExpanded = was;
             }
             _expandedBeforeSearch = null;
+            foreach (var m in Modules) m.NotifyVisibleExtensionsChanged();
             return;
         }
 
@@ -488,6 +498,7 @@ public sealed class SelectionModel
             // the ones with a match are opened.
             m.IsVisible = moduleMatch || anyFormat;
             m.IsExpanded = m.IsVisible;
+            m.NotifyVisibleExtensionsChanged();
         }
     }
 
