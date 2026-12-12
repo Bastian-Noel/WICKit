@@ -98,6 +98,7 @@ Repli commun (cœur) : vignette JPEG de l'IFD1 EXIF, pivotée comme l'image prin
 
 ### Limites connues (legacy)
 
+- **Profondeur de couleur affichée** : les décodeurs legacy rendent du 32bppBGRA ; la colonne « Profondeur de couleur » de l'Explorateur indique donc 32 pour un TGA 24 bits (contrôle du Bac à sable aligné, 2026-12-12).
 - **XPM** : seuls 14 noms de couleurs X11 de base sont reconnus (`black`, `white`, `red`, `gray`…) ; un autre nom
   (`light goldenrod`…) fait échouer le décodage plutôt qu'afficher une mauvaise couleur. `grayN` est arrondi
   au plus proche : peut différer d'une unité de `rgb.txt` pour quelques N. Table X11 complète à ajouter.

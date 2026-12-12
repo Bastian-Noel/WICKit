@@ -174,7 +174,11 @@ Codes de sortie : 0 réussi, 1 échec, 2 arguments invalides ; résumé ajouté 
 
 Test : `tools\sandbox\test-app-install.ps1 -Exe <exe publié>` (paquet `release` obligatoire : un paquet `dev`
 dépend des DLL Debug de Visual C++, absentes d'un Windows neuf). Le script passe par un fichier `.wsb` avec
-`LogonCommand`, car l'app WinUI a besoin d'une session ouverte.
+`LogonCommand`, car l'app WinUI a besoin d'une session ouverte. Le Bac à sable n'accepte qu'une session à distance à la fois : un
+client arrêté de force la garde occupée plusieurs minutes, et le Bac à sable suivant affiche alors « too many sessions
+established to that server » sans exécuter son `LogonCommand`. Le script ferme donc ses Bacs à sable par `wsb stop`,
+attend qu'aucun autre ne soit ouvert, détecte le démarrage du script invité (fichier `started`) et relance une fois au
+bout de 3 minutes. Deux tests d'affilée passent ainsi sans attente (≈ 1 min 30 chacun, 2026-12-12).
 
 - **Construction** : `ui\tools\publish-app.ps1 -Package <BuildRoot>\release\package` met `tools\wickit.exe` et
   `modules\*` dans `package.zip`, écrit `package.json` (version de l'app, SHA-256 de chaque fichier), puis

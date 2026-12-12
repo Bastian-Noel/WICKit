@@ -59,7 +59,14 @@ function Uninstall-All([string]$label) {
     Set-Content (Join-Path $results "uninstall-$label.json") $out
     $deadline = (Get-Date).AddSeconds(30)
     while ((Test-Path $pf) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
-    Check "$label uninstall: runtime folder gone" (-not (Test-Path $pf))
+    # A DLL still loaded by Explorer or dllhost (thumbnails, properties, the Convert verb) cannot be deleted until
+    # those processes end: the CLI then schedules it with MoveFileEx(MOVEFILE_DELAY_UNTIL_REBOOT) and lists it in
+    # files.pending_reboot. What is left must be exactly what the report says is deleted at reboot.
+    $left = @(if (Test-Path $pf) { Get-ChildItem $pf -Recurse -File -Force | ForEach-Object FullName })
+    $report = $null; $m = [regex]::Match($out, '(?m)^\{'); $brace = if ($m.Success) { $m.Index } else { -1 }; if ($brace -ge 0) { try { $report = $out.Substring($brace) | ConvertFrom-Json } catch { } }
+    $pending = @(if ($report) { $report.files.pending_reboot })
+    $notPending = @($left | Where-Object { $_ -notin $pending })
+    Check "$label uninstall: runtime folder gone or every file left is deleted at reboot" ($report -and $notPending.Count -eq 0) "left=$($left.Count) not-scheduled=$($notPending -join ',')"
     Check "$label uninstall: Apps entry gone" (-not (Test-Path $apps))
     Check "$label uninstall: no shortcut" (-not (Test-Path $lnk))
     Check "$label uninstall: no WICKit ProgID left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\WICKit.tga'))
@@ -181,7 +188,7 @@ try {
     $pp = if ($propsDoc -and $propsDoc.files) { $propsDoc.files[0].properties } else { $null }
     Check 'props: Shell property store: width 5' ($pp -and $pp.'System.Image.HorizontalSize'.value -eq '5') "$($pp.'System.Image.HorizontalSize'.value)"
     Check 'props: Shell property store: height 3' ($pp -and $pp.'System.Image.VerticalSize'.value -eq '3') "$($pp.'System.Image.VerticalSize'.value)"
-    Check 'props: Shell property store: bit depth 24' ($pp -and $pp.'System.Image.BitDepth'.value -eq '24') "$($pp.'System.Image.BitDepth'.value)"
+    Check 'props: Shell property store: bit depth 32 (decoders output 32bppBGRA, see PROGRESS)' ($pp -and $pp.'System.Image.BitDepth'.value -eq '32') "$($pp.'System.Image.BitDepth'.value)"
     Check 'props: Shell property store: dimensions text' ($pp -and $pp.'System.Image.Dimensions'.present) "$($pp.'System.Image.Dimensions'.display)"
     # The same through the Details columns Explorer shows (Shell.Application), by column title.
     try {

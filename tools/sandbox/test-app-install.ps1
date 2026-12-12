@@ -52,28 +52,51 @@ $guest = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\WICKit\scri
 $done = Join-Path $results 'done'
 
 if (-not $haveWsb) {
-    # No wsb CLI (it comes with the Store version of Windows Sandbox): a .wsb file whose LogonCommand runs the
-    # guest script in the sandbox's session. Only the sandbox processes started by this script are stopped.
+    # A .wsb file whose LogonCommand runs the guest script in the sandbox's signed-in session (WinUI needs one).
+    # The sandbox accepts one remote session at a time: a client killed with Stop-Process leaves that session
+    # held for several minutes, and the next sandbox then shows "too many sessions established to that server",
+    # never signs in and never runs its LogonCommand (seen on 2026-12-12). So: stop sandboxes with `wsb stop`
+    # (the wsb CLI comes with the Store version of Windows Sandbox), never kill a client that is still connected,
+    # and start again once if the guest has not started within 3 minutes.
+    $wsbCli = [bool](Get-Command wsb -ErrorAction SilentlyContinue)
+    function Get-SandboxIds { if ($wsbCli) { @((wsb list --raw | Out-String | ConvertFrom-Json).WindowsSandboxEnvironments | ForEach-Object { [string]$_.Id }) } else { @() } }
     $wsbFile = Join-Path $results 'app-install.wsb'
-    Set-Content $wsbFile ($config -replace 'LOGON_COMMAND', "<LogonCommand><Command>$(ConvertTo-XmlText $guest)</Command></LogonCommand>") -Encoding UTF8
-    # A sandbox started while the previous one is still closing never runs its LogonCommand (seen twice on
-    # 2026-12-12, runs started a minute after the last one): wait for the old client to go, then a short grace.
-    $wait = (Get-Date).AddMinutes(3)
-    while ((Get-Process -Name 'WindowsSandbox*' -ErrorAction SilentlyContinue) -and (Get-Date) -lt $wait) { Start-Sleep -Seconds 2 }
-    Start-Sleep -Seconds 20
-    $before = @(Get-Process -Name 'WindowsSandbox*' -ErrorAction SilentlyContinue | ForEach-Object Id)
-    Write-Host 'starting Windows Sandbox (.wsb file)...'
-    Start-Process $wsbFile | Out-Null
+    $started = Join-Path $results 'started'
+    $logon = "cmd.exe /c echo started > C:\WICKit\results\started & $guest"
+    Set-Content $wsbFile ($config -replace 'LOGON_COMMAND', "<LogonCommand><Command>$(ConvertTo-XmlText $logon)</Command></LogonCommand>") -Encoding UTF8
+    $wait = (Get-Date).AddMinutes(5)
+    while ((@(Get-SandboxIds).Count -gt 0 -or (Get-Process -Name 'WindowsSandboxRemoteSession' -ErrorAction SilentlyContinue)) -and (Get-Date) -lt $wait) { Start-Sleep -Seconds 3 }
+    if (@(Get-SandboxIds).Count -gt 0 -or (Get-Process -Name 'WindowsSandboxRemoteSession' -ErrorAction SilentlyContinue)) {
+        throw 'another Windows Sandbox is still open: close it (or wait for it to end), then run this test again'
+    }
+    $before = @(Get-SandboxIds)
+    $beforePids = @(Get-Process -Name 'WindowsSandbox*' -ErrorAction SilentlyContinue | ForEach-Object Id)
+    function Stop-OurSandboxes {
+        foreach ($id in @(Get-SandboxIds | Where-Object { $_ -notin $before })) { wsb stop --id $id *> $null }
+        if (-not $wsbCli) {
+            Get-Process -Name 'WindowsSandbox*' -ErrorAction SilentlyContinue | Where-Object { $_.Id -notin $beforePids } |
+                Stop-Process -Force -ErrorAction SilentlyContinue
+        }
+        $gone = (Get-Date).AddSeconds(60)
+        while ((Get-Process -Name 'WindowsSandboxRemoteSession' -ErrorAction SilentlyContinue) -and (Get-Date) -lt $gone) { Start-Sleep -Seconds 2 }
+    }
     try {
+        for ($attempt = 1; $attempt -le 2; $attempt++) {
+            Write-Host "starting Windows Sandbox (.wsb file), attempt $attempt..."
+            Start-Process $wsbFile | Out-Null
+            $deadline = (Get-Date).AddMinutes(3)
+            while (-not (Test-Path $started) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 3 }
+            if (Test-Path $started) { break }
+            Write-Host 'the guest script did not start (no signed-in session): stopping this sandbox'
+            Stop-OurSandboxes
+        }
+        if (-not (Test-Path $started)) { throw "the sandbox never ran its logon command (see $results)" }
         $deadline = (Get-Date).AddSeconds($TimeoutSeconds + 240)
         while (-not (Test-Path $done) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 3 }
         if (-not (Test-Path $done)) { throw "guest script did not finish in time (see $results)" }
     }
     finally {
-        if (-not $KeepOpen) {
-            Get-Process -Name 'WindowsSandbox*' -ErrorAction SilentlyContinue | Where-Object { $_.Id -notin $before } |
-                Stop-Process -Force -ErrorAction SilentlyContinue
-        }
+        if (-not $KeepOpen) { Stop-OurSandboxes }
     }
 }
 else {
