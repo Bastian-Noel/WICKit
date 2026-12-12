@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/branding/wickit-logo.png" alt="Logo de WICKit" width="160"></p>
+
 # WICKit
 
 [![Licence : GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue.svg)](LICENSE)
