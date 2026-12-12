@@ -149,6 +149,9 @@ public sealed record WelcomePlan(InstallMode Mode, bool EnableFormats)
         }
         if (Mode == InstallMode.Installer)
             lines.Add("Les décodeurs sont copiés dans le même dossier.");
+        if (Mode == InstallMode.Installer && EnableFormats)
+            lines.Add("WICKit est ajouté au menu « Ouvrir avec » de vos images : il les ouvre dans la Visionneuse de photos Windows. "
+                      + "Le programme par défaut ne change pas.");
         lines.Add(EnableFormats
             ? "Les formats recommandés (ceux que Windows n'ouvre pas déjà) sont activés pour vos photos et vidéos."
             : "Aucun format n'est activé : vous les choisirez dans la page Formats.");

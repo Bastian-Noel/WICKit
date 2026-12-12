@@ -70,6 +70,8 @@ function Uninstall-All([string]$label) {
     Check "$label uninstall: Apps entry gone" (-not (Test-Path $apps))
     Check "$label uninstall: no shortcut" (-not (Test-Path $lnk))
     Check "$label uninstall: no WICKit ProgID left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\WICKit.tga'))
+    Check "$label uninstall: no Open with ProgID left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\WICKit.Image'))
+    Check "$label uninstall: no Open with value left on .tga" (@((Get-Item 'Registry::HKEY_CLASSES_ROOT\.tga\OpenWithProgids' -ErrorAction SilentlyContinue).GetValueNames()) -notcontains 'WICKit.Image')
     Check "$label uninstall: no context menu verb left" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga\shell\WICKit.ConvertPng'))
     Check "$label uninstall: no details lists left on .tga" (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga') -or -not (Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.tga').FullDetails)
 }
@@ -98,6 +100,7 @@ try {
     Check 'first launch: nothing installed by the wizard screens' (-not (Test-Path $pf))
 
     # 2. Silent Installer mode.
+    $tgaDefaultBefore = (Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\.tga' -ErrorAction SilentlyContinue).'(default)'
     $code = Invoke-App @('--install', '--silent', '--modules', 'legacy')
     Check 'installer silent: exit 0' ($code -eq 0) "exit=$code"
     Check 'installer: app copied' (Test-Path (Join-Path $pf 'WICKit.exe'))
@@ -130,6 +133,53 @@ try {
     do { Start-Sleep -Milliseconds 500; $app.Refresh() } until ($app.MainWindowHandle -ne 0 -or $app.HasExited -or (Get-Date) -gt $deadline)
     Check 'installed app: window shown' ($app.MainWindowHandle -ne 0) "title=$($app.MainWindowTitle)"
     if (-not $app.HasExited) { $app.CloseMainWindow() | Out-Null; if (-not $app.WaitForExit(10000)) { $app.Kill() } }
+
+    # 3a. "Open with" (docs/WINDOWS_INTEGRATION.md 6.7): registered by default in Installer mode, on image extensions only,
+    # without touching the default program. The command is run the way Explorer runs it.
+    $progKey = 'Registry::HKEY_CLASSES_ROOT\WICKit.Image'
+    $owCmd = (Get-ItemProperty "$progKey\shell\open\command" -ErrorAction SilentlyContinue).'(default)'
+    Check 'open with: ProgID command runs the installed app with the file' ($owCmd -eq ('"' + (Join-Path $pf 'WICKit.exe') + '" "%1"')) "$owCmd"
+    $owIcon = (Get-ItemProperty "$progKey\DefaultIcon" -ErrorAction SilentlyContinue).'(default)'
+    Check 'open with: ProgID icon is the app' ($owIcon -eq ('"' + (Join-Path $pf 'WICKit.exe') + '",0')) "$owIcon"
+    foreach ($e in '.tga', '.icb', '.pcx', '.xpm') {
+        $names = @((Get-Item "Registry::HKEY_CLASSES_ROOT\$e\OpenWithProgids" -ErrorAction SilentlyContinue).GetValueNames())
+        Check "open with: $e lists WICKit.Image" ($names -contains 'WICKit.Image') ($names -join ',')
+    }
+    $tgaDefaultNow = (Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\.tga' -ErrorAction SilentlyContinue).'(default)'
+    Check 'open with: the default program of .tga did not change' ($tgaDefaultNow -eq $tgaDefaultBefore) "before='$tgaDefaultBefore' now='$tgaDefaultNow'"
+    Check 'open with: no UserChoice written for .tga' (-not (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.tga\UserChoice'))
+    $s = Get-Status
+    Check 'open with: status open_with enabled and available' ($s -and $s.open_with.enabled -and $s.open_with.available) "$($s.open_with.enabled)/$($s.open_with.available)"
+    $viewerDll = Join-Path $env:ProgramFiles 'Windows Photo Viewer\PhotoViewer.dll'
+    $bmpFile = Join-Path $env:TEMP 'open with sample.bmp'
+    $bw = 4; $bh = 3; $brow = ($bw * 3 + 3) -band (-bnot 3); $bpix = New-Object byte[] ($brow * $bh)
+    $bhdr = New-Object byte[] 54; $bhdr[0] = 66; $bhdr[1] = 77
+    [BitConverter]::GetBytes([int](54 + $bpix.Length)).CopyTo($bhdr, 2); [BitConverter]::GetBytes(54).CopyTo($bhdr, 10)
+    [BitConverter]::GetBytes(40).CopyTo($bhdr, 14); [BitConverter]::GetBytes($bw).CopyTo($bhdr, 18); [BitConverter]::GetBytes($bh).CopyTo($bhdr, 22)
+    $bhdr[26] = 1; $bhdr[28] = 24; [BitConverter]::GetBytes([int]$bpix.Length).CopyTo($bhdr, 34)
+    [IO.File]::WriteAllBytes($bmpFile, $bhdr + $bpix)
+    if ($owCmd) {
+        $beforeIds = @(Get-Process rundll32 -ErrorAction SilentlyContinue | ForEach-Object Id)
+        $owRun = Start-Process cmd.exe -ArgumentList '/c', "`"$($owCmd.Replace('%1', $bmpFile))`"" -PassThru -WindowStyle Hidden
+        Start-Sleep -Seconds 6
+        $viewer = @(Get-Process rundll32 -ErrorAction SilentlyContinue | Where-Object { $_.Id -notin $beforeIds })
+        $stuckApp = @(Get-Process WICKit -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $pf 'WICKit.exe') })
+        if (Test-Path $viewerDll) {
+            Check 'open with: the command starts the Photo Viewer (rundll32) and the app exits' ($viewer.Count -ge 1 -and $stuckApp.Count -eq 0) "rundll32=$($viewer.Count) app-left=$($stuckApp.Count)"
+        } else {
+            Check 'open with: viewer absent: the app stays up with its message window instead of failing silently' ($stuckApp.Count -ge 1) "app=$($stuckApp.Count) (PhotoViewer.dll absent)"
+        }
+        $viewer | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+        $stuckApp | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+    }
+    # uninstall --open-with / install --open-with: removed then back, the default program untouched.
+    $cliOw = Join-Path $pf 'tools\wickit.exe'
+    & $cliOw uninstall --open-with --json 2>$null | Out-Null
+    $namesAfter = @((Get-Item 'Registry::HKEY_CLASSES_ROOT\.tga\OpenWithProgids' -ErrorAction SilentlyContinue).GetValueNames())
+    Check 'open with: uninstall --open-with removes the ProgID and the values' (-not (Test-Path $progKey) -and $namesAfter -notcontains 'WICKit.Image')
+    Check 'open with: modules stay after uninstall --open-with' ((Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\.tga' -ErrorAction SilentlyContinue).'Content Type' -ne $null)
+    & $cliOw install --open-with --json 2>$null | Out-Null
+    Check 'open with: install --open-with puts it back' ((Test-Path $progKey) -and (@((Get-Item 'Registry::HKEY_CLASSES_ROOT\.tga\OpenWithProgids').GetValueNames()) -contains 'WICKit.Image'))
 
     Write-IconDiag 'after-install'
     # 3b. Icon pack (WINDOWS_INTEGRATION 6.4): .tga has no icon on a fresh Windows, so ours is registered.
@@ -260,6 +310,7 @@ try {
     Check 'portable: runtime installed' (Test-Path (Join-Path $pf 'tools\wickit.exe'))
     Check 'portable: app not copied' (-not (Test-Path (Join-Path $pf 'WICKit.exe')))
     Check 'portable: no shortcut' (-not (Test-Path $lnk))
+    Check 'portable: nothing added to Open with' (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\WICKit.Image'))
     $s = Get-Status
     Check 'portable: status mode' ($s -and $s.runtime.mode -eq 'portable') "$($s.runtime.mode)"
     Uninstall-All 'portable'

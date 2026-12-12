@@ -10,6 +10,12 @@ and [`docs/PROGRESS.md`](docs/PROGRESS.md).
 ## [Unreleased]
 
 ### Added
+- "Open with" entry (Installer mode): WICKit is listed in Explorer's "Open with" menu for every enabled image extension
+  (ProgID `WICKit.Image` + `OpenWithProgids` value, saved in `install.json` and removed on uninstall or when a format is turned
+  off; the default program is never changed; nothing in Portable mode). `wickit install --open-with` / `uninstall --open-with`,
+  `status.open_with`, a Settings checkbox (greyed out in Portable mode) and a line in the first-launch summary. `WICKit.exe <file>`
+  hands the image to the Windows Photo Viewer before WinUI starts (no window, fast), or offers to open the folder if the viewer
+  is missing.
 - Formats page: Cards / List display (remembered), "select all" and "select none" icon buttons next to "Recommended", the
   recommended selection pre-checked when nothing is activated yet, a puzzle piece (red when missing, green when present)
   for formats that need Ghostscript (EPS) on the card and on each extension concerned, and one administrator prompt

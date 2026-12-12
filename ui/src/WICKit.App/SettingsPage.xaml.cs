@@ -30,6 +30,36 @@ public sealed partial class SettingsPage : Page
         ShowCli();
         ShowAbout();
         ShowMenu();
+        ShowOpenWith();
+    }
+
+    private void ShowOpenWith()
+    {
+        var report = _state.LastStatus?.Report;
+        var ow = report?.OpenWith;
+        // Needs the app installed at a stable path: Installer mode (docs/WINDOWS_INTEGRATION.md §6.7).
+        var available = ow?.Available ?? false;
+        _loading = true;
+        OpenWithCheck.IsChecked = ow?.Enabled ?? false;
+        OpenWithCheck.IsEnabled = available && !_state.IsBusy;
+        _loading = false;
+        OpenWithText.Text = report is null ? ""
+            : !available ? "Disponible seulement en mode Installer : en mode Portable, WICKit peut être déplacé ou supprimé et l'entrée ne mènerait plus nulle part."
+            : ow!.Enabled ? $"{ow.Extensions.Count} type(s) d'image ont WICKit dans « Ouvrir avec »."
+            : "";
+    }
+
+    private async void OpenWith_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var enable = OpenWithCheck.IsChecked == true;
+        OpenWithCheck.IsEnabled = false;
+        OpenWithText.Text = enable ? "Ajout à « Ouvrir avec »…" : "Retrait de « Ouvrir avec »…";
+        var results = await _state.RunWriteAsync([enable ? CliCommands.OpenWithInstall : CliCommands.OpenWithRemove], null);
+        var (ok, _, text) = Messages.Summarize(results);
+        await _state.RefreshStatusAsync();
+        ShowOpenWith();
+        if (!ok) OpenWithText.Text = text;
     }
 
     private void ShowMenu()

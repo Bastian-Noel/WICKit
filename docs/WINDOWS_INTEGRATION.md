@@ -155,6 +155,64 @@ Règles :
   code), HEIF et CR3 (boîtes ISO BMFF : ajouter `irot` déplace des offsets), RAF, CRW, ORF, RW2 (structure propre), et tout
   fichier sans entrée d'orientation (en ajouter une déplace des données). Pas de verbe de menu contextuel pour l'instant.
 
+### 6.7 Entrée « Ouvrir avec » et lancement de la Visionneuse de photos Windows (2026-12-12)
+
+**Constat.** L'app Photos de Windows 11 n'ouvre pas nos formats (sa liste d'extensions est figée par Microsoft) ; l'ancienne
+Visionneuse de photos Windows les ouvre par WIC. L'entrée « Ouvrir avec » de WICKit envoie donc le fichier à cette visionneuse.
+
+- **Clés écrites** (mode Installer seulement, option `install --open-with`, retrait `uninstall --open-with`, activée par
+  défaut à chaque `install` en mode Installer tant que l'utilisateur ne l'a pas retirée) :
+  - `HKCR\WICKit.Image` (clé à nous, supprimée en entier) : `(Par défaut)` = « Image (WICKit) » ;
+    `DefaultIcon` = `"<Program Files>\WICKit\WICKit.exe",0` ; `shell\open\command` = `"<…>\WICKit.exe" "%1"` ;
+  - `HKCR\.<ext>\OpenWithProgids` : valeur `WICKit.Image` (REG_SZ vide), pour chaque extension **d'image** activée
+    (formats `picture` de `formats.toml`, pas les vidéos). Valeur sauvegardée avant écriture et retirée à la désinstallation
+    comme toute valeur d'extension (si un autre programme l'a modifiée entre-temps, elle est laissée et signalée) ; les
+    clés `OpenWithProgids` créées par nous sont supprimées quand elles sont vides ;
+  - puis `SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL)`.
+- **Jamais** : `HKCR\.<ext>` (Par défaut) n'est pas écrit par cette entrée, `UserChoice` n'est ni lu pour écrire ni écrit :
+  le programme par défaut ne change pas. (Le pack d'icônes §6.4, lui, peut donner une valeur par défaut à une extension
+  que personne n'ouvre : c'est une option distincte.)
+- **Pourquoi `OpenWithProgids` et pas `Applications\WICKit.exe\SupportedTypes`** — relevé dans la documentation Microsoft :
+  - « How to Include an Application on the Open With Dialog Box »
+    (<https://learn.microsoft.com/en-us/windows/win32/shell/how-to-include-an-application-on-the-open-with-dialog-box>) :
+    ajouter son ProgID comme **nom de valeur** sous `HKCR\.ext\OpenWithProgids` (type REG_NONE ou REG_SZ, donnée = chaîne
+    vide) ; cette méthode « est préférée » à `OpenWithList` (réservée aux anciens programmes).
+  - « File Types and File Associations » (`fa-file-types`, <https://learn.microsoft.com/en-us/windows/win32/shell/fa-file-types>) :
+    les entrées de `OpenWithProgids` apparaissent dans le menu « Ouvrir avec » ; un programme qui n'est pas le programme par
+    défaut s'y ajoute par cette valeur ; `shell\open\command` du ProgID ; `HKEY_CLASSES_ROOT` est une vue fusionnée
+    (une clé par utilisateur va dans `HKCU\Software\Classes`) ; appeler `SHChangeNotify(SHCNE_ASSOCCHANGED)` après un
+    changement d'association.
+  - « Application Registration » (`app-registration`, <https://learn.microsoft.com/en-us/windows/win32/shell/app-registration>) :
+    `Applications\<exe>\SupportedTypes` sert à lister le programme dans le sous-menu « Ouvrir avec » pour des types que
+    le programme déclare ; elle n'est pas nécessaire en plus de `OpenWithProgids`, et ajouterait une seconde entrée
+    à nettoyer. Non écrite.
+  - « Programmatic Identifiers » (`fa-progids`) : `DefaultIcon` = nom de fichier complet avec indice de ressource.
+    `FriendlyTypeName`, que Microsoft demande sous forme de chaîne indirecte (`@fichier,-id`), n'est pas écrit : WICKit n'a pas de
+    ressource de chaîne ; la valeur `(Par défaut)`, dépréciée mais lue, porte le libellé. Le nom affiché dans « Ouvrir avec »
+    est la description du fichier de l'exe (`FileDescription`), repli documenté de `FriendlyAppName`.
+  - Le sens de `%1` n'est pas défini en toutes lettres par ces pages ; les exemples de Microsoft le mettent entre guillemets
+    (`"%SystemRoot%\system32\NOTEPAD.EXE" "%1"`), ce que nous faisons.
+- **Mode Portable : rien.** Le chemin de l'exe n'est pas stable (déplacé, supprimé) : `install --open-with` est refusé
+  (`open_with_portable`), un `install` normal n'écrit rien, et `status.open_with.available` est faux.
+- **Réversible** : `install.json` clé `openWith` (exe, extensions, clé du ProgID ; sauvegardes et clés créées sous le
+  propriétaire `@openwith`) ; `openWithOff` mémorise que l'utilisateur l'a retiré (pas réactivé par un `install` ou une
+  mise à jour). `uninstall` (dernier module), `uninstall --all` et `uninstall --open-with` retirent tout ; `install`,
+  `uninstall --modules` et `runtime install` mettent la liste à jour (extensions ajoutées ou retirées, chemin de l'app).
+  `status.open_with` : `enabled`, `available`, `turned_off`, `extensions`, `exe` ; `doctor` signale la clé absente.
+- **Lancement** : `WICKit.exe "<fichier>"` (premier argument qui n'est pas une option) n'initialise **pas** WinUI :
+  `Program.Main` (`DISABLE_XAML_GENERATED_MAIN`) appelle `PhotoViewerLauncher` (`WICKit.Core`), qui démarre
+  `%SystemRoot%\System32\rundll32.exe "%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll", ImageView_Fullscreen <chemin complet>`
+  (`ProcessStartInfo`, `UseShellExecute = false`, sans shell, chemin absolu même si Explorer en donne un relatif) puis quitte.
+  Le chemin suit sans guillemets : rundll32 passe le reste de la ligne tel quel et la visionneuse prend tout le reste (vérifié avec un
+  dossier et un fichier contenant des espaces). Si la visionneuse est absente ou ne démarre pas, une fenêtre simple propose
+  d'ouvrir le dossier du fichier (`explorer.exe /select,…`). Ce point d'entrée est isolé dans `Program.Main` et
+  `PhotoViewerLauncher` pour être remplacé plus tard par une visionneuse WICKit. `ImageView_Fullscreen` n'est pas documenté par
+  Microsoft : c'est la commande que Windows inscrit lui-même pour la Visionneuse de photos (relevé local).
+- **Limites** : l'entrée n'existe que pour les extensions activées dans WICKit ; la visionneuse ancienne ne montre qu'une image
+  (pas de défilement dans le dossier pour les formats qu'elle ne connaît pas) ; sous Windows 11, « Ouvrir avec » est dans
+  le menu complet (« Afficher d'autres options ») ; Windows peut masquer ou classer l'entrée selon l'historique d'usage de
+  l'utilisateur. L'apparence réelle dans l'Explorateur reste à observer (`docs/MANUAL_TESTS.md`).
+
 ---
 
 ## 7. Performance

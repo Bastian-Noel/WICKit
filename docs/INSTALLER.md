@@ -128,6 +128,17 @@ pack est désactivé. Paramètres garde le réglage « Menu Convertir en PNG / J
 `uninstall --icons` (élévation comme toute écriture) ; la page Formats affiche le logo de chaque carte et de chaque
 format (`FormatLogos`, PNG dans `Assets\Logos`).
 
+### 10.8 « Ouvrir avec » et ouverture d'une image (2026-12-12)
+
+En mode Installer, WICKit s'ajoute à « Ouvrir avec » de l'Explorateur pour chaque extension d'image activée (`install --open-with`,
+activé par défaut, `uninstall --open-with` pour le retirer ; clés et limites : `WINDOWS_INTEGRATION.md` §6.7). `WICKit.exe "<fichier>"`
+ouvre l'image dans la Visionneuse de photos Windows **avant** d'initialiser WinUI (aucune fenêtre WICKit, démarrage rapide) puis quitte ;
+si la visionneuse est absente, une fenêtre simple propose d'ouvrir le dossier. Paramètres : case « Ajouter WICKit à "Ouvrir avec" (ouvre
+l'image dans la Visionneuse de photos Windows) », grisée en mode Portable avec une phrase d'explication (le chemin de l'exe n'y est pas
+stable). L'assistant de premier lancement l'annonce dans le Résumé (mode Installer avec formats). Le Bac à sable contrôle les clés, la
+commande, l'absence de changement du programme par défaut, le lancement de la visionneuse et la désinstallation
+(`tools\sandbox\guest-app-install.ps1`). Les mises à jour de l'app (`runtime install --app`) remettent le chemin à jour.
+
 ### 10.7 Assistant de premier lancement, mise à jour, extensions du Store (2026-12-12)
 
 **Assistant.** Quand aucun runtime n'est installé et que l'assistant n'a pas été terminé (`app-settings.json`,
