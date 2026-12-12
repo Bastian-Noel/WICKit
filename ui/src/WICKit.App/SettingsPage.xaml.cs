@@ -39,7 +39,7 @@ public sealed partial class SettingsPage : Page
         MenuSwitch.IsOn = menu?.Enabled ?? false;
         MenuSwitch.IsEnabled = !_state.IsBusy && _state.LastStatus?.Report is not null;
         _loading = false;
-        MenuText.Text = menu is { Enabled: true } ? $"{menu.Extensions.Count} type(s) de fichier ont le menu de conversion." : "";
+        MenuText.Text = menu is { Enabled: true } ? Loc.Plural("Settings_MenuTypes", menu.Extensions.Count) : "";
     }
 
     private async void Menu_Toggled(object sender, RoutedEventArgs e)
@@ -47,7 +47,7 @@ public sealed partial class SettingsPage : Page
         if (_loading) return;
         var enable = MenuSwitch.IsOn;
         MenuSwitch.IsEnabled = false;
-        MenuText.Text = enable ? "Ajout du menu…" : "Retrait du menu…";
+        MenuText.Text = Loc.Get(enable ? "Settings_MenuAdding" : "Settings_MenuRemoving");
         var results = await _state.RunWriteAsync([enable ? CliCommands.MenuInstall : CliCommands.MenuRemove], null);
         var (ok, _, text) = Messages.Summarize(results);
         await _state.RefreshStatusAsync();
@@ -59,11 +59,11 @@ public sealed partial class SettingsPage : Page
     {
         var cli = _state.CliPath;
         DetectedText.Text = cli is not null
-            ? $"Utilisé : {cli}"
+            ? Loc.Format("Settings_Used", cli)
             : string.IsNullOrWhiteSpace(_state.Settings.CliPath)
-                ? "wickit.exe est introuvable aux emplacements habituels."
-                : "Le fichier choisi n'existe pas.";
-        SearchedText.Text = "Emplacements cherchés : " + string.Join(" ; ", CliLocator.Candidates(_state.AppDirectory));
+                ? Loc.Get("Settings_NotFound")
+                : Loc.Get("Settings_ChosenMissing");
+        SearchedText.Text = Loc.Format("Settings_Searched", string.Join(" ; ", CliLocator.Candidates(_state.AppDirectory)));
     }
 
     private void ShowAbout()
@@ -73,11 +73,11 @@ public sealed partial class SettingsPage : Page
         var plus = version.IndexOf('+');
         if (plus > 0) version = version[..plus];
         var s = _state.LastStatus?.Report;
-        var lines = new List<string> { $"WICKit (application) {version}" };
+        var lines = new List<string> { Loc.Format("Settings_AboutApp", version) };
         if (s is not null)
         {
             lines.Add($"wickit.exe {s.Version ?? "?"}");
-            lines.Add(s.Runtime.Installed ? $"Runtime {s.Runtime.Version ?? "?"} dans {s.Runtime.Path}" : "Runtime non installé");
+            lines.Add(s.Runtime.Installed ? Loc.Format("Settings_AboutRuntime", s.Runtime.Version ?? "?", s.Runtime.Path) : Loc.Get("Settings_AboutNoRuntime"));
         }
         AboutText.Text = string.Join("\n", lines);
     }
@@ -87,12 +87,12 @@ public sealed partial class SettingsPage : Page
         var path = Path.Combine(_state.AppDirectory, ThirdPartyNotices.FileName);
         if (!File.Exists(path))
         {
-            NoticesSummary.Text = $"{ThirdPartyNotices.FileName} est absent du dossier de l'application.";
+            NoticesSummary.Text = Loc.Format("Settings_NoticesMissing", ThirdPartyNotices.FileName);
             return;
         }
         var (entries, paragraphs) = ThirdPartyNotices.Parse(File.ReadAllText(path));
         NoticeList.ItemsSource = entries;
-        NoticesSummary.Text = $"{entries.Count} composants, d'après {ThirdPartyNotices.FileName}";
+        NoticesSummary.Text = Loc.Format("Settings_NoticesSummary", entries.Count, ThirdPartyNotices.FileName);
         NoticesFooter.Text = string.Join("\n", paragraphs);
     }
 
@@ -132,7 +132,7 @@ public sealed partial class SettingsPage : Page
         if (file is null) return;
         if (!string.Equals(Path.GetFileName(file.Path), CliLocator.ExeName, StringComparison.OrdinalIgnoreCase))
         {
-            DetectedText.Text = $"Choisissez un fichier nommé {CliLocator.ExeName}.";
+            DetectedText.Text = Loc.Format("Settings_ChooseNamed", CliLocator.ExeName);
             return;
         }
         SetCliPath(file.Path);

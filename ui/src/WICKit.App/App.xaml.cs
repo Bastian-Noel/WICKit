@@ -9,6 +9,7 @@ public partial class App : Application
 
     public App()
     {
+        AppLanguage.Startup();
         InitializeComponent();
         UnhandledException += (_, e) =>
         {
@@ -49,24 +50,24 @@ public partial class App : Application
         {
             var request = SilentRequest.Parse(args);
             var package = state.ExtractedPackage()
-                          ?? throw new InvalidOperationException(state.EmbeddedPackageError ?? "cet exe ne contient pas de paquet d'installation");
+                          ?? throw new InvalidOperationException(state.EmbeddedPackageError ?? "this exe holds no installation package");
             var results = await state.RunWriteAsync(request.Commands(package.Directory, Environment.ProcessPath!), null);
             foreach (var r in results)
-                log.Add($"{(r.Success ? "ok" : "ÉCHEC")} : {r.Report?.Message ?? r.Message}");
+                log.Add($"{(r.Success ? "ok" : "FAILED")}: {r.Report?.Message ?? r.Message}");
             code = results.Count == 2 && results.All(r => r.Success) ? SilentRequest.ExitOk : SilentRequest.ExitFailed;
         }
         catch (ArgumentException e)
         {
-            log.Add("arguments : " + e.Message);
-            log.Add("usage : WICKit.exe --install [--portable] --silent [--modules heif,web] [--ext +.jxl,-.flif]");
+            log.Add("arguments: " + e.Message);
+            log.Add("usage: WICKit.exe --install [--portable] --silent [--modules heif,web] [--ext +.jxl,-.flif]");
             code = SilentRequest.ExitBadArguments;
         }
         catch (Exception e)
         {
-            log.Add("échec : " + e.Message);
+            log.Add("failed: " + e.Message);
             code = SilentRequest.ExitFailed;
         }
-        log.Add("code de sortie : " + code);
+        log.Add("exit code: " + code);
         try { File.AppendAllLines(Path.Combine(Path.GetTempPath(), "WICKit-install.log"), log); } catch (IOException) { }
         state.Cleanup();
         Environment.Exit(code);

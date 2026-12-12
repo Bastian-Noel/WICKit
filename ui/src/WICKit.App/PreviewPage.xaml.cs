@@ -51,8 +51,8 @@ public sealed partial class PreviewPage : Page
         EmptyPanel.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
         Toolbar.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
         IntroText.Text = installed
-            ? "L'aperçu s'ouvre dans une fenêtre qui est la vue de l'Explorateur Windows : ce que vous y voyez est ce que Windows affiche réellement."
-            : "Installez des fichiers d'exemple (un par format) pour voir dans l'Explorateur les miniatures que Windows affiche.";
+            ? Loc.Get("Preview_IntroInstalled")
+            : Loc.Get("Preview_IntroEmpty");
         if (!installed)
         {
             _host?.Close();
@@ -61,16 +61,15 @@ public sealed partial class PreviewPage : Page
             ProgressPanel.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
             InstallProgress.Value = _samples.Fraction;
             ProgressText.Text = _samples.Phase == SamplesPhase.Downloading
-                ? $"Téléchargement depuis GitHub… {_samples.Fraction / SamplesStore.DownloadFraction:P0}"
-                : busy ? $"Installation… {_samples.Fraction:P0}" : "";
+                ? Loc.Format("Preview_Downloading", (_samples.Fraction / SamplesStore.DownloadFraction).ToString("P0"))
+                : busy ? Loc.Format("Preview_Installing", _samples.Fraction.ToString("P0")) : "";
             SourceText.Text = _samples.Source is null
-                ? "Les fichiers d'exemple ne sont pas disponibles : le téléchargement n'est pas configuré et aucun fichier " +
-                  $"{SamplesStore.PackName} (avec son empreinte .sha256) n'a été trouvé à côté de l'application."
-                : busy ? "" : $"Ils seront {_samples.Source.Describe()}.";
-            if (_samples.Error is { } error) ShowMessage(InfoBarSeverity.Error, "Installation impossible", error);
+                ? Loc.Format("Preview_NoSource", SamplesStore.PackName)
+                : busy ? "" : _samples.Source.Describe();
+            if (_samples.Error is { } error) ShowMessage(InfoBarSeverity.Error, Loc.Get("Preview_InstallFailed"), error);
             else if (MessageBar.Severity == InfoBarSeverity.Error && !busy) MessageBar.IsOpen = false;
         }
-        else if (_samples.Error is { } error) ShowMessage(InfoBarSeverity.Error, "Suppression impossible", error);
+        else if (_samples.Error is { } error) ShowMessage(InfoBarSeverity.Error, Loc.Get("Preview_RemoveFailed"), error);
     }
 
     private void ShowMessage(InfoBarSeverity severity, string title, string message)
@@ -87,7 +86,7 @@ public sealed partial class PreviewPage : Page
         if (_window is null || _samples.Phase != SamplesPhase.Installed) return;
         _host ??= new ExplorerHost(_window.Hwnd);
         var error = _host.Open(_samples.Store.Folder, IsDark);
-        if (error is not null) ShowMessage(InfoBarSeverity.Error, "Aperçu indisponible", error);
+        if (error is not null) ShowMessage(InfoBarSeverity.Error, Loc.Get("Preview_Unavailable"), error);
         else if (MessageBar.Severity == InfoBarSeverity.Error) MessageBar.IsOpen = false;
     }
 
@@ -100,7 +99,7 @@ public sealed partial class PreviewPage : Page
         await _samples.InstallAsync();
         if (_samples.Phase == SamplesPhase.Installed)
         {
-            ShowMessage(InfoBarSeverity.Success, "Exemples installés", $"{_samples.FileCount} fichiers dans {_samples.Store.Folder}");
+            ShowMessage(InfoBarSeverity.Success, Loc.Get("Preview_Installed"), Loc.Format("Preview_InstalledText", _samples.FileCount, _samples.Store.Folder));
             OpenPreview();
         }
     }
@@ -122,12 +121,12 @@ public sealed partial class PreviewPage : Page
         ClearCacheButton.IsEnabled = false;
         try
         {
-            var command = new CliCommand(["clear-cache", "--json"], true, "Cache des miniatures");
+            var command = new CliCommand(["clear-cache", "--json"], true, Loc.Get("Cmd_ClearCache"));
             var results = await _state.RunWriteAsync([command], null);
             var r = results.FirstOrDefault();
             if (r is { Success: true })
             {
-                ShowMessage(InfoBarSeverity.Success, "Cache des miniatures vidé", r.Report?.Message ?? Messages.Summarize(results).Text);
+                ShowMessage(InfoBarSeverity.Success, Loc.Get("Cache_Cleared"), Messages.CliText(r.Report?.Message, Messages.Summarize(results).Text));
                 if (_host is { IsOpen: true }) OpenPreview();
             }
             else
@@ -138,7 +137,7 @@ public sealed partial class PreviewPage : Page
         }
         catch (InvalidOperationException ex)
         {
-            ShowMessage(InfoBarSeverity.Warning, "Patientez", ex.Message);
+            ShowMessage(InfoBarSeverity.Warning, Loc.Get("Common_Wait"), ex.Message);
         }
         finally
         {

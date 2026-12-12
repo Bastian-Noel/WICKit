@@ -36,3 +36,20 @@ Source : Windows SDK 10.0.26100.0, `Include\10.0.26100.0\um\ShObjIdl.h` et `ShOb
 L'app s'appelle `WICKit.exe` ; `CliLocator` prenait `<dossier de l'app>\wickit.exe` (même fichier, Windows ignore la casse)
 pour la CLI, donc chaque lecture d'état relançait l'app. Corrigé dans `CliLocator.Locate` (paramètre `selfPath`, par défaut
 `Environment.ProcessPath`, jamais renvoyé) avec un test dans `RunnerTests.cs`.
+
+## Internationalisation (branche `feat/i18n`)
+
+Choix et raisons : `docs/DECISIONS.md` (« Application en six langues »).
+
+- Textes dans `ui/src/WICKit.Core/Resources/Strings*.resx` (en = référence neutre, fr, es, de, it, pt) ; accès par `Loc`
+  (Core) et `{local:Loc Key=…}` en XAML. Langue choisie une fois au démarrage (`AppLanguage.Startup`), changement
+  dans Paramètres → redémarrage de l'application.
+- Vérifié : l'exe publié en fichier unique contient les assemblages satellites (aucune DLL à côté de l'exe) et
+  affiche l'allemand / l'anglais selon le réglage (`WICKIT_APP_SETTINGS` avec `{"Language":"de"}`).
+- Ajouter une clé : l'ajouter dans les six fichiers (le test `LocalizationResourcesTests` échoue sinon).
+  Ajouter une langue : `Languages.Supported`, un `Strings.<code>.resx`, `SatelliteResourceLanguages` dans
+  `ui/Directory.Build.props`.
+- Captures : `docs/notes/i18n/{en,de}-{formats,settings,status}.png`.
+- Limites : les messages libres de la CLI (en français) ne s'affichent tels quels que si l'application est en
+  français ; `ui/tools/screenshots.ps1` suppose l'interface française ; l'assistant de bienvenue n'a pas de sélecteur
+  de langue (il suit Windows ou le réglage).

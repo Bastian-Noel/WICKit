@@ -22,13 +22,13 @@ public sealed class SdkRow : Observable
         var known = ModuleCatalog.ComponentName(info.Id);
         Name = known != info.Id ? known : string.IsNullOrWhiteSpace(info.Name) ? info.Id : info.Name!;
         ModulesText = ModuleCatalog.ComponentUsage(info.Id, info.Modules);
-        Detail = info.Detail ?? "";
-        DownloadLabel = $"Ouvrir la page de téléchargement de {Name} dans le navigateur";
-        CopyLabel = $"Copier le lien de téléchargement de {Name}";
-        ChooseLabel = $"Choisir le fichier d'installation de {Name}";
-        CancelLabel = $"Annuler le téléchargement de {Name}";
-        ProgressLabel = $"Progression du téléchargement de {Name}";
-        LaunchLabel = $"Lancer l'installateur de {Name}";
+        Detail = Messages.CliText(info.Detail, "");
+        DownloadLabel = Loc.Format("Sdk_Download", Name);
+        CopyLabel = Loc.Format("Sdk_Copy", Name);
+        ChooseLabel = Loc.Format("Sdk_Choose", Name);
+        CancelLabel = Loc.Format("Sdk_Cancel", Name);
+        ProgressLabel = Loc.Format("Sdk_Progress", Name);
+        LaunchLabel = Loc.Format("Sdk_Launch", Name);
     }
 
     public SdkInfo Info { get; }
@@ -38,19 +38,20 @@ public sealed class SdkRow : Observable
     public string Detail { get; }
     public string DownloadLabel { get; }
     public string CopyLabel { get; }
-    /// <summary>Official download page (copied by "Copier le lien").</summary>
+    /// <summary>Official download page (copied by "Copy link").</summary>
     public string? Page => Info.Page;
-    public string DropHint => "Le téléchargement est détecté tout seul. Vous pouvez aussi glisser-déposer le fichier téléchargé sur cette page.";
+    public string DropHint => Loc.Get("Sdk_DropHint");
     public string ChooseLabel { get; }
     public string CancelLabel { get; }
     public string ProgressLabel { get; }
     public string LaunchLabel { get; }
 
-    public string StateText => _installed ? "Installé" + (string.IsNullOrEmpty(Info.Version) ? "" : $" (version {Info.Version})")
-        : Info.TooOld ? $"Version {Info.Version} trop ancienne : à mettre à jour"
-        : "Non installé";
+    public string StateText => _installed
+            ? (string.IsNullOrEmpty(Info.Version) ? Loc.Get("Sdk_Installed") : Loc.Format("Sdk_InstalledVersion", Info.Version))
+        : Info.TooOld ? Loc.Format("Sdk_TooOld", Info.Version)
+        : Loc.Get("Sdk_NotInstalled");
 
-    /// <summary>Set once the component was seen installed during this visit: "Retour aux formats".</summary>
+    /// <summary>Set once the component was seen installed during this visit: "Back to formats".</summary>
     public Visibility ShowBack => _justInstalled ? Visibility.Visible : Visibility.Collapsed;
     public bool IsFetching => _fetching;
     public bool IsInstalled => _installed;
@@ -71,11 +72,11 @@ public sealed class SdkRow : Observable
     public string OutcomeMessage => _outcomeMessage ?? "";
     public InfoBarSeverity OutcomeSeverity => _severity;
 
-    public string FileLine => _verified is null ? "" : $"Fichier : {_verified.File} ({FormatSize(_verified.Size)})";
+    public string FileLine => _verified is null ? "" : Loc.Format("Sdk_FileLine", _verified.File, FormatSize(_verified.Size));
     public string SignerLine => _verified?.Signature is { } s
-        ? $"Signataire : {s.Signer ?? "inconnu"}" + (s.PublisherOk ? " (éditeur attendu)" : "")
+        ? Loc.Format("Comp_Dialog_Signer", s.Signer ?? Loc.Get("Msg_Unknown")) + (s.PublisherOk ? " " + Loc.Get("Sdk_ExpectedPublisher") : "")
         : "";
-    public string HashLine => _verified is null ? "" : $"SHA-256 : {_verified.Sha256}";
+    public string HashLine => _verified is null ? "" : Loc.Format("Comp_Dialog_Sha", _verified.Sha256);
 
     public void SetInstalled(bool installed, bool justInstalled = false)
     {
@@ -110,7 +111,7 @@ public sealed class SdkRow : Observable
     {
         _indeterminate = false;
         _progress = Math.Clamp(fraction, 0, 1) * 100;
-        if (!string.IsNullOrWhiteSpace(step)) _step = step;
+        if (!string.IsNullOrWhiteSpace(Messages.CliText(step, ""))) _step = step;
         Notify(nameof(ProgressValue), nameof(IsIndeterminate), nameof(Step));
     }
 
@@ -131,8 +132,8 @@ public sealed class SdkRow : Observable
     public void ShowVerified(FetchResult result)
     {
         _verified = result;
-        ShowMessage(InfoBarSeverity.Success, "Fichier vérifié",
-            result.Message ?? "La signature du fichier est valide. Rien n'est lancé sans votre accord.");
+        ShowMessage(InfoBarSeverity.Success, Loc.Get("Sdk_Verified"),
+            Messages.CliText(result.Message, Loc.Get("Sdk_VerifiedText")));
         Notify(nameof(ShowFileInfo), nameof(ShowLaunch), nameof(FileLine), nameof(SignerLine), nameof(HashLine));
     }
 
@@ -140,8 +141,7 @@ public sealed class SdkRow : Observable
     {
         WaitingForInstall = true;
         OnPropertyChanged(nameof(WaitingForInstall));
-        ShowMessage(InfoBarSeverity.Success, "Installateur lancé",
-            "Terminez l'assistant d'installation : WICKit détectera le composant tout seul.");
+        ShowMessage(InfoBarSeverity.Success, Loc.Get("Sdk_Launched"), Loc.Get("Sdk_LaunchedText"));
     }
 
     private void Notify(params string[] names)
@@ -151,8 +151,8 @@ public sealed class SdkRow : Observable
 
     private static string FormatSize(long bytes) => bytes switch
     {
-        <= 0 => "taille inconnue",
-        < 1024 * 1024 => $"{bytes / 1024.0:0.#} Ko",
-        _ => $"{bytes / 1048576.0:0.#} Mo",
+        <= 0 => Loc.Get("Sdk_SizeUnknown"),
+        < 1024 * 1024 => Loc.Format("Sdk_SizeKb", $"{bytes / 1024.0:0.#}"),
+        _ => Loc.Format("Sdk_SizeMb", $"{bytes / 1048576.0:0.#}"),
     };
 }

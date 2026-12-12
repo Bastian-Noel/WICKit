@@ -14,6 +14,9 @@ public sealed class AppSettings
     public string? CliPath { get; set; }
     public ThemeChoice Theme { get; set; } = ThemeChoice.System;
 
+    /// <summary>Interface language: a code of <see cref="Languages.Supported"/>, or null to follow Windows.</summary>
+    public string? Language { get; set; }
+
     /// <summary>Extensions the user asked for on the Formats page while the component they need was missing:
     /// component id (<c>ghostscript</c>) to extensions. Offered again once the component is detected.</summary>
     public Dictionary<string, List<string>> PendingComponentExtensions { get; set; } = [];

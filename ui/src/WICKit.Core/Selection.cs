@@ -12,7 +12,7 @@ public sealed record Badge(string Text, BadgeKind Kind, string Tooltip);
 /// Shown as a puzzle piece: red when missing, green when present.</summary>
 public sealed record ComponentRequirement(string Id, string Name, bool Present)
 {
-    public string Tooltip => $"Nécessite {Name} — {(Present ? "installé" : "manquant")}";
+    public string Tooltip => Loc.Format(Present ? "Req_TooltipPresent" : "Req_TooltipMissing", Name);
 
     internal static ComponentRequirement? Of(IEnumerable<FormatItem> formats)
     {
@@ -121,7 +121,7 @@ public sealed class ExtensionItem : Observable
     {
         get
         {
-            var parts = new List<string> { $"Extension {Ext}", Format.Name };
+            var parts = new List<string> { Loc.Format("Ext_AccessibleName", Ext), Format.Name };
             parts.AddRange(Badges.Select(b => b.Text));
             return string.Join(", ", parts);
         }
@@ -133,22 +133,18 @@ public sealed class ExtensionItem : Observable
     {
         var badges = new List<Badge>(Format.Badges);
         if (IsDecodedByWICKit)
-            badges.Add(new Badge("Géré par WICKit", BadgeKind.WICKit,
-                $"Windows utilise actuellement le décodeur « {WicChoice} » pour {Ext} : miniatures et ouverture dans Photos ou Paint."));
+            badges.Add(new Badge(Loc.Get("Badge_ManagedByWickit"), BadgeKind.WICKit, Loc.Format("Badge_ManagedByWickit_Tip", WicChoice, Ext)));
         if (WindowsDecoder is not null)
         {
             if (_isChecked && !CurrentlyActive)
-                badges.Add(new Badge("Remplace le décodeur de Windows", BadgeKind.Windows,
-                    $"Windows décode déjà {Ext} avec « {WindowsDecoder} » ; en cochant cette case, WICKit prend sa place."));
+                badges.Add(new Badge(Loc.Get("Badge_ReplacesWindows"), BadgeKind.Windows, Loc.Format("Badge_ReplacesWindows_Tip", Ext, WindowsDecoder)));
             else
-                badges.Add(new Badge($"Déjà géré par Windows ({WindowsDecoder})", BadgeKind.Windows,
-                    $"Un autre décodeur fonctionne déjà sur cet ordinateur pour {Ext} ; WICKit ne le remplace que si vous cochez la case."));
+                badges.Add(new Badge(Loc.Format("Badge_HandledByWindows", WindowsDecoder), BadgeKind.Windows, Loc.Format("Badge_HandledByWindows_Tip", Ext)));
         }
         if (_isChecked && MissingComponent is { } component)
         {
             var name = ModuleCatalog.ComponentName(component);
-            badges.Add(new Badge($"⚠ Nécessite {name}", BadgeKind.Missing,
-                $"{name} n'est pas installé (ou trop ancien) : {Ext} ne sera activé qu'une fois le composant en place."));
+            badges.Add(new Badge(Loc.Format("Badge_NeedsComponent", name), BadgeKind.Missing, Loc.Format("Badge_NeedsComponent_Tip", name, Ext)));
         }
         return badges;
     }
@@ -171,11 +167,9 @@ public sealed class FormatItem : Observable
         Extensions = info.Extensions.Select(e => new ExtensionItem(module, this, e)).ToList();
         var badges = new List<Badge>();
         if (!Implemented)
-            badges.Add(new Badge("Pas encore disponible", BadgeKind.Neutral,
-                "Ce format n'est pas encore décodé par WICKit : il ne peut pas être activé."));
+            badges.Add(new Badge(Loc.Get("Badge_NotYet"), BadgeKind.Neutral, Loc.Get("Badge_NotYet_Tip")));
         else if (!Available)
-            badges.Add(new Badge("Composant manquant", BadgeKind.Missing,
-                "Le décodeur de ce format a besoin d'un plugin absent de cette version (par exemple le décodeur HEVC)."));
+            badges.Add(new Badge(Loc.Get("Badge_MissingPlugin"), BadgeKind.Missing, Loc.Get("Badge_MissingPlugin_Tip")));
         Badges = badges;
     }
 
@@ -301,10 +295,10 @@ public sealed class ModuleItem : Observable
     public string TechnicalInfo => string.IsNullOrEmpty(Dll) ? Id : $"{Id} ({Dll})";
 
     public string StateText =>
-        IsUnavailable ? "Pas inclus dans cette version"
-        : Installed && !Present ? "Activé (fichier introuvable)"
-        : Installed ? "Activé"
-        : "Non activé";
+        IsUnavailable ? Loc.Get("Module_NotIncluded")
+        : Installed && !Present ? Loc.Get("Module_OnFileMissing")
+        : Installed ? Loc.Get("Module_On")
+        : Loc.Get("Module_Off");
 
     public string SummaryText
     {
@@ -312,14 +306,14 @@ public sealed class ModuleItem : Observable
         {
             int selectable = Extensions.Count(e => e.Selectable);
             int checkedCount = Extensions.Count(e => e.IsChecked);
-            if (selectable == 0) return IsUnavailable ? "" : "Aucune extension disponible";
+            if (selectable == 0) return IsUnavailable ? "" : Loc.Get("Module_NoExtension");
             return IsEnabled
-                ? $"{checkedCount} cochée{(checkedCount > 1 ? "s" : "")} sur {selectable}"
-                : $"{selectable} extension{(selectable > 1 ? "s" : "")}";
+                ? Loc.Plural("Module_Checked", checkedCount, selectable)
+                : Loc.Plural("Module_Extensions", selectable);
         }
     }
 
-    public string ToggleAccessibleName => $"Activer : {Title}";
+    public string ToggleAccessibleName => Loc.Format("Module_ToggleName", Title);
 
     /// <summary>Switching a card on checks its extensions, except the ones Windows already handles and the ones
     /// the catalog does not recommend (they stay checkable by hand). An installed card gets its registered set back.</summary>
@@ -558,7 +552,7 @@ public sealed class SelectionModel
             commands.Add(new CliCommand(
                 ["uninstall", "--modules", string.Join(",", diff.ModulesRemoved), "--json"],
                 RequiresElevation: true,
-                $"Retrait des modules : {string.Join(", ", diff.ModulesRemoved)}"));
+                Loc.Format("Cmd_RemoveModules", string.Join(", ", diff.ModulesRemoved))));
         }
         if (diff.ModulesToInstall.Count > 0)
         {
@@ -568,7 +562,7 @@ public sealed class SelectionModel
             if (diff.ExtensionArguments.Count > 0) args.AddRange(["--ext", string.Join(",", diff.ExtensionArguments)]);
             args.Add("--json");
             commands.Add(new CliCommand(args, RequiresElevation: true,
-                $"Installation des modules : {string.Join(", ", diff.ModulesToInstall)}"));
+                Loc.Format("Cmd_InstallModules", string.Join(", ", diff.ModulesToInstall))));
             if (!string.IsNullOrWhiteSpace(runtimePackage))
                 commands.Insert(0, InstallCommands.RuntimeInstall(runtimePackage, InstallMode.Portable, null));
         }
@@ -616,7 +610,7 @@ public sealed class SelectionModel
         Validate(modules, IdPattern);
         Validate(args.Select(a => a[1..]), ExtPattern);
         var install = new CliCommand(["install", "--modules", string.Join(",", modules), "--ext", string.Join(",", args), "--json"],
-            RequiresElevation: true, $"Activation : {string.Join(", ", list.Select(e => e.Ext))}");
+            RequiresElevation: true, Loc.Format("Cmd_Activate", string.Join(", ", list.Select(e => e.Ext))));
         return string.IsNullOrWhiteSpace(runtimePackage)
             ? [install]
             : [InstallCommands.RuntimeInstall(runtimePackage, InstallMode.Portable, null), install];
@@ -654,7 +648,7 @@ public sealed class SelectionModel
         foreach (var v in values)
         {
             if (!pattern.IsMatch(v))
-                throw new ArgumentException($"Identifiant refusé dans une commande : « {v} ».");
+                throw new ArgumentException($"Identifier refused in a command: \"{v}\".");
         }
     }
 }

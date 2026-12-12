@@ -17,12 +17,12 @@ public static class InstallerLauncher
         CancellationToken ct = default)
     {
         if (!verified.CanRunInstaller)
-            return new LaunchOutcome(false, "Ce fichier n'a pas été vérifié par WICKit : il n'est pas lancé.");
+            return new LaunchOutcome(false, Loc.Get("Launch_NotVerified"));
         var path = verified.Next!.Path!;
         if (!Path.IsPathFullyQualified(path) || !File.Exists(path))
-            return new LaunchOutcome(false, $"Le fichier « {path} » est introuvable.");
+            return new LaunchOutcome(false, Loc.Format("Launch_NotFound", path));
         if (verified.Size > 0 && new FileInfo(path).Length != verified.Size)
-            return new LaunchOutcome(false, "Le fichier a changé depuis sa vérification : il n'est pas lancé. Recommencez le téléchargement.");
+            return new LaunchOutcome(false, Loc.Get("Launch_Changed"));
         if (!string.IsNullOrEmpty(verified.Sha256))
         {
             string actual;
@@ -33,10 +33,10 @@ public static class InstallerLauncher
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                return new LaunchOutcome(false, $"Le fichier ne peut pas être relu : {e.Message}");
+                return new LaunchOutcome(false, Loc.Format("Launch_Unreadable", e.Message));
             }
             if (!string.Equals(actual, verified.Sha256, StringComparison.OrdinalIgnoreCase))
-                return new LaunchOutcome(false, "Le fichier a changé depuis sa vérification : il n'est pas lancé. Recommencez le téléchargement.");
+                return new LaunchOutcome(false, Loc.Get("Launch_Changed"));
         }
 
         var psi = new ProcessStartInfo(path)
@@ -48,15 +48,15 @@ public static class InstallerLauncher
         try
         {
             using var p = (start ?? Process.Start)(psi);
-            return new LaunchOutcome(true, "L'installateur est lancé. Terminez son assistant, puis actualisez cette page.");
+            return new LaunchOutcome(true, Loc.Get("Launch_Started"));
         }
         catch (Win32Exception e) when (e.NativeErrorCode == 1223)
         {
-            return new LaunchOutcome(false, "Autorisation refusée : l'installateur n'a pas été lancé.");
+            return new LaunchOutcome(false, Loc.Get("Launch_Refused"));
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {
-            return new LaunchOutcome(false, $"Impossible de lancer l'installateur : {e.Message}");
+            return new LaunchOutcome(false, Loc.Format("Launch_Failed", e.Message));
         }
     }
 }

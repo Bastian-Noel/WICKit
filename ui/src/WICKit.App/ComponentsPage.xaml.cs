@@ -62,8 +62,7 @@ public sealed partial class ComponentsPage : Page
                 row.Info.Installed = true;
                 row.Info.Version = info.Version;
                 row.SetInstalled(true, justInstalled: true);
-                row.ShowMessage(InfoBarSeverity.Success, $"{row.Name} est installé",
-                    "Les formats qui l'attendaient pourront être activés depuis la page Formats.");
+                row.ShowMessage(InfoBarSeverity.Success, Loc.Format("Comp_Installed", row.Name), Loc.Get("Comp_InstalledText"));
             }
         }
         if (!_rows.Any(r => r.WaitingForInstall && !r.IsInstalled)) _installWatch.Stop();
@@ -78,7 +77,7 @@ public sealed partial class ComponentsPage : Page
         if (_cts is null && e.DataView.Contains(StandardDataFormats.StorageItems) && DropTarget() is not null)
         {
             e.AcceptedOperation = DataPackageOperation.Copy;
-            e.DragUIOverride.Caption = "Vérifier ce fichier";
+            e.DragUIOverride.Caption = Loc.Get("Comp_DragCaption");
         }
     }
 
@@ -115,7 +114,7 @@ public sealed partial class ComponentsPage : Page
             _rows = list.Sdks.Select(s => running is not null && running.Id == s.Id ? running : new SdkRow(s)).ToList();
             foreach (var r in _rows) r.SetOtherFetching(_cts is not null && !r.IsFetching);
             SdkList.ItemsSource = _rows;
-            EmptyText.Text = "Aucun composant externe n'est déclaré par cette version d'wickit.exe.";
+            EmptyText.Text = Loc.Get("Comp_None");
             EmptyText.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             return;
         }
@@ -129,7 +128,7 @@ public sealed partial class ComponentsPage : Page
         }
         else
         {
-            ErrorBar.Title = "Liste des composants indisponible";
+            ErrorBar.Title = Loc.Get("Comp_ListUnavailable");
             ErrorBar.Message = result.Message;
             ErrorBar.IsOpen = true;
         }
@@ -153,7 +152,7 @@ public sealed partial class ComponentsPage : Page
         data.SetText(row.Page);
         Clipboard.SetContent(data);
         await FetchAsync(row, null, openBrowser: false,
-            note: "Lien copié. Ouvrez-le dans votre navigateur : le téléchargement sera détecté ici.");
+            note: Loc.Get("Comp_LinkCopied"));
     }
 
     private async void ChooseFile_Click(object sender, RoutedEventArgs e)
@@ -185,8 +184,8 @@ public sealed partial class ComponentsPage : Page
         using var cts = _cts = new CancellationTokenSource();
         foreach (var r in _rows.Where(r => r != row)) r.SetOtherFetching(true);
         RefreshButton.IsEnabled = false;
-        row.Begin(file is null ? (openBrowser ? "Ouverture de la page officielle…" : "En attente du téléchargement…") : "Vérification du fichier…");
-        if (note is not null) row.ShowMessage(InfoBarSeverity.Informational, "En attente du fichier", note);
+        row.Begin(Loc.Get(file is null ? (openBrowser ? "Comp_StepOpening" : "Comp_StepWaiting") : "Comp_StepChecking"));
+        if (note is not null) row.ShowMessage(InfoBarSeverity.Informational, Loc.Get("Comp_WaitingFile"), note);
         var progress = new Progress<(double Progress, string Step)>(p => row.SetProgress(p.Progress, p.Step));
 
         CliResult<FetchResult> result;
@@ -205,21 +204,21 @@ public sealed partial class ComponentsPage : Page
         switch (result)
         {
             case { Outcome: CliOutcome.Cancelled }:
-                row.ShowMessage(InfoBarSeverity.Informational, "Annulé", "Le téléchargement a été annulé. Rien n'a été lancé.");
+                row.ShowMessage(InfoBarSeverity.Informational, Loc.Get("Comp_Cancelled"), Loc.Get("Comp_CancelledText"));
                 break;
             case { Report: { AlreadyInstalled: true } }:
                 row.SetInstalled(true, justInstalled: true);
-                row.ShowMessage(InfoBarSeverity.Success, "Déjà installé", result.Report.Message ?? "Ce composant est déjà installé.");
+                row.ShowMessage(InfoBarSeverity.Success, Loc.Get("Comp_AlreadyInstalled"), Messages.CliText(result.Report.Message, Loc.Get("Comp_AlreadyInstalledText")));
                 break;
             case { Report: { CanRunInstaller: true } ok }:
                 row.ShowVerified(ok);
                 await OfferLaunchAsync(row);
                 break;
             case { Success: true }:
-                row.ShowMessage(InfoBarSeverity.Error, "Aucun fichier à lancer", result.Report?.Message ?? "Le fichier n'a pas pu être validé.");
+                row.ShowMessage(InfoBarSeverity.Error, Loc.Get("Comp_NothingToLaunch"), Messages.CliText(result.Report?.Message, Loc.Get("Comp_NotValidated")));
                 break;
             default:
-                // signature_invalid, publisher_mismatch, timeout, …: the CLI's French message, and no way to run the file.
+                // signature_invalid, publisher_mismatch, timeout, …: the message of the code (Messages), and no way to run the file.
                 row.ShowMessage(InfoBarSeverity.Error, TitleFor(result.ErrorCode, result.Outcome), result.Message);
                 break;
         }
@@ -227,10 +226,10 @@ public sealed partial class ComponentsPage : Page
 
     private static string TitleFor(string? code, CliOutcome outcome) => code switch
     {
-        "signature_invalid" => "Signature invalide : fichier refusé",
-        "publisher_mismatch" => "Éditeur inattendu : fichier refusé",
-        "timeout" => "Aucun fichier reçu",
-        _ => outcome == CliOutcome.CliMissing ? "wickit.exe introuvable" : "Échec",
+        "signature_invalid" => Loc.Get("Comp_TitleSignature"),
+        "publisher_mismatch" => Loc.Get("Comp_TitlePublisher"),
+        "timeout" => Loc.Get("Comp_TitleTimeout"),
+        _ => outcome == CliOutcome.CliMissing ? Loc.Get("Comp_TitleCliMissing") : Loc.Get("Msg_FailureTitle"),
     };
 
     /// <summary>Asks the user's explicit agreement; nothing starts unless the primary button is clicked.</summary>
@@ -241,26 +240,26 @@ public sealed partial class ComponentsPage : Page
         content.Children.Add(new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Text = $"WICKit a vérifié la signature de ce fichier. Il ne le lancera que si vous y consentez maintenant.\n\n" +
-                   $"Fichier : {v.Next!.Path}\nSignataire : {v.Signature?.Signer ?? "inconnu"}",
+            Text = Loc.Get("Comp_Dialog_Verified") + "\n\n" +
+                   Loc.Format("Comp_Dialog_File", v.Next!.Path) + "\n" + Loc.Format("Comp_Dialog_Signer", v.Signature?.Signer ?? Loc.Get("Msg_Unknown")),
         });
         content.Children.Add(new TextBlock
         {
-            Text = $"SHA-256 : {v.Sha256}", TextWrapping = TextWrapping.Wrap, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas"),
+            Text = Loc.Format("Comp_Dialog_Sha", v.Sha256), TextWrapping = TextWrapping.Wrap, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas"),
             IsTextSelectionEnabled = true,
         });
         content.Children.Add(new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Text = "Windows peut demander l'autorisation administrateur pour cet installateur.",
+            Text = Loc.Get("Comp_Dialog_Admin"),
         });
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"Lancer l'installateur de {row.Name} ?",
+            Title = Loc.Format("Comp_Dialog_Title", row.Name),
             Content = content,
-            PrimaryButtonText = "Lancer l'installateur",
-            CloseButtonText = "Pas maintenant",
+            PrimaryButtonText = Loc.Get("Comp_Dialog_Launch"),
+            CloseButtonText = Loc.Get("Comp_Dialog_NotNow"),
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };
@@ -272,6 +271,6 @@ public sealed partial class ComponentsPage : Page
             row.Launched();
             _installWatch.Start();
         }
-        else row.ShowMessage(InfoBarSeverity.Error, "Installateur non lancé", outcome.Message);
+        else row.ShowMessage(InfoBarSeverity.Error, Loc.Get("Comp_NotLaunched"), outcome.Message);
     }
 }

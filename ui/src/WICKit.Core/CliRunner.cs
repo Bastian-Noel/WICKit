@@ -72,40 +72,40 @@ public static class CliCommands
 {
     /// <summary><c>runtime install --from &lt;package&gt;</c>: copies the package into the runtime folder.</summary>
     public static CliCommand UpdateRuntime(string packageDirectory) =>
-        new(["runtime", "install", "--from", packageDirectory, "--json"], true, "Mise à jour du runtime");
+        new(["runtime", "install", "--from", packageDirectory, "--json"], true, Loc.Get("Cmd_UpdateRuntime"));
 
     /// <summary><c>uninstall --all --install-dir &lt;dir&gt;</c>: removes an older installation.</summary>
     public static CliCommand RemovePreviousInstall(string installDirectory) =>
-        new(["uninstall", "--all", "--install-dir", installDirectory, "--json"], true, "Retrait de l'ancienne installation");
+        new(["uninstall", "--all", "--install-dir", installDirectory, "--json"], true, Loc.Get("Cmd_RemoveOld"));
 
     /// <summary><c>install --icons</c>: registers the icon pack for the installed extensions that have no icon.</summary>
     public static CliCommand IconsInstall { get; } =
-        new(["install", "--icons", "--json"], true, "Icônes pour les fichiers");
+        new(["install", "--icons", "--json"], true, Loc.Get("Cmd_Icons"));
 
     /// <summary><c>install --icons --replace-icons</c>: also replaces the icons programs already provide (all, or the list).</summary>
     public static CliCommand IconsInstallReplacing(IReadOnlyCollection<string>? extensions = null) =>
         new(["install", "--icons", extensions is { Count: > 0 } ? "--replace-icons=" + string.Join(',', extensions) : "--replace-icons", "--json"],
-            true, "Remplacement des icônes existantes");
+            true, Loc.Get("Cmd_ReplaceIcons"));
 
     /// <summary><c>install --icons --replace-icons=none</c>: gives the programs' icons back, keeps ours where there was none.</summary>
     public static CliCommand IconsStopReplacing { get; } =
-        new(["install", "--icons", "--replace-icons=none", "--json"], true, "Retour aux icônes d'origine");
+        new(["install", "--icons", "--replace-icons=none", "--json"], true, Loc.Get("Cmd_RestoreIcons"));
 
     /// <summary><c>install --context-menu</c>: "Convert to PNG / JPEG" in the Explorer menu of our extensions.</summary>
     public static CliCommand MenuInstall { get; } =
-        new(["install", "--context-menu", "--json"], true, "Menu contextuel de conversion");
+        new(["install", "--context-menu", "--json"], true, Loc.Get("Cmd_MenuInstall"));
 
     /// <summary><c>uninstall --context-menu</c>.</summary>
     public static CliCommand MenuRemove { get; } =
-        new(["uninstall", "--context-menu", "--json"], true, "Retrait du menu contextuel");
+        new(["uninstall", "--context-menu", "--json"], true, Loc.Get("Cmd_MenuRemove"));
 
     /// <summary><c>uninstall --icons</c>: removes the icon pack, nothing else.</summary>
     public static CliCommand IconsRemove { get; } =
-        new(["uninstall", "--icons", "--json"], true, "Retrait des icônes");
+        new(["uninstall", "--icons", "--json"], true, Loc.Get("Cmd_IconsRemove"));
 
     /// <summary><c>uninstall --orphans</c>: removes registrations no install.json describes.</summary>
     public static CliCommand UninstallOrphans { get; } =
-        new(["uninstall", "--orphans", "--json"], true, "Nettoyage des enregistrements orphelins");
+        new(["uninstall", "--orphans", "--json"], true, Loc.Get("Cmd_Orphans"));
 }
 
 /// <summary>Runs wickit.exe and turns its JSON into results (CLAUDE.md §10.1: the app holds no
@@ -117,13 +117,13 @@ public sealed class CliRunner(Func<string?> locateCli, IProcessLauncher launcher
     public IProcessLauncher Launcher => launcher;
 
     public Task<CliResult<StatusReport>> GetStatusAsync(CancellationToken ct = default) =>
-        RunReadAsync(new CliCommand(["status", "--json"], false, "État"), CliJson.ParseStatus, ct);
+        RunReadAsync(new CliCommand(["status", "--json"], false, Loc.Get("Cmd_Status")), CliJson.ParseStatus, ct);
 
     public Task<CliResult<DoctorReport>> GetDoctorAsync(CancellationToken ct = default) =>
-        RunReadAsync(new CliCommand(["doctor", "--json"], false, "Diagnostic"), CliJson.ParseDoctor, ct);
+        RunReadAsync(new CliCommand(["doctor", "--json"], false, Loc.Get("Cmd_Doctor")), CliJson.ParseDoctor, ct);
 
     public Task<CliResult<FetchList>> GetFetchListAsync(CancellationToken ct = default) =>
-        RunReadAsync(new CliCommand(["fetch", "--list", "--json"], false, "Composants externes"), CliJson.ParseFetchList, ct);
+        RunReadAsync(new CliCommand(["fetch", "--list", "--json"], false, Loc.Get("Cmd_FetchList")), CliJson.ParseFetchList, ct);
 
     /// <summary>Runs <c>fetch &lt;sdk&gt;</c> (no elevation): the CLI opens the official page, waits for the download
     /// in the Downloads folder and verifies the file, or verifies <paramref name="file"/> directly. It never runs the
@@ -137,7 +137,7 @@ public sealed class CliRunner(Func<string?> locateCli, IProcessLauncher launcher
         if (file is not null) { args.Add("--file"); args.Add(file); }
         args.Add("--json");
         if (progress is not null && file is null) args.Add("--progress");
-        var command = new CliCommand(args, false, "Composant externe " + sdk);
+        var command = new CliCommand(args, false, Loc.Format("Cmd_Fetch", sdk));
         if (string.IsNullOrWhiteSpace(sdk) || sdk.StartsWith('-'))
             return new CliResult<FetchResult> { Command = command, Outcome = CliOutcome.BadArguments, Detail = "invalid sdk id" };
 

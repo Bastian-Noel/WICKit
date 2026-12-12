@@ -37,12 +37,12 @@ public sealed partial class PreviewPage
         _iconsLoading = false;
 
         var icons = report?.Icons;
-        IconsSummary.Text = report is null ? "État indisponible : wickit.exe est introuvable."
+        IconsSummary.Text = report is null ? Loc.Get("Icons_Unavailable")
             : icons is { Enabled: true }
-                ? $"Activés : {icons.Extensions.Count} type(s) de fichier affichent le logo de leur format."
-                : "Désactivés : les fichiers gardent l'icône que Windows leur donne.";
+                ? Loc.Plural("Icons_SummaryOn", icons.Extensions.Count)
+                : Loc.Get("Icons_SummaryOff");
         IconsStatus.Text = icons is { Replaced.Count: > 0 }
-            ? "Icône d'une autre application remplacée par le logo du format pour : " + string.Join(", ", icons.Replaced) + "."
+            ? Loc.Format("Icons_Replaced", string.Join(", ", icons.Replaced))
             : "";
         UpdateIconsControls();
     }
@@ -61,7 +61,7 @@ public sealed partial class PreviewPage
         IconsSwitch.IsEnabled = ModeChoice.IsEnabled = IconExtensionList.IsHitTestVisible = !busy && report is not null;
         ReplaceWarning.IsOpen = desired.ReplaceApps;
         var excluded = desired.Excluded.Count;
-        ExtensionsHeader.Text = $"Extensions concernées ({_iconItems.Count - excluded} sur {_iconItems.Count})";
+        ExtensionsHeader.Text = Loc.Format("Icons_ExtensionsHeader", _iconItems.Count - excluded, _iconItems.Count);
     }
 
     private void IconsOption_Changed(object sender, object e) => UpdateIconsControls();
@@ -97,7 +97,7 @@ public sealed partial class PreviewPage
         if (commands.Count == 0) return;
         IconsApplyButton.IsEnabled = false;
         IconsBusy.IsActive = true;
-        IconsStatus.Text = desired.Enabled ? "Application des logos…" : "Retrait des logos…";
+        IconsStatus.Text = Loc.Get(desired.Enabled ? "Icons_Applying" : "Icons_Removing");
         IReadOnlyList<CliResult<CommandReport>> results;
         try
         {
@@ -123,6 +123,6 @@ public sealed partial class PreviewPage
         ShowIcons();
         if (!ok) IconsStatus.Text = text;
         else if (desired.Enabled && _state.LastStatus?.Report?.Icons is { Enabled: false } or null)
-            IconsStatus.Text = "Aucun logo ajouté : activez d'abord des formats (page Formats), ou Windows affiche déjà une icône pour ces fichiers (voir le choix ci-dessus).";
+            IconsStatus.Text = Loc.Get("Icons_NoneAdded");
     }
 }

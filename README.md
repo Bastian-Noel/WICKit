@@ -35,7 +35,7 @@
 | | |
 |---|---|
 | 🖼️ **36 image formats**<br>HEIC/AVIF, WebP, JPEG XL, camera RAW, OpenEXR, JPEG 2000, PSD, XCF, Krita, SVG, EPS, TGA… | ⚡ **Fast in Explorer**<br>Embedded previews, decoding straight at thumbnail size, metadata in the Details pane and columns. |
-| 🧩 **One app, one file**<br>`WICKit.exe`: a short wizard, then pick formats by family or one by one. Installer or Portable. | ↩️ **Fully reversible**<br>Never replaces JPEG/PNG and the other formats Windows handles; uninstall restores the registry exactly. |
+| 🧩 **One app, one file**<br>`WICKit.exe`: a short wizard, then pick formats by family or one by one. Installer or Portable. In English, French, Spanish, German, Italian or Portuguese (Windows language by default). | ↩️ **Fully reversible**<br>Never replaces JPEG/PNG and the other formats Windows handles; uninstall restores the registry exactly. |
 | 🛡️ **Built for untrusted files**<br>Every decoder fuzzed, AddressSanitizer in tests, size limits, PostScript out of process. | 🧰 **Explorer extras**<br>File-type icons, right-click *Convert to PNG/JPEG*, lossless rotation, a scriptable CLI. |
 
 ## 📊 Status

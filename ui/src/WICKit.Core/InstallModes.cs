@@ -22,7 +22,7 @@ public static class InstallCommands
         }
         args.Add("--json");
         return new CliCommand(args, true,
-            mode == InstallMode.Installer ? "Installation d'WICKit" : "Installation du runtime");
+            Loc.Get(mode == InstallMode.Installer ? "Cmd_InstallWickit" : "Cmd_InstallRuntime"));
     }
 
     /// <summary>The update command. In Installer mode the installed app is replaced too (<c>--app</c>) when this exe
@@ -107,7 +107,7 @@ public sealed record SilentRequest(InstallMode Mode, IReadOnlyList<string> Modul
         return
         [
             InstallCommands.RuntimeInstall(packageDirectory, Mode, appPath),
-            new CliCommand(install, true, "Activation des formats"),
+            new CliCommand(install, true, Loc.Get("Cmd_EnableFormats")),
         ];
     }
 }
@@ -131,28 +131,28 @@ public sealed record WelcomePlan(InstallMode Mode, bool EnableFormats)
         var lines = new List<string>();
         if (!NeedsElevation)
         {
-            lines.Add("Rien ne change dans Windows : WICKit reste dans " + System.IO.Path.GetDirectoryName(currentAppPath) + ".");
-            lines.Add("Vous pourrez activer des formats plus tard, dans la page Formats.");
+            lines.Add(Loc.Format("Plan_NothingChanges", System.IO.Path.GetDirectoryName(currentAppPath)));
+            lines.Add(Loc.Get("Plan_EnableLater"));
             return lines;
         }
         if (Mode == InstallMode.Installer)
         {
-            lines.Add("L'application est copiée dans C:\\Program Files\\WICKit.");
-            lines.Add("Un raccourci WICKit est ajouté au menu Démarrer.");
-            lines.Add("Une entrée WICKit apparaît dans Paramètres › Applications.");
+            lines.Add(Loc.Get("Plan_Installer_Copy"));
+            lines.Add(Loc.Get("Plan_Installer_Shortcut"));
+            lines.Add(Loc.Get("Plan_Installer_Entry"));
         }
         else
         {
-            lines.Add("L'application reste où elle est (" + System.IO.Path.GetDirectoryName(currentAppPath) + ").");
-            lines.Add("Les décodeurs sont quand même copiés dans C:\\Program Files\\WICKit : Windows doit les trouver même si ce fichier bouge.");
-            lines.Add("Une entrée WICKit est créée dans Paramètres › Applications : elle sert à tout désinstaller.");
+            lines.Add(Loc.Format("Plan_Portable_Stays", System.IO.Path.GetDirectoryName(currentAppPath)));
+            lines.Add(Loc.Get("Plan_Portable_Decoders"));
+            lines.Add(Loc.Get("Plan_Portable_Entry"));
         }
         if (Mode == InstallMode.Installer)
-            lines.Add("Les décodeurs sont copiés dans le même dossier.");
+            lines.Add(Loc.Get("Plan_Installer_Decoders"));
         lines.Add(EnableFormats
-            ? "Les formats recommandés (ceux que Windows n'ouvre pas déjà) sont activés pour vos photos et vidéos."
-            : "Aucun format n'est activé : vous les choisirez dans la page Formats.");
-        lines.Add("Tout se retire ensuite depuis Paramètres › Applications ou la page État.");
+            ? Loc.Get("Plan_FormatsOn")
+            : Loc.Get("Plan_FormatsOff"));
+        lines.Add(Loc.Get("Plan_RemoveLater"));
         return lines;
     }
 }

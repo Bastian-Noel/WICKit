@@ -15,9 +15,18 @@ public interface IPackageSource
 public enum StoreCodecKind { Image, Video }
 
 /// <summary>A Microsoft codec package of the Store that WICKit knows by its exact package family name.</summary>
-public sealed record KnownStorePackage(string Name, string Title, StoreCodecKind Kind, string Covers, string StopsWorking,
+public sealed record KnownStorePackage(string Name, StoreCodecKind Kind,
     IReadOnlyList<string> DecoderKeywords, string? StoreId = null, StoreAdvice Advice = StoreAdvice.Video)
 {
+    /// <summary>Title of the package in the Store, in the language of the app.</summary>
+    public string Title => Loc.Get($"Store_{Name}_Title");
+
+    /// <summary>What it opens ("HEIF and HEIC images"), for "Handles: …".</summary>
+    public string Covers => Loc.Get($"Store_{Name}_Covers");
+
+    /// <summary>What stops working once the package is removed.</summary>
+    public string StopsWorking => Loc.Get($"Store_{Name}_Stops");
+
     /// <summary>Link that opens the Store page of the package (<c>ms-windows-store://pdp</c>, product id read on
     /// apps.microsoft.com); a Store search by name when the id is not known.</summary>
     public Uri StoreUri => StoreId is { Length: > 0 }
@@ -48,10 +57,10 @@ public sealed record StoreEntry(KnownStorePackage Package, StoreCodec? Installed
     /// <summary>Advice sentence for a package that is not installed ("" when installed).</summary>
     public string AdviceText => IsInstalled ? "" : Package.Advice switch
     {
-        StoreAdvice.Recommended => "Conseillé : nécessaire pour ouvrir les photos HEIC (iPhone), avec les extensions d'image HEIF.",
-        StoreAdvice.WithHevc => "Utile seulement avec les extensions vidéo HEVC : ensemble, elles permettent d'ouvrir les photos HEIC.",
-        StoreAdvice.NotNeeded => "Inutile : WICKit ouvre déjà ces formats.",
-        _ => "Pour lire les vidéos dans Films et TV. WICKit ne lit pas les vidéos.",
+        StoreAdvice.Recommended => Loc.Get("Store_Advice_Recommended"),
+        StoreAdvice.WithHevc => Loc.Get("Store_Advice_WithHevc"),
+        StoreAdvice.NotNeeded => Loc.Get("Store_Advice_NotNeeded"),
+        _ => Loc.Get("Store_Advice_Video"),
     };
 }
 
@@ -69,19 +78,19 @@ public sealed record StoreCodec(KnownStorePackage Package, InstalledPackage Inst
 
     /// <summary>Sentence on what WICKit does for the formats of this package ("" when it covers none).</summary>
     public string TakeoverText =>
-        Package.Kind == StoreCodecKind.Video ? "WICKit ne remplace pas ce composant : il ne lit pas les vidéos (miniatures et propriétés seulement)."
-        : TakenOver.Count > 0 && NotTakenOver.Count == 0 ? $"WICKit prend le relais pour {Join(TakenOver)} : vous pouvez retirer ce composant sans perdre ce format."
-        : TakenOver.Count > 0 ? $"WICKit prend le relais pour {Join(TakenOver)} ; Windows utilise encore ce composant pour {Join(NotTakenOver)}."
-        : NotTakenOver.Count > 0 ? $"WICKit n'a pas encore pris le relais : Windows utilise ce composant pour {Join(NotTakenOver)}."
-        : "WICKit ne remplace pas encore ce composant.";
+        Package.Kind == StoreCodecKind.Video ? Loc.Get("Store_Takeover_Video")
+        : TakenOver.Count > 0 && NotTakenOver.Count == 0 ? Loc.Format("Store_Takeover_All", Join(TakenOver))
+        : TakenOver.Count > 0 ? Loc.Format("Store_Takeover_Some", Join(TakenOver), Join(NotTakenOver))
+        : NotTakenOver.Count > 0 ? Loc.Format("Store_Takeover_None", Join(NotTakenOver))
+        : Loc.Get("Store_Takeover_NotYet");
 
     public string ConfirmText =>
-        $"« {Title} » sera retiré de votre compte Windows (les autres comptes ne sont pas touchés). {Package.StopsWorking}" +
-        (Package.Kind == StoreCodecKind.Image && TakenOver.Count > 0 ? $"\n\nWICKit continue d'ouvrir {Join(TakenOver)}." : "") +
-        "\n\nVous pourrez le réinstaller gratuitement depuis le Microsoft Store.";
+        Loc.Format("Store_Confirm_Intro", Title, Package.StopsWorking) +
+        (Package.Kind == StoreCodecKind.Image && TakenOver.Count > 0 ? "\n\n" + Loc.Format("Store_Confirm_KeepsOpening", Join(TakenOver)) : "") +
+        "\n\n" + Loc.Get("Store_Confirm_Reinstall");
 
     internal static string Join(IReadOnlyList<string> exts) =>
-        string.Join(", ", exts.Take(8)) + (exts.Count > 8 ? $" et {exts.Count - 8} autres" : "");
+        string.Join(", ", exts.Take(8)) + (exts.Count > 8 ? " " + Loc.Format("Store_AndOthers", exts.Count - 8) : "");
 }
 
 /// <summary>Image and video extensions published by Microsoft for the Store. Package names were read with
@@ -90,36 +99,15 @@ public sealed class StoreCodecService(IPackageSource packages)
 {
     public static readonly IReadOnlyList<KnownStorePackage> Known =
     [
-        new("Microsoft.HEIFImageExtension", "Extensions d'image HEIF", StoreCodecKind.Image,
-            "images HEIF et HEIC",
-            "Les photos HEIF/HEIC ne s'ouvriront plus ni n'auront de miniature dans l'Explorateur, Photos ou Paint, sauf si WICKit les gère.",
-            ["HEIF", "HEIC"], "9PMMSR1CGPWG", StoreAdvice.WithHevc),
-        new("Microsoft.WebpImageExtension", "Extensions d'image WebP", StoreCodecKind.Image,
-            "images WebP",
-            "Les images WebP ne s'ouvriront plus ni n'auront de miniature dans l'Explorateur, Photos ou Paint, sauf si WICKit les gère.",
-            ["WebP"], "9PG2DK419DRG", StoreAdvice.NotNeeded),
-        new("Microsoft.RawImageExtension", "Extension d'image RAW", StoreCodecKind.Image,
-            "photos RAW d'appareils photo",
-            "Les photos RAW (NEF, ARW, CR2…) ne s'ouvriront plus ni n'auront de miniature avec le décodeur de Microsoft, sauf si WICKit les gère.",
-            ["Raw Image", "RAW"], "9NCTDW2W1BH8", StoreAdvice.NotNeeded),
-        new("Microsoft.HEVCVideoExtension", "Extensions vidéo HEVC", StoreCodecKind.Video,
-            "vidéos HEVC (H.265)",
-            "Les vidéos HEVC (H.265) n'auront plus de miniature, et plusieurs applications ne pourront plus les lire.", [], "9NMZLZ57R3T7", StoreAdvice.Recommended),
-        new("Microsoft.AV1VideoExtension", "Extension vidéo AV1", StoreCodecKind.Video,
-            "vidéos AV1",
-            "Les vidéos AV1 n'auront plus de miniature, et plusieurs applications ne pourront plus les lire.", [], "9MVZQVXJBQ9V", StoreAdvice.Video),
-        new("Microsoft.VP9VideoExtensions", "Extensions vidéo VP9", StoreCodecKind.Video,
-            "vidéos VP9",
-            "Les vidéos VP9 n'auront plus de miniature, et plusieurs applications ne pourront plus les lire.", [], "9N4D0MSMP0PT", StoreAdvice.Video),
-        new("Microsoft.WebMediaExtensions", "Extensions de médias web", StoreCodecKind.Video,
-            "formats audio et vidéo du web",
-            "Les formats audio et vidéo du web pris en charge par ce composant ne seront plus lus ni affichés par Windows.", [], "9N5TDP8VCMHS", StoreAdvice.Video),
-        new("Microsoft.MPEG2VideoExtension", "Extension vidéo MPEG-2", StoreCodecKind.Video,
-            "vidéos MPEG-2",
-            "Les vidéos MPEG-2 n'auront plus de miniature, et plusieurs applications ne pourront plus les lire.", [], "9N95Q1ZZPMH4", StoreAdvice.Video),
-        new("Microsoft.AVCEncoderVideoExtension", "Extension d'encodage vidéo H.264", StoreCodecKind.Video,
-            "encodage vidéo H.264 (AVC)",
-            "Les applications ne pourront plus enregistrer ou exporter en H.264 avec ce composant.", []),
+        new("Microsoft.HEIFImageExtension", StoreCodecKind.Image, ["HEIF", "HEIC"], "9PMMSR1CGPWG", StoreAdvice.WithHevc),
+        new("Microsoft.WebpImageExtension", StoreCodecKind.Image, ["WebP"], "9PG2DK419DRG", StoreAdvice.NotNeeded),
+        new("Microsoft.RawImageExtension", StoreCodecKind.Image, ["Raw Image", "RAW"], "9NCTDW2W1BH8", StoreAdvice.NotNeeded),
+        new("Microsoft.HEVCVideoExtension", StoreCodecKind.Video, [], "9NMZLZ57R3T7", StoreAdvice.Recommended),
+        new("Microsoft.AV1VideoExtension", StoreCodecKind.Video, [], "9MVZQVXJBQ9V", StoreAdvice.Video),
+        new("Microsoft.VP9VideoExtensions", StoreCodecKind.Video, [], "9N4D0MSMP0PT", StoreAdvice.Video),
+        new("Microsoft.WebMediaExtensions", StoreCodecKind.Video, [], "9N5TDP8VCMHS", StoreAdvice.Video),
+        new("Microsoft.MPEG2VideoExtension", StoreCodecKind.Video, [], "9N95Q1ZZPMH4", StoreAdvice.Video),
+        new("Microsoft.AVCEncoderVideoExtension", StoreCodecKind.Video, []),
     ];
 
     /// <summary>The known packages installed for the current user, in the order of <see cref="Known"/>.</summary>
@@ -147,12 +135,11 @@ public sealed class StoreCodecService(IPackageSource packages)
 
     /// <summary>Text of the confirmation for "Tout désinstaller": what stops working, and what is left alone.</summary>
     public static string RemoveAllConfirmText(IReadOnlyList<StoreCodec> codecs, bool hevcInstalled) =>
-        "Ces extensions d'image seront retirées de votre compte Windows (les autres comptes ne sont pas touchés) :\n" +
+        Loc.Get("Store_All_Intro") + "\n" +
         string.Concat(codecs.Select(c => $"\n• {c.Title} : {c.Package.StopsWorking}")) +
-        "\n\nWICKit continue d'ouvrir " + StoreCodec.Join(codecs.SelectMany(c => c.TakenOver).Distinct().OrderBy(e => e, StringComparer.Ordinal).ToList()) + "." +
-        "\n\nLes extensions vidéo ne sont pas touchées" +
-        (hevcInstalled ? ", HEVC non plus : WICKit n'ouvre pas les photos HEIC sans elle" : "") +
-        ".\n\nVous pourrez les réinstaller gratuitement depuis le Microsoft Store.";
+        "\n\n" + Loc.Format("Store_AllKeepsOpening", StoreCodec.Join(codecs.SelectMany(c => c.TakenOver).Distinct().OrderBy(e => e, StringComparer.Ordinal).ToList())) +
+        "\n\n" + Loc.Get(hevcInstalled ? "Store_AllVideoUntouchedHevc" : "Store_AllVideoUntouched") +
+        "\n\n" + Loc.Get("Store_All_Reinstall");
 
     /// <summary>Removes the packages that WICKit replaces (<see cref="StoreCodec.IsReplaced"/>), one by one.
     /// Returns the error texts (empty when all went well).</summary>
@@ -190,7 +177,7 @@ public sealed class StoreCodecService(IPackageSource packages)
         var installed = await packages.ListAsync(ct);
         var pkg = installed.FirstOrDefault(p => string.Equals(p.FullName, fullName, StringComparison.OrdinalIgnoreCase));
         if (pkg is null || !Known.Any(k => string.Equals(k.Name, pkg.Name, StringComparison.OrdinalIgnoreCase)))
-            return "Ce composant n'est pas dans la liste des extensions Microsoft gérées par WICKit : rien n'a été retiré.";
+            return Loc.Get("Store_NotKnown");
         return await packages.RemoveAsync(pkg.FullName, ct);
     }
 }

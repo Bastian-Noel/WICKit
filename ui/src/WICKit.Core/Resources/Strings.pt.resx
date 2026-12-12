@@ -1,0 +1,601 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts of the interface (docs/DECISIONS.md, i18n). Português (do Brasil), see docs/DECISIONS.md.
+     Keys are the same in every file; {0}, {1}… are filled by Loc.Format; X_One / X_Other are the singular and plural of Loc.Plural. -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="App_Avertissement" xml:space="preserve"><value>Aviso</value></data>
+  <data name="App_Busy" xml:space="preserve"><value>Já há uma operação em andamento.</value></data>
+  <data name="App_Erreur" xml:space="preserve"><value>Erro</value></data>
+  <data name="App_ExtractedChanged" xml:space="preserve"><value>Os arquivos de instalação extraídos do WICKit.exe foram modificados: operação cancelada. Reinicie o aplicativo.</value></data>
+  <data name="App_Information" xml:space="preserve"><value>Informação</value></data>
+  <data name="Badge_HandledByWindows" xml:space="preserve"><value>Já gerenciado pelo Windows ({0})</value></data>
+  <data name="Badge_HandledByWindows_Tip" xml:space="preserve"><value>Outro decodificador já funciona neste computador para {0}; o WICKit só o substitui se você marcar a caixa.</value></data>
+  <data name="Badge_ManagedByWickit" xml:space="preserve"><value>Gerenciado pelo WICKit</value></data>
+  <data name="Badge_ManagedByWickit_Tip" xml:space="preserve"><value>O Windows está usando o decodificador “{0}” para {1}: miniaturas e abertura em Fotos ou Paint.</value></data>
+  <data name="Badge_MissingPlugin" xml:space="preserve"><value>Componente ausente</value></data>
+  <data name="Badge_MissingPlugin_Tip" xml:space="preserve"><value>O decodificador deste formato precisa de um plugin que não está nesta versão (por exemplo, o decodificador HEVC).</value></data>
+  <data name="Badge_NeedsComponent" xml:space="preserve"><value>⚠ Requer {0}</value></data>
+  <data name="Badge_NeedsComponent_Tip" xml:space="preserve"><value>{0} não está instalado (ou é muito antigo): {1} só será ativado quando o componente estiver instalado.</value></data>
+  <data name="Badge_NotYet" xml:space="preserve"><value>Ainda não disponível</value></data>
+  <data name="Badge_NotYet_Tip" xml:space="preserve"><value>Este formato ainda não é decodificado pelo WICKit: não é possível ativá-lo.</value></data>
+  <data name="Badge_ReplacesWindows" xml:space="preserve"><value>Substitui o decodificador do Windows</value></data>
+  <data name="Badge_ReplacesWindows_Tip" xml:space="preserve"><value>O Windows já decodifica {0} com “{1}”; ao marcar esta caixa, o WICKit assume o lugar dele.</value></data>
+  <data name="Cache_Cleared" xml:space="preserve"><value>Cache de miniaturas limpo</value></data>
+  <data name="Cmd_Activate" xml:space="preserve"><value>Ativação: {0}</value></data>
+  <data name="Cmd_ClearCache" xml:space="preserve"><value>Cache de miniaturas</value></data>
+  <data name="Cmd_Doctor" xml:space="preserve"><value>Diagnóstico</value></data>
+  <data name="Cmd_EnableFormats" xml:space="preserve"><value>Ativação dos formatos</value></data>
+  <data name="Cmd_Fetch" xml:space="preserve"><value>Componente externo {0}</value></data>
+  <data name="Cmd_FetchList" xml:space="preserve"><value>Componentes externos</value></data>
+  <data name="Cmd_Icons" xml:space="preserve"><value>Ícones para os arquivos</value></data>
+  <data name="Cmd_IconsRemove" xml:space="preserve"><value>Remoção dos ícones</value></data>
+  <data name="Cmd_InstallModules" xml:space="preserve"><value>Instalação dos módulos: {0}</value></data>
+  <data name="Cmd_InstallRuntime" xml:space="preserve"><value>Instalação do runtime</value></data>
+  <data name="Cmd_InstallWickit" xml:space="preserve"><value>Instalação do WICKit</value></data>
+  <data name="Cmd_MenuInstall" xml:space="preserve"><value>Menu de contexto de conversão</value></data>
+  <data name="Cmd_MenuRemove" xml:space="preserve"><value>Remoção do menu de contexto</value></data>
+  <data name="Cmd_Orphans" xml:space="preserve"><value>Limpeza dos registros órfãos</value></data>
+  <data name="Cmd_RemoveModules" xml:space="preserve"><value>Remoção dos módulos: {0}</value></data>
+  <data name="Cmd_RemoveOld" xml:space="preserve"><value>Remoção da instalação antiga</value></data>
+  <data name="Cmd_ReplaceIcons" xml:space="preserve"><value>Substituição dos ícones existentes</value></data>
+  <data name="Cmd_RestoreIcons" xml:space="preserve"><value>Volta aos ícones originais</value></data>
+  <data name="Cmd_Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Cmd_UninstallAll" xml:space="preserve"><value>Desinstalação completa</value></data>
+  <data name="Cmd_UpdateRuntime" xml:space="preserve"><value>Atualização do runtime</value></data>
+  <data name="Common_AdminPrompt" xml:space="preserve"><value>O Windows pedirá permissão de administrador.</value></data>
+  <data name="Common_Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Common_InProgress" xml:space="preserve"><value>Em andamento…</value></data>
+  <data name="Common_No" xml:space="preserve"><value>Não</value></data>
+  <data name="Common_Wait" xml:space="preserve"><value>Aguarde</value></data>
+  <data name="Common_Yes" xml:space="preserve"><value>Sim</value></data>
+  <data name="Comp_AlreadyInstalled" xml:space="preserve"><value>Já instalado</value></data>
+  <data name="Comp_AlreadyInstalledText" xml:space="preserve"><value>Este componente já está instalado.</value></data>
+  <data name="Comp_Cancelled" xml:space="preserve"><value>Cancelado</value></data>
+  <data name="Comp_CancelledText" xml:space="preserve"><value>O download foi cancelado. Nada foi iniciado.</value></data>
+  <data name="Comp_Dialog_Admin" xml:space="preserve"><value>O Windows pode pedir permissão de administrador para este instalador.</value></data>
+  <data name="Comp_Dialog_File" xml:space="preserve"><value>Arquivo: {0}</value></data>
+  <data name="Comp_Dialog_Launch" xml:space="preserve"><value>Iniciar o instalador</value></data>
+  <data name="Comp_Dialog_NotNow" xml:space="preserve"><value>Agora não</value></data>
+  <data name="Comp_Dialog_Sha" xml:space="preserve"><value>SHA-256: {0}</value></data>
+  <data name="Comp_Dialog_Signer" xml:space="preserve"><value>Signatário: {0}</value></data>
+  <data name="Comp_Dialog_Title" xml:space="preserve"><value>Iniciar o instalador de {0}?</value></data>
+  <data name="Comp_Dialog_Verified" xml:space="preserve"><value>O WICKit verificou a assinatura deste arquivo. Ele só o iniciará se você concordar agora.</value></data>
+  <data name="Comp_DragCaption" xml:space="preserve"><value>Verificar este arquivo</value></data>
+  <data name="Comp_Installed" xml:space="preserve"><value>{0} está instalado</value></data>
+  <data name="Comp_InstalledText" xml:space="preserve"><value>Os formatos que dependiam dele poderão ser ativados pela página Formatos.</value></data>
+  <data name="Comp_LinkCopied" xml:space="preserve"><value>Link copiado. Abra-o no navegador: o download será detectado aqui.</value></data>
+  <data name="Comp_ListUnavailable" xml:space="preserve"><value>Lista de componentes indisponível</value></data>
+  <data name="Comp_None" xml:space="preserve"><value>Nenhum componente externo é declarado por esta versão do wickit.exe.</value></data>
+  <data name="Comp_NotLaunched" xml:space="preserve"><value>Instalador não iniciado</value></data>
+  <data name="Comp_NotValidated" xml:space="preserve"><value>Não foi possível validar o arquivo.</value></data>
+  <data name="Comp_NothingToLaunch" xml:space="preserve"><value>Nenhum arquivo para iniciar</value></data>
+  <data name="Comp_StepChecking" xml:space="preserve"><value>Verificando o arquivo…</value></data>
+  <data name="Comp_StepOpening" xml:space="preserve"><value>Abrindo a página oficial…</value></data>
+  <data name="Comp_StepWaiting" xml:space="preserve"><value>Aguardando o download…</value></data>
+  <data name="Comp_TitleCliMissing" xml:space="preserve"><value>wickit.exe não encontrado</value></data>
+  <data name="Comp_TitlePublisher" xml:space="preserve"><value>Editor inesperado: arquivo recusado</value></data>
+  <data name="Comp_TitleSignature" xml:space="preserve"><value>Assinatura inválida: arquivo recusado</value></data>
+  <data name="Comp_TitleTimeout" xml:space="preserve"><value>Nenhum arquivo recebido</value></data>
+  <data name="Comp_WaitingFile" xml:space="preserve"><value>Aguardando o arquivo</value></data>
+  <data name="Component_NeededFor" xml:space="preserve"><value>Necessário para: {0}</value></data>
+  <data name="Component_ghostscript_NeededFor" xml:space="preserve"><value>EPS, arquivos antigos do Illustrator</value></data>
+  <data name="Components_Actualiser" xml:space="preserve"><value>Atualizar</value></data>
+  <data name="Components_Annuler" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Components_CertainsFormatsEpsAnciens" xml:space="preserve"><value>Alguns formatos (EPS, arquivos antigos do Illustrator…) precisam de um software de terceiros. O WICKit não o inclui: você o baixa da página oficial, o WICKit detecta o arquivo, verifica a assinatura e deixa você decidir se quer iniciar o instalador.</value></data>
+  <data name="Components_Chargement" xml:space="preserve"><value>Carregando</value></data>
+  <data name="Components_ChoisirDansParametres" xml:space="preserve"><value>Escolher em Configurações</value></data>
+  <data name="Components_ChoisirLeFichier" xml:space="preserve"><value>Escolher arquivo…</value></data>
+  <data name="Components_Composants" xml:space="preserve"><value>Componentes</value></data>
+  <data name="Components_ComposantsExternes" xml:space="preserve"><value>Componentes externos</value></data>
+  <data name="Components_CopierLeLien" xml:space="preserve"><value>Copiar link</value></data>
+  <data name="Components_LancerLInstallateur" xml:space="preserve"><value>Iniciar o instalador…</value></data>
+  <data name="Components_OuvrirDansLeNavigateur" xml:space="preserve"><value>Abrir no navegador</value></data>
+  <data name="Components_RetourAuxFormats" xml:space="preserve"><value>Voltar aos formatos</value></data>
+  <data name="Components_WickitExeIntrouvable" xml:space="preserve"><value>wickit.exe não encontrado</value></data>
+  <data name="Diff_Admin" xml:space="preserve"><value>O Windows pedirá permissão de administrador somente para esta operação.</value></data>
+  <data name="Diff_CopyFirst" xml:space="preserve"><value>Os decodificadores são copiados primeiro para C:\Program Files\WICKit, para que os formatos continuem ativos mesmo que este arquivo seja movido.</value></data>
+  <data name="Diff_ExtAdded" xml:space="preserve"><value>Extensões adicionadas</value></data>
+  <data name="Diff_ExtRemoved" xml:space="preserve"><value>Extensões removidas</value></data>
+  <data name="Diff_ModulesOff" xml:space="preserve"><value>Módulos desativados</value></data>
+  <data name="Diff_ModulesOn" xml:space="preserve"><value>Módulos ativados</value></data>
+  <data name="Diff_ModulesOnly" xml:space="preserve"><value>A seleção dos módulos muda, sem efeito sobre as extensões.</value></data>
+  <data name="Diff_Waiting" xml:space="preserve"><value>Aguardando {0}</value></data>
+  <data name="Ext_AccessibleName" xml:space="preserve"><value>Extensão {0}</value></data>
+  <data name="Formats_Activating" xml:space="preserve"><value>Ativando…</value></data>
+  <data name="Formats_Active" xml:space="preserve"><value>Ativado</value></data>
+  <data name="Formats_ActiverMaintenant" xml:space="preserve"><value>Ativar agora</value></data>
+  <data name="Formats_ActivezLesTypesDe" xml:space="preserve"><value>Ative os tipos de arquivo que devem aparecer como miniatura no Explorador de Arquivos e abrir em Fotos ou Paint, depois clique em Aplicar. Os que o Windows já suporta não vêm marcados por padrão.</value></data>
+  <data name="Formats_AffichageCompact" xml:space="preserve"><value>Exibição compacta</value></data>
+  <data name="Formats_AffichageDesFormats" xml:space="preserve"><value>Exibição dos formatos</value></data>
+  <data name="Formats_AffichageDetaille" xml:space="preserve"><value>Exibição detalhada</value></data>
+  <data name="Formats_Appliquer" xml:space="preserve"><value>Aplicar</value></data>
+  <data name="Formats_AppliquerLesChangementsUne" xml:space="preserve"><value>Aplicar as alterações (uma única solicitação de permissão de administrador)</value></data>
+  <data name="Formats_ApplyCount" xml:space="preserve"><value>Aplicar ({0})</value></data>
+  <data name="Formats_ApplyQuestion" xml:space="preserve"><value>Aplicar as alterações?</value></data>
+  <data name="Formats_Applying" xml:space="preserve"><value>Aplicando…</value></data>
+  <data name="Formats_CannotRead" xml:space="preserve"><value>Não foi possível ler o status dos formatos. {0}</value></data>
+  <data name="Formats_Chargement" xml:space="preserve"><value>Carregando</value></data>
+  <data name="Formats_ChoisirDansParametres" xml:space="preserve"><value>Escolher em Configurações</value></data>
+  <data name="Formats_Close" xml:space="preserve"><value>Fechar</value></data>
+  <data name="Formats_Compact" xml:space="preserve"><value>Compacta</value></data>
+  <data name="Formats_Detaille" xml:space="preserve"><value>Detalhada</value></data>
+  <data name="Formats_Formats" xml:space="preserve"><value>Formatos</value></data>
+  <data name="Formats_Missing1" xml:space="preserve"><value>{0} não pode ser ativado enquanto {1} não estiver instalado (ou não for recente o bastante).</value></data>
+  <data name="Formats_Missing2" xml:space="preserve"><value>Nos dois casos, o restante da sua seleção é ativado agora, por enquanto sem {0}; {0} será oferecido assim que {1} for detectado.</value></data>
+  <data name="Formats_MissingInstall" xml:space="preserve"><value>Instalar {0}</value></data>
+  <data name="Formats_MissingSkip" xml:space="preserve"><value>Ativar o restante sem {0}</value></data>
+  <data name="Formats_MissingTitle" xml:space="preserve"><value>{0} é necessário</value></data>
+  <data name="Formats_NewerCli" xml:space="preserve"><value>Versão mais recente do wickit.exe</value></data>
+  <data name="Formats_NewerCliText" xml:space="preserve"><value>O wickit.exe usa um formato de resposta mais recente que o deste aplicativo; algumas informações podem estar ausentes.</value></data>
+  <data name="Formats_NoChange" xml:space="preserve"><value>Nenhuma alteração</value></data>
+  <data name="Formats_NoCli" xml:space="preserve"><value>Nenhum formato para exibir sem o wickit.exe.</value></data>
+  <data name="Formats_NoModule" xml:space="preserve"><value>O wickit.exe não informa nenhum módulo.</value></data>
+  <data name="Formats_NonActive" xml:space="preserve"><value>Não ativado</value></data>
+  <data name="Formats_NothingYet" xml:space="preserve"><value>Nada a ativar por enquanto</value></data>
+  <data name="Formats_NothingYetText" xml:space="preserve"><value>Estes formatos serão oferecidos assim que o componente for instalado.</value></data>
+  <data name="Formats_OperationEnCours" xml:space="preserve"><value>Operação em andamento</value></data>
+  <data name="Formats_PasEncoreDisponibles" xml:space="preserve"><value>Ainda não disponíveis</value></data>
+  <data name="Formats_PendingText" xml:space="preserve"><value>Uma única solicitação de permissão de administrador.</value></data>
+  <data name="Formats_PendingTitle" xml:space="preserve"><value>{0} está instalado: ativar {1} agora?</value></data>
+  <data name="Formats_Preselected" xml:space="preserve"><value>Seleção recomendada pré-marcada</value></data>
+  <data name="Formats_PreselectedText" xml:space="preserve"><value>Confira os formatos marcados e clique em Aplicar para ativá-los.</value></data>
+  <data name="Formats_RechercherUnFormat" xml:space="preserve"><value>Pesquisar um formato…</value></data>
+  <data name="Formats_RechercherUnFormatOu" xml:space="preserve"><value>Pesquisar um formato ou uma extensão</value></data>
+  <data name="Formats_Recommandes" xml:space="preserve"><value>Recomendados</value></data>
+  <data name="Formats_Reessayer" xml:space="preserve"><value>Tentar novamente</value></data>
+  <data name="Formats_Revert" xml:space="preserve"><value>Voltar ao estado instalado</value></data>
+  <data name="Formats_SelectionRecommandee" xml:space="preserve"><value>Seleção recomendada</value></data>
+  <data name="Formats_SelectionRecommandeeActiveLes" xml:space="preserve"><value>Seleção recomendada: ativa os tipos de arquivo recomendados em cada categoria disponível</value></data>
+  <data name="Formats_ToutDeselectionner" xml:space="preserve"><value>Limpar seleção</value></data>
+  <data name="Formats_ToutSelectionner" xml:space="preserve"><value>Selecionar tudo</value></data>
+  <data name="Formats_WickitExeIntrouvable" xml:space="preserve"><value>wickit.exe não encontrado</value></data>
+  <data name="Host_Empty" xml:space="preserve"><value>Nenhum arquivo nesta pasta.</value></data>
+  <data name="Host_NoFolder" xml:space="preserve"><value>A pasta “{0}” não existe.</value></data>
+  <data name="Host_NoView" xml:space="preserve"><value>A exibição do Explorador de Arquivos não foi criada.</value></data>
+  <data name="Host_OpenFailed" xml:space="preserve"><value>O Explorador de Arquivos não conseguiu abrir “{0}” ({1}).</value></data>
+  <data name="Host_Unknown" xml:space="preserve"><value>O Windows não reconhece a pasta “{0}” ({1}).</value></data>
+  <data name="Host_WindowFailed" xml:space="preserve"><value>Não foi possível criar a janela de visualização.</value></data>
+  <data name="Host_WindowTitle" xml:space="preserve"><value>Visualização dos exemplos - WICKit</value></data>
+  <data name="Icons_AccessibleName" xml:space="preserve"><value>Ícone para os arquivos {0}</value></data>
+  <data name="Icons_Applying" xml:space="preserve"><value>Aplicando os logotipos…</value></data>
+  <data name="Icons_ExtensionsHeader" xml:space="preserve"><value>Extensões afetadas ({0} de {1})</value></data>
+  <data name="Icons_NoneAdded" xml:space="preserve"><value>Nenhum logotipo adicionado: ative primeiro alguns formatos (página Formatos), ou o Windows já exibe um ícone para esses arquivos (veja a opção acima).</value></data>
+  <data name="Icons_Removing" xml:space="preserve"><value>Removendo os logotipos…</value></data>
+  <data name="Icons_Replaced" xml:space="preserve"><value>Ícone de outro aplicativo substituído pelo logotipo do formato para: {0}.</value></data>
+  <data name="Icons_SummaryOff" xml:space="preserve"><value>Desativados: os arquivos mantêm o ícone que o Windows lhes dá.</value></data>
+  <data name="Icons_SummaryOn_One" xml:space="preserve"><value>Ativados: {0} tipo de arquivo exibe o logotipo do seu formato.</value></data>
+  <data name="Icons_SummaryOn_Other" xml:space="preserve"><value>Ativados: {0} tipos de arquivo exibem o logotipo do seu formato.</value></data>
+  <data name="Icons_Unavailable" xml:space="preserve"><value>Status indisponível: wickit.exe não foi encontrado.</value></data>
+  <data name="Issue_Cache" xml:space="preserve"><value>As miniaturas já armazenadas em cache podem continuar antigas: limpe o cache de miniaturas.</value></data>
+  <data name="Issue_Code" xml:space="preserve"><value>código {0}</value></data>
+  <data name="Issue_Conflict" xml:space="preserve"><value>Outro software (extensão da Microsoft Store, Icaros…) também declara este formato; o Windows pode escolher o decodificador dele no lugar do WICKit.</value></data>
+  <data name="Issue_Dll" xml:space="preserve"><value>Um arquivo do runtime está ausente ou foi movido: reinstale o runtime a partir deste aplicativo.</value></data>
+  <data name="Issue_Error" xml:space="preserve"><value>Este problema impede o WICKit de funcionar para este formato.</value></data>
+  <data name="Issue_Info" xml:space="preserve"><value>Informação, nenhuma ação é necessária.</value></data>
+  <data name="Issue_LevelError" xml:space="preserve"><value>Erro</value></data>
+  <data name="Issue_LevelInfo" xml:space="preserve"><value>Informação</value></data>
+  <data name="Issue_LevelWarning" xml:space="preserve"><value>Aviso</value></data>
+  <data name="Issue_NotListed" xml:space="preserve"><value>O Windows não está vendo o decodificador do WICKit para este formato: reinstale o módulo ou execute “wickit doctor” em um terminal para ver os detalhes.</value></data>
+  <data name="Issue_Plugin" xml:space="preserve"><value>Falta um plugin opcional (por exemplo, um decodificador HEVC): o formato correspondente continua desativado.</value></data>
+  <data name="Issue_Runtime" xml:space="preserve"><value>O runtime (C:\Program Files\WICKit) não está instalado ou não corresponde a esta versão.</value></data>
+  <data name="Issue_State" xml:space="preserve"><value>O arquivo install.json não corresponde mais ao registro: aplique a seleção novamente ou desinstale tudo.</value></data>
+  <data name="Issue_Warning" xml:space="preserve"><value>Este ponto pode atrapalhar a exibição das imagens ou das miniaturas.</value></data>
+  <data name="Launch_Changed" xml:space="preserve"><value>O arquivo mudou depois da verificação: ele não é iniciado. Baixe-o novamente.</value></data>
+  <data name="Launch_Failed" xml:space="preserve"><value>Não foi possível iniciar o instalador: {0}</value></data>
+  <data name="Launch_NotFound" xml:space="preserve"><value>O arquivo “{0}” não foi encontrado.</value></data>
+  <data name="Launch_NotVerified" xml:space="preserve"><value>Este arquivo não foi verificado pelo WICKit: ele não é iniciado.</value></data>
+  <data name="Launch_Refused" xml:space="preserve"><value>Permissão negada: o instalador não foi iniciado.</value></data>
+  <data name="Launch_Started" xml:space="preserve"><value>O instalador foi iniciado. Conclua o assistente dele e atualize esta página.</value></data>
+  <data name="Launch_Unreadable" xml:space="preserve"><value>Não foi possível ler o arquivo novamente: {0}</value></data>
+  <data name="MainWindow_Chargement" xml:space="preserve"><value>Carregando</value></data>
+  <data name="MainWindow_ComposantsExternes" xml:space="preserve"><value>Componentes externos</value></data>
+  <data name="MainWindow_ErreurInattendue" xml:space="preserve"><value>Erro inesperado</value></data>
+  <data name="MainWindow_Etat" xml:space="preserve"><value>Status</value></data>
+  <data name="MainWindow_Formats" xml:space="preserve"><value>Formatos</value></data>
+  <data name="MainWindow_IconesEtApercu" xml:space="preserve"><value>Ícones e visualização</value></data>
+  <data name="MainWindow_NavigationPrincipale" xml:space="preserve"><value>Navegação principal</value></data>
+  <data name="Module_Checked_One" xml:space="preserve"><value>{0} marcada de {1}</value></data>
+  <data name="Module_Checked_Other" xml:space="preserve"><value>{0} marcadas de {1}</value></data>
+  <data name="Module_Extensions_One" xml:space="preserve"><value>{0} extensão</value></data>
+  <data name="Module_Extensions_Other" xml:space="preserve"><value>{0} extensões</value></data>
+  <data name="Module_NoExtension" xml:space="preserve"><value>Nenhuma extensão disponível</value></data>
+  <data name="Module_NotIncluded" xml:space="preserve"><value>Não incluído nesta versão</value></data>
+  <data name="Module_Off" xml:space="preserve"><value>Não ativado</value></data>
+  <data name="Module_On" xml:space="preserve"><value>Ativado</value></data>
+  <data name="Module_OnFileMissing" xml:space="preserve"><value>Ativado (arquivo não encontrado)</value></data>
+  <data name="Module_ToggleName" xml:space="preserve"><value>Ativar: {0}</value></data>
+  <data name="Module_heif_Summary" xml:space="preserve"><value>As fotos tiradas com um iPhone e as imagens AVIF.</value></data>
+  <data name="Module_heif_Title" xml:space="preserve"><value>Fotos de iPhone (HEIC) e AVIF</value></data>
+  <data name="Module_layers_Summary" xml:space="preserve"><value>Visualização de arquivos de edição em camadas (PSD, XCF, KRA…).</value></data>
+  <data name="Module_layers_Title" xml:space="preserve"><value>Arquivos Photoshop, GIMP, Krita</value></data>
+  <data name="Module_legacy_Summary" xml:space="preserve"><value>Imagens dos anos 80 e 90 (TGA, PCX, XPM…): miniaturas no Explorador de Arquivos e abertura em Fotos ou Paint.</value></data>
+  <data name="Module_legacy_Title" xml:space="preserve"><value>Formatos de imagem antigos</value></data>
+  <data name="Module_pro_Summary" xml:space="preserve"><value>Formatos usados em pós-produção, fotografia HDR e imagens científicas.</value></data>
+  <data name="Module_pro_Title" xml:space="preserve"><value>Imagens de cinema e HDR (EXR, JPEG 2000, DPX)</value></data>
+  <data name="Module_raw_Summary" xml:space="preserve"><value>Os arquivos brutos das câmeras Canon, Nikon, Sony e outras.</value></data>
+  <data name="Module_raw_Title" xml:space="preserve"><value>Fotos RAW de câmeras</value></data>
+  <data name="Module_vector_Summary" xml:space="preserve"><value>Logotipos e ilustrações, exibidos como miniaturas no Explorador de Arquivos.</value></data>
+  <data name="Module_vector_Title" xml:space="preserve"><value>Desenhos vetoriais (SVG, EPS, AI)</value></data>
+  <data name="Module_video_Summary" xml:space="preserve"><value>Miniatura, duração e resolução dos vídeos no Explorador de Arquivos.</value></data>
+  <data name="Module_video_Title" xml:space="preserve"><value>Vídeos: miniaturas e propriedades</value></data>
+  <data name="Module_video_pro_Summary" xml:space="preserve"><value>Miniaturas dos formatos de vídeo de gravação e de edição.</value></data>
+  <data name="Module_video_pro_Title" xml:space="preserve"><value>Vídeos profissionais</value></data>
+  <data name="Module_web_Summary" xml:space="preserve"><value>As imagens recentes da web, que o Windows nem sempre abre.</value></data>
+  <data name="Module_web_Title" xml:space="preserve"><value>Imagens modernas da web (WebP, JPEG XL)</value></data>
+  <data name="Msg_AppliedTitle" xml:space="preserve"><value>Alterações aplicadas</value></data>
+  <data name="Msg_BadArguments" xml:space="preserve"><value>O wickit.exe não entendeu o comando: a versão dele talvez não corresponda à do aplicativo.</value></data>
+  <data name="Msg_Cancelled" xml:space="preserve"><value>Operação cancelada.</value></data>
+  <data name="Msg_CancelledTitle" xml:space="preserve"><value>Operação cancelada</value></data>
+  <data name="Msg_CliMissing" xml:space="preserve"><value>wickit.exe não foi encontrado. Coloque-o ao lado do aplicativo ou indique o local dele em Configurações.</value></data>
+  <data name="Msg_CommandFailed" xml:space="preserve"><value>O comando falhou.</value></data>
+  <data name="Msg_CommandFailedCode" xml:space="preserve"><value>O comando falhou (código “{0}”).</value></data>
+  <data name="Msg_Crashed" xml:space="preserve"><value>O wickit.exe parou sem fornecer um resultado (código {0}).</value></data>
+  <data name="Msg_Done" xml:space="preserve"><value>Concluído.</value></data>
+  <data name="Msg_DoneBeforeError_One" xml:space="preserve"><value>({0} extensão já estava modificada antes do erro.)</value></data>
+  <data name="Msg_DoneBeforeError_Other" xml:space="preserve"><value>({0} extensões já estavam modificadas antes do erro.)</value></data>
+  <data name="Msg_DownloadsNotFound" xml:space="preserve"><value>A pasta Downloads não foi encontrada.</value></data>
+  <data name="Msg_ElevatedNoResult" xml:space="preserve"><value>Não foi possível ler o resultado do comando de administrador (arquivo de resultado ausente).</value></data>
+  <data name="Msg_ElevationRefused" xml:space="preserve"><value>Permissão de administrador negada: nenhuma alteração foi feita.</value></data>
+  <data name="Msg_ElevationRequired" xml:space="preserve"><value>Esta operação exige direitos de administrador.</value></data>
+  <data name="Msg_FailureTitle" xml:space="preserve"><value>Falha</value></data>
+  <data name="Msg_FileNotFound" xml:space="preserve"><value>O arquivo não foi encontrado.</value></data>
+  <data name="Msg_LastMessage" xml:space="preserve"><value>Última mensagem: {0}</value></data>
+  <data name="Msg_LaunchFailed" xml:space="preserve"><value>Não foi possível iniciar o wickit.exe: {0}</value></data>
+  <data name="Msg_Malformed" xml:space="preserve"><value>O wickit.exe retornou uma resposta ilegível ({0}).</value></data>
+  <data name="Msg_ManyChanged" xml:space="preserve"><value>{0} extensões modificadas: {1}.</value></data>
+  <data name="Msg_NoneChanged" xml:space="preserve"><value>Nenhuma extensão foi alterada.</value></data>
+  <data name="Msg_NothingText" xml:space="preserve"><value>Nenhuma alteração a aplicar.</value></data>
+  <data name="Msg_NothingTitle" xml:space="preserve"><value>Nada a fazer</value></data>
+  <data name="Msg_OneChanged" xml:space="preserve"><value>1 extensão modificada: {0}.</value></data>
+  <data name="Msg_PublisherMismatch" xml:space="preserve"><value>O arquivo é assinado por um editor diferente do esperado: ele não é usado.</value></data>
+  <data name="Msg_SignatureInvalid" xml:space="preserve"><value>O arquivo não tem uma assinatura digital válida: ele não é usado.</value></data>
+  <data name="Msg_Timeout" xml:space="preserve"><value>Nenhum arquivo completo apareceu dentro do prazo previsto.</value></data>
+  <data name="Msg_Unknown" xml:space="preserve"><value>desconhecido</value></data>
+  <data name="Msg_UnknownError" xml:space="preserve"><value>Erro desconhecido.</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>Configurações</value></data>
+  <data name="Plan_EnableLater" xml:space="preserve"><value>Você poderá ativar formatos mais tarde, na página Formatos.</value></data>
+  <data name="Plan_FormatsOff" xml:space="preserve"><value>Nenhum formato está ativado: você os escolherá na página Formatos.</value></data>
+  <data name="Plan_FormatsOn" xml:space="preserve"><value>Os formatos recomendados (os que o Windows ainda não abre) são ativados para suas fotos e vídeos.</value></data>
+  <data name="Plan_Installer_Copy" xml:space="preserve"><value>O aplicativo é copiado para C:\Program Files\WICKit.</value></data>
+  <data name="Plan_Installer_Decoders" xml:space="preserve"><value>Os decodificadores são copiados para a mesma pasta.</value></data>
+  <data name="Plan_Installer_Entry" xml:space="preserve"><value>Uma entrada do WICKit aparece em Configurações › Aplicativos.</value></data>
+  <data name="Plan_Installer_Shortcut" xml:space="preserve"><value>Um atalho do WICKit é adicionado ao menu Iniciar.</value></data>
+  <data name="Plan_NothingChanges" xml:space="preserve"><value>Nada muda no Windows: o WICKit permanece em {0}.</value></data>
+  <data name="Plan_Portable_Decoders" xml:space="preserve"><value>Os decodificadores são copiados para C:\Program Files\WICKit mesmo assim: o Windows precisa encontrá-los mesmo que este arquivo seja movido.</value></data>
+  <data name="Plan_Portable_Entry" xml:space="preserve"><value>Uma entrada do WICKit é criada em Configurações › Aplicativos: ela serve para desinstalar tudo.</value></data>
+  <data name="Plan_Portable_Stays" xml:space="preserve"><value>O aplicativo permanece onde está ({0}).</value></data>
+  <data name="Plan_RemoveLater" xml:space="preserve"><value>Depois, tudo pode ser removido em Configurações › Aplicativos ou na página Status.</value></data>
+  <data name="Preview_Apercu" xml:space="preserve"><value>Visualização</value></data>
+  <data name="Preview_Appliquer" xml:space="preserve"><value>Aplicar</value></data>
+  <data name="Preview_AppliquerLesIcones" xml:space="preserve"><value>Aplicar os ícones</value></data>
+  <data name="Preview_AppliquerUneSeuleDemande" xml:space="preserve"><value>Aplicar (uma única solicitação de permissão de administrador)</value></data>
+  <data name="Preview_ChaqueTypeDeFichier" xml:space="preserve"><value>Cada tipo de arquivo suportado (PSD, RAW, HEIC, SVG…) recebe o logotipo do próprio formato, nunca o logotipo do WICKit. As miniaturas sempre têm prioridade: quando o Windows consegue exibir a visualização de uma imagem, é ela que aparece, e o logotipo só aparece onde não há miniatura (modos Detalhes e Lista, ícones pequenos).</value></data>
+  <data name="Preview_CocherToutesLesExtensions" xml:space="preserve"><value>Marcar todas as extensões</value></data>
+  <data name="Preview_DecocherToutesLesExtensions" xml:space="preserve"><value>Desmarcar todas as extensões</value></data>
+  <data name="Preview_DecochezLesExtensionsPour" xml:space="preserve"><value>Desmarque as extensões para as quais você não quer o logotipo do formato.</value></data>
+  <data name="Preview_Downloading" xml:space="preserve"><value>Baixando do GitHub… {0}</value></data>
+  <data name="Preview_ExtensionsConcernees" xml:space="preserve"><value>Extensões afetadas</value></data>
+  <data name="Preview_IconesDesFichiers" xml:space="preserve"><value>Ícones dos arquivos</value></data>
+  <data name="Preview_IconesEtApercu" xml:space="preserve"><value>Ícones e visualização</value></data>
+  <data name="Preview_InstallFailed" xml:space="preserve"><value>Não foi possível instalar</value></data>
+  <data name="Preview_Installed" xml:space="preserve"><value>Exemplos instalados</value></data>
+  <data name="Preview_InstalledText" xml:space="preserve"><value>{0} arquivos em {1}</value></data>
+  <data name="Preview_InstallezDesFichiersD" xml:space="preserve"><value>Instale arquivos de exemplo (um por formato) para ver no Explorador de Arquivos as miniaturas que o Windows exibe.</value></data>
+  <data name="Preview_Installing" xml:space="preserve"><value>Instalando… {0}</value></data>
+  <data name="Preview_IntroEmpty" xml:space="preserve"><value>Instale arquivos de exemplo (um por formato) para ver no Explorador de Arquivos as miniaturas que o Windows exibe.</value></data>
+  <data name="Preview_IntroInstalled" xml:space="preserve"><value>A visualização abre em uma janela que é a exibição do Explorador de Arquivos do Windows: o que você vê nela é o que o Windows realmente exibe.</value></data>
+  <data name="Preview_LeLogoDuFormat" xml:space="preserve"><value>O logotipo do formato toma o lugar do ícone que outro programa já fornece (a Adobe para PSD, por exemplo). Apenas o ícone muda: o programa que abre os arquivos continua o mesmo, e as miniaturas não são afetadas. Um ícone definido para um único usuário, ou vinculado a um pacote do Windows, não pode ser substituído. Voltar à primeira opção restaura o ícone original.</value></data>
+  <data name="Preview_LogosDeFormatActives" xml:space="preserve"><value>Logotipos de formato ativados</value></data>
+  <data name="Preview_LogosDeFormatDesactives" xml:space="preserve"><value>Logotipos de formato desativados</value></data>
+  <data name="Preview_LogosDeFormatSur" xml:space="preserve"><value>Logotipos de formato nos arquivos</value></data>
+  <data name="Preview_ModeDesIcones" xml:space="preserve"><value>Modo dos ícones</value></data>
+  <data name="Preview_NeRienChanger" xml:space="preserve"><value>Não alterar nada</value></data>
+  <data name="Preview_NeRienChangerLe" xml:space="preserve"><value>Não alterar nada: o logotipo só é adicionado aos arquivos sem nenhum ícone</value></data>
+  <data name="Preview_NoSource" xml:space="preserve"><value>Os arquivos de exemplo não estão disponíveis: o download não está configurado e nenhum arquivo {0} (com seu hash .sha256) foi encontrado ao lado do aplicativo.</value></data>
+  <data name="Preview_OperationEnCours" xml:space="preserve"><value>Operação em andamento</value></data>
+  <data name="Preview_OuvreLaVueDe" xml:space="preserve"><value>Abre a exibição do Explorador de Arquivos com os arquivos de exemplo, em uma janela</value></data>
+  <data name="Preview_OuvrirLApercu" xml:space="preserve"><value>Abrir a visualização</value></data>
+  <data name="Preview_ProgressionDeLInstallation" xml:space="preserve"><value>Andamento da instalação dos exemplos</value></data>
+  <data name="Preview_QuandUnProgrammeFournit" xml:space="preserve"><value>Quando um programa já fornece um ícone para esses arquivos</value></data>
+  <data name="Preview_Recharger" xml:space="preserve"><value>Recarregar</value></data>
+  <data name="Preview_RechargerLApercu" xml:space="preserve"><value>Recarregar a visualização</value></data>
+  <data name="Preview_RemoveFailed" xml:space="preserve"><value>Não foi possível excluir</value></data>
+  <data name="Preview_RemplacerAussiLIcone" xml:space="preserve"><value>Substituir também o ícone dos outros aplicativos pelo logotipo do formato</value></data>
+  <data name="Preview_RemplacerLIconeDes" xml:space="preserve"><value>Substituir o ícone dos outros aplicativos</value></data>
+  <data name="Preview_SupprimeLeDossierDes" xml:space="preserve"><value>Exclui a pasta dos arquivos de exemplo</value></data>
+  <data name="Preview_SupprimeLesMiniaturesEn" xml:space="preserve"><value>Exclui as miniaturas armazenadas em cache para que sejam recalculadas e atualiza a exibição</value></data>
+  <data name="Preview_SupprimerLesExemples" xml:space="preserve"><value>Excluir os exemplos</value></data>
+  <data name="Preview_TelechargerLesFichiersD" xml:space="preserve"><value>Baixar os arquivos de exemplo</value></data>
+  <data name="Preview_ToutCocher" xml:space="preserve"><value>Marcar tudo</value></data>
+  <data name="Preview_ToutDecocher" xml:space="preserve"><value>Desmarcar tudo</value></data>
+  <data name="Preview_Unavailable" xml:space="preserve"><value>Visualização indisponível</value></data>
+  <data name="Preview_ViderLeCacheDes" xml:space="preserve"><value>Limpar o cache de miniaturas</value></data>
+  <data name="Req_TooltipMissing" xml:space="preserve"><value>Requer {0} — ausente</value></data>
+  <data name="Req_TooltipPresent" xml:space="preserve"><value>Requer {0} — instalado</value></data>
+  <data name="Samples_FromFolder" xml:space="preserve"><value>Os arquivos de exemplo serão obtidos de {0}.</value></data>
+  <data name="Samples_FromGithub" xml:space="preserve"><value>Os arquivos de exemplo serão baixados do GitHub.</value></data>
+  <data name="Samples_GithubError" xml:space="preserve"><value>O GitHub respondeu com um erro ({0}). Tente novamente mais tarde.</value></data>
+  <data name="Samples_HashMismatch" xml:space="preserve"><value>O arquivo baixado não corresponde ao hash SHA-256 esperado (download corrompido ou arquivo modificado): ele não foi instalado. Tente novamente mais tarde.</value></data>
+  <data name="Samples_Invalid" xml:space="preserve"><value>O arquivo de exemplos é inválido ou está incompleto: ele não foi instalado. ({0})</value></data>
+  <data name="Samples_NoConnection" xml:space="preserve"><value>Sem conexão com o GitHub: não é possível baixar. Verifique sua conexão com a Internet e tente novamente.</value></data>
+  <data name="Samples_NotPublished" xml:space="preserve"><value>Os arquivos de exemplo ainda não foram publicados no GitHub (erro 404). Tente novamente mais tarde.</value></data>
+  <data name="Samples_RemoveFailed" xml:space="preserve"><value>Não foi possível excluir: {0}</value></data>
+  <data name="Samples_Timeout" xml:space="preserve"><value>O download demorou demais ou foi interrompido. Verifique sua conexão com a Internet e tente novamente.</value></data>
+  <data name="Samples_WriteFailed" xml:space="preserve"><value>Não foi possível gravar na pasta dos exemplos: {0}</value></data>
+  <data name="Sdk_Cancel" xml:space="preserve"><value>Cancelar o download de {0}</value></data>
+  <data name="Sdk_Choose" xml:space="preserve"><value>Escolher o arquivo de instalação de {0}</value></data>
+  <data name="Sdk_Copy" xml:space="preserve"><value>Copiar o link de download de {0}</value></data>
+  <data name="Sdk_Download" xml:space="preserve"><value>Abrir a página de download de {0} no navegador</value></data>
+  <data name="Sdk_DropHint" xml:space="preserve"><value>O download é detectado automaticamente. Você também pode arrastar e soltar o arquivo baixado nesta página.</value></data>
+  <data name="Sdk_ExpectedPublisher" xml:space="preserve"><value>(editor esperado)</value></data>
+  <data name="Sdk_FileLine" xml:space="preserve"><value>Arquivo: {0} ({1})</value></data>
+  <data name="Sdk_Installed" xml:space="preserve"><value>Instalado</value></data>
+  <data name="Sdk_InstalledVersion" xml:space="preserve"><value>Instalado (versão {0})</value></data>
+  <data name="Sdk_Launch" xml:space="preserve"><value>Iniciar o instalador de {0}</value></data>
+  <data name="Sdk_Launched" xml:space="preserve"><value>Instalador iniciado</value></data>
+  <data name="Sdk_LaunchedText" xml:space="preserve"><value>Conclua o assistente de instalação: o WICKit detectará o componente automaticamente.</value></data>
+  <data name="Sdk_NotInstalled" xml:space="preserve"><value>Não instalado</value></data>
+  <data name="Sdk_Progress" xml:space="preserve"><value>Andamento do download de {0}</value></data>
+  <data name="Sdk_SizeKb" xml:space="preserve"><value>{0} KB</value></data>
+  <data name="Sdk_SizeMb" xml:space="preserve"><value>{0} MB</value></data>
+  <data name="Sdk_SizeUnknown" xml:space="preserve"><value>tamanho desconhecido</value></data>
+  <data name="Sdk_TooOld" xml:space="preserve"><value>Versão {0} muito antiga: é preciso atualizar</value></data>
+  <data name="Sdk_Verified" xml:space="preserve"><value>Arquivo verificado</value></data>
+  <data name="Sdk_VerifiedText" xml:space="preserve"><value>A assinatura do arquivo é válida. Nada é iniciado sem a sua permissão.</value></data>
+  <data name="Settings_APropos" xml:space="preserve"><value>Sobre</value></data>
+  <data name="Settings_AboutApp" xml:space="preserve"><value>WICKit (aplicativo) {0}</value></data>
+  <data name="Settings_AboutNoRuntime" xml:space="preserve"><value>Runtime não instalado</value></data>
+  <data name="Settings_AboutRuntime" xml:space="preserve"><value>Runtime {0} em {1}</value></data>
+  <data name="Settings_Active" xml:space="preserve"><value>Ativado</value></data>
+  <data name="Settings_AjouteAuClicDroit" xml:space="preserve"><value>Adiciona ao clique com o botão direito dos arquivos dos formatos ativados “Converter em PNG” e “Converter em JPEG”. O arquivo original nunca é modificado nem substituído. No Windows 11, essas entradas ficam em “Mostrar mais opções”.</value></data>
+  <data name="Settings_CetteApplicationUtiliseNet" xml:space="preserve"><value>Este aplicativo usa o .NET e o Windows App SDK (Microsoft, licença MIT), incluídos em sua pasta.</value></data>
+  <data name="Settings_ChooseNamed" xml:space="preserve"><value>Escolha um arquivo chamado {0}.</value></data>
+  <data name="Settings_ChosenMissing" xml:space="preserve"><value>O arquivo escolhido não existe.</value></data>
+  <data name="Settings_Clair" xml:space="preserve"><value>Claro</value></data>
+  <data name="Settings_Desactive" xml:space="preserve"><value>Desativado</value></data>
+  <data name="Settings_DetectionAutomatique" xml:space="preserve"><value>Detecção automática</value></data>
+  <data name="Settings_EmplacementChoisiLaisserVide" xml:space="preserve"><value>Local escolhido (deixe em branco para detecção automática)</value></data>
+  <data name="Settings_LApplicationNeModifie" xml:space="preserve"><value>O aplicativo nunca modifica o Windows por conta própria: cada ação passa pelo wickit.exe. Por padrão, ele é procurado ao lado do aplicativo, na pasta tools do pacote e, depois, no runtime instalado.</value></data>
+  <data name="Settings_Language" xml:space="preserve"><value>Idioma</value></data>
+  <data name="Settings_LanguageAuto" xml:space="preserve"><value>Idioma do Windows (automático)</value></data>
+  <data name="Settings_LanguageBusy" xml:space="preserve"><value>Há uma operação em andamento: aguarde o fim e reinicie o WICKit.</value></data>
+  <data name="Settings_LanguageHelp" xml:space="preserve"><value>Idioma do aplicativo. Por padrão, o do Windows; se não estiver disponível, o inglês.</value></data>
+  <data name="Settings_LanguageRestart" xml:space="preserve"><value>Reiniciar agora</value></data>
+  <data name="Settings_LanguageRestartText" xml:space="preserve"><value>O novo idioma será aplicado na próxima vez que o WICKit for iniciado.</value></data>
+  <data name="Settings_LanguageRestartTitle" xml:space="preserve"><value>Reinicialização necessária</value></data>
+  <data name="Settings_LicencesDesComposantsTiers" xml:space="preserve"><value>Licenças de componentes de terceiros</value></data>
+  <data name="Settings_MenuAdding" xml:space="preserve"><value>Adicionando o menu…</value></data>
+  <data name="Settings_MenuConvertirEnPng" xml:space="preserve"><value>Menu “Converter em PNG / JPEG”</value></data>
+  <data name="Settings_MenuConvertirEnPng2" xml:space="preserve"><value>Menu Converter em PNG / JPEG</value></data>
+  <data name="Settings_MenuRemoving" xml:space="preserve"><value>Removendo o menu…</value></data>
+  <data name="Settings_MenuTypes_One" xml:space="preserve"><value>{0} tipo de arquivo tem o menu de conversão.</value></data>
+  <data name="Settings_MenuTypes_Other" xml:space="preserve"><value>{0} tipos de arquivo têm o menu de conversão.</value></data>
+  <data name="Settings_NotFound" xml:space="preserve"><value>O wickit.exe não foi encontrado nos locais habituais.</value></data>
+  <data name="Settings_NoticesMissing" xml:space="preserve"><value>{0} está ausente da pasta do aplicativo.</value></data>
+  <data name="Settings_NoticesSummary" xml:space="preserve"><value>{0} componentes, segundo {1}</value></data>
+  <data name="Settings_OutilWickitExe" xml:space="preserve"><value>Ferramenta wickit.exe</value></data>
+  <data name="Settings_Parametres" xml:space="preserve"><value>Configurações</value></data>
+  <data name="Settings_Parcourir" xml:space="preserve"><value>Procurar…</value></data>
+  <data name="Settings_Searched" xml:space="preserve"><value>Locais pesquisados: {0}</value></data>
+  <data name="Settings_SelonWindows" xml:space="preserve"><value>Usar configuração do Windows</value></data>
+  <data name="Settings_Sombre" xml:space="preserve"><value>Escuro</value></data>
+  <data name="Settings_Theme" xml:space="preserve"><value>Tema</value></data>
+  <data name="Settings_Used" xml:space="preserve"><value>Usado: {0}</value></data>
+  <data name="Status_Actions" xml:space="preserve"><value>Ações</value></data>
+  <data name="Status_ActiveExtensions_One" xml:space="preserve"><value>{0} extensão</value></data>
+  <data name="Status_ActiveExtensions_Other" xml:space="preserve"><value>{0} extensões</value></data>
+  <data name="Status_ActiveFormats_One" xml:space="preserve"><value>{0} formato ativo</value></data>
+  <data name="Status_ActiveFormats_Other" xml:space="preserve"><value>{0} formatos ativos</value></data>
+  <data name="Status_ActiveSummary" xml:space="preserve"><value>{0} ({1}) gerenciados pelo WICKit.</value></data>
+  <data name="Status_Actualiser" xml:space="preserve"><value>Atualizar</value></data>
+  <data name="Status_ActualiserLEtat" xml:space="preserve"><value>Atualizar o status</value></data>
+  <data name="Status_AlsoApp" xml:space="preserve"><value>Instalar também o aplicativo?</value></data>
+  <data name="Status_AlsoAppButton" xml:space="preserve"><value>Instalar o aplicativo</value></data>
+  <data name="Status_AlsoAppText" xml:space="preserve"><value>Os decodificadores estão instalados no modo Portátil: este aplicativo permanece onde está. Você pode copiá-lo para {0} com um atalho no menu Iniciar.</value></data>
+  <data name="Status_AppInstalled" xml:space="preserve"><value>Aplicativo instalado</value></data>
+  <data name="Status_AskMode" xml:space="preserve"><value>Os decodificadores são copiados para C:\Program Files\WICKit, com uma entrada em Configurações › Aplicativos. Nenhum formato é ativado: você os escolherá na página Formatos.</value></data>
+  <data name="Status_AskModeInstaller" xml:space="preserve"><value>• Instalar: o aplicativo também é copiado, com um atalho no menu Iniciar.</value></data>
+  <data name="Status_AskModePortable" xml:space="preserve"><value>• Portátil: o aplicativo permanece onde está.</value></data>
+  <data name="Status_AssistantDeBienvenue" xml:space="preserve"><value>Assistente de boas-vindas</value></data>
+  <data name="Status_CannotRead" xml:space="preserve"><value>Não foi possível ler o status: {0}</value></data>
+  <data name="Status_Chargement" xml:space="preserve"><value>Carregando</value></data>
+  <data name="Status_ChoisirDansParametres" xml:space="preserve"><value>Escolher em Configurações</value></data>
+  <data name="Status_Clean" xml:space="preserve"><value>Limpar</value></data>
+  <data name="Status_ComposantsDeMicrosoftPour" xml:space="preserve"><value>Componentes da Microsoft da sua conta do Windows que abrem imagens ou vídeos. Remova os que o WICKit substitui; instale outros somente se forem úteis para você.</value></data>
+  <data name="Status_Conseille" xml:space="preserve"><value>Recomendado</value></data>
+  <data name="Status_Damaged" xml:space="preserve"><value>Os arquivos de instalação estão danificados</value></data>
+  <data name="Status_DamagedText" xml:space="preserve"><value>Eles não correspondem ao que o WICKit.exe espera: baixe o aplicativo novamente. ({0})</value></data>
+  <data name="Status_DecodersMissing" xml:space="preserve"><value>Os decodificadores do WICKit não foram encontrados.</value></data>
+  <data name="Status_DecodeurUtiliseParWindows" xml:space="preserve"><value>Decodificador usado pelo Windows para cada extensão</value></data>
+  <data name="Status_DecodeurUtiliseParWindows2" xml:space="preserve"><value>Decodificador usado pelo Windows</value></data>
+  <data name="Status_Desinstaller" xml:space="preserve"><value>Desinstalar</value></data>
+  <data name="Status_Desinstaller2" xml:space="preserve"><value>Desinstalar…</value></data>
+  <data name="Status_DetailsTechniques" xml:space="preserve"><value>Detalhes técnicos</value></data>
+  <data name="Status_Diagnostic" xml:space="preserve"><value>Diagnóstico</value></data>
+  <data name="Status_DoctorFailed" xml:space="preserve"><value>Diagnóstico indisponível: {0}</value></data>
+  <data name="Status_DoctorMissing" xml:space="preserve"><value>Diagnóstico indisponível: os decodificadores do WICKit não foram encontrados.</value></data>
+  <data name="Status_Errors_One" xml:space="preserve"><value>{0} erro</value></data>
+  <data name="Status_Errors_Other" xml:space="preserve"><value>{0} erros</value></data>
+  <data name="Status_Etat" xml:space="preserve"><value>Status</value></data>
+  <data name="Status_ExtensionsMicrosoftDuStore" xml:space="preserve"><value>Extensões da Microsoft Store</value></data>
+  <data name="Status_FormatsActifs" xml:space="preserve"><value>Formatos ativos</value></data>
+  <data name="Status_Infos_One" xml:space="preserve"><value>{0} informação</value></data>
+  <data name="Status_Infos_Other" xml:space="preserve"><value>{0} informações</value></data>
+  <data name="Status_Install" xml:space="preserve"><value>Instalar</value></data>
+  <data name="Status_InstallDots" xml:space="preserve"><value>Instalar…</value></data>
+  <data name="Status_InstallExplain" xml:space="preserve"><value>Copia o WICKit para este computador, sem ativar nenhum formato: você escolhe o modo Instalar ou Portátil. O Windows pedirá permissão de administrador.</value></data>
+  <data name="Status_InstallFolderText" xml:space="preserve"><value>Os decodificadores da pasta “{0}” serão copiados para C:\Program Files\WICKit, e uma entrada do WICKit será adicionada em Configurações › Aplicativos para permitir desinstalar tudo.</value></data>
+  <data name="Status_InstallQuestion" xml:space="preserve"><value>Instalar o WICKit?</value></data>
+  <data name="Status_InstallWickit" xml:space="preserve"><value>Instalar o WICKit</value></data>
+  <data name="Status_Installation" xml:space="preserve"><value>Instalação</value></data>
+  <data name="Status_InstalledApp" xml:space="preserve"><value>O aplicativo é copiado para {0} e é iniciado pelo menu Iniciar. Este arquivo baixado pode ser excluído.</value></data>
+  <data name="Status_InstalledDecoders" xml:space="preserve"><value>Os decodificadores estão em C:\Program Files\WICKit. Agora escolha os formatos a ativar na página Formatos.</value></data>
+  <data name="Status_InstalledPortable" xml:space="preserve"><value>O WICKit está instalado (modo Portátil)</value></data>
+  <data name="Status_InstalledTitle" xml:space="preserve"><value>O WICKit está instalado</value></data>
+  <data name="Status_Installer" xml:space="preserve"><value>Instalar</value></data>
+  <data name="Status_Installer2" xml:space="preserve"><value>Instalar…</value></data>
+  <data name="Status_InstallerWickit" xml:space="preserve"><value>Instalar o WICKit</value></data>
+  <data name="Status_Latest" xml:space="preserve"><value>mais recente</value></data>
+  <data name="Status_LectureDeLEtat" xml:space="preserve"><value>Lendo o status…</value></data>
+  <data name="Status_Leftovers" xml:space="preserve"><value>Restos de instalações antigas do WICKit</value></data>
+  <data name="Status_LeftoversText" xml:space="preserve"><value>O Windows ainda usa decodificadores do WICKit que não vêm da instalação atual</value></data>
+  <data name="Status_LeftoversText2" xml:space="preserve"><value>Removê-los evita conflitos.</value></data>
+  <data name="Status_LesDecodeursDWickit" xml:space="preserve"><value>Os decodificadores do WICKit não foram encontrados</value></data>
+  <data name="Status_Miniatures" xml:space="preserve"><value>Miniaturas</value></data>
+  <data name="Status_Mode" xml:space="preserve"><value>Modo</value></data>
+  <data name="Status_ModeInstalled" xml:space="preserve"><value>Instalado</value></data>
+  <data name="Status_ModePortable" xml:space="preserve"><value>Portátil</value></data>
+  <data name="Status_ModeUnknown" xml:space="preserve"><value>Desconhecido</value></data>
+  <data name="Status_Newer" xml:space="preserve"><value>Uma versão mais recente já está instalada</value></data>
+  <data name="Status_NewerText" xml:space="preserve"><value>Este aplicativo contém a versão {0}, mas a versão {1} está instalada. Nada é substituído. Para voltar a uma versão anterior, desinstale o WICKit primeiro.</value></data>
+  <data name="Status_NoDecoder" xml:space="preserve"><value>Nenhum decodificador</value></data>
+  <data name="Status_NoFormats" xml:space="preserve"><value>Nenhum formato está ativado ainda: escolha-os na página Formatos.</value></data>
+  <data name="Status_NoIssue" xml:space="preserve"><value>Nenhum problema detectado.</value></data>
+  <data name="Status_NoIssueInfos_One" xml:space="preserve"><value>Nenhum problema: {0} informação.</value></data>
+  <data name="Status_NoIssueInfos_Other" xml:space="preserve"><value>Nenhum problema: {0} informações.</value></data>
+  <data name="Status_NotInstalledText" xml:space="preserve"><value>Instale-o para que o Windows abra seus formatos (miniaturas, visualizações, aplicativos de fotos).</value></data>
+  <data name="Status_NotInstalledTitle" xml:space="preserve"><value>O WICKit não está instalado</value></data>
+  <data name="Status_NothingReplaced" xml:space="preserve"><value>Nenhuma extensão instalada é substituída pelo WICKit por enquanto: ative primeiro os formatos na página Formatos.</value></data>
+  <data name="Status_NothingToUpdate" xml:space="preserve"><value>Uma versão mais recente já está instalada: nada a atualizar.</value></data>
+  <data name="Status_ObtenirDansLeStore" xml:space="preserve"><value>Obter na Store</value></data>
+  <data name="Status_OldRemoved" xml:space="preserve"><value>Instalações antigas removidas</value></data>
+  <data name="Status_OperationEnCours" xml:space="preserve"><value>Operação em andamento</value></data>
+  <data name="Status_OuEnEstWickit" xml:space="preserve"><value>Como o WICKit está neste computador e o que você pode fazer com ele.</value></data>
+  <data name="Status_PourChaqueExtensionConnue" xml:space="preserve"><value>Para cada extensão conhecida pelo WICKit, o programa que o Windows realmente usa para abri-la.</value></data>
+  <data name="Status_RelancerLAssistant" xml:space="preserve"><value>Executar o assistente novamente</value></data>
+  <data name="Status_RelancerLAssistantDe" xml:space="preserve"><value>Executar o assistente de boas-vindas novamente</value></data>
+  <data name="Status_Remove" xml:space="preserve"><value>Remover</value></data>
+  <data name="Status_RemoveOldText" xml:space="preserve"><value>Os formatos registrados por essas instalações antigas serão removidos junto com seus arquivos, e as configurações originais do Windows que elas haviam salvado serão restauradas. A instalação atual não é afetada.</value></data>
+  <data name="Status_RemoveOldTitle" xml:space="preserve"><value>Remover as instalações antigas?</value></data>
+  <data name="Status_ReprendLesChoixDu" xml:space="preserve"><value>Retoma as escolhas da primeira execução: modo Instalar ou Portátil, formatos recomendados.</value></data>
+  <data name="Status_RetireTousLesFormats" xml:space="preserve"><value>Remove todos os formatos adicionados pelo WICKit e seus arquivos. O Windows volta às configurações originais.</value></data>
+  <data name="Status_RuntimeAt" xml:space="preserve"><value>Instalado em {0} (versão {1}).</value></data>
+  <data name="Status_RuntimeNot" xml:space="preserve"><value>Não instalado. Os decodificadores são copiados para C:\Program Files\WICKit durante a instalação.</value></data>
+  <data name="Status_SupprimeLesMiniaturesEn" xml:space="preserve"><value>Exclui as miniaturas armazenadas em cache para que o Windows as recalcule. Útil depois de ativar ou desativar um formato.</value></data>
+  <data name="Status_ToutDesinstaller" xml:space="preserve"><value>Desinstalar tudo</value></data>
+  <data name="Status_ToutDesinstaller2" xml:space="preserve"><value>Desinstalar tudo…</value></data>
+  <data name="Status_ToutDesinstallerRetirerLes" xml:space="preserve"><value>Desinstalar tudo: remover as extensões de imagem que o WICKit substitui</value></data>
+  <data name="Status_UninstallAll" xml:space="preserve"><value>Desinstalar tudo</value></data>
+  <data name="Status_UninstallQuestion" xml:space="preserve"><value>Desinstalar tudo?</value></data>
+  <data name="Status_UninstallText" xml:space="preserve"><value>Todos os formatos adicionados pelo WICKit serão removidos, assim como sua entrada em Configurações › Aplicativos e a pasta C:\Program Files\WICKit. As configurações originais do Windows são restauradas.
+
+Se houver arquivos em uso, eles serão excluídos na próxima reinicialização.</value></data>
+  <data name="Status_Uninstalled" xml:space="preserve"><value>O WICKit foi desinstalado</value></data>
+  <data name="Status_UnknownTitle" xml:space="preserve"><value>Status desconhecido</value></data>
+  <data name="Status_UpToDate" xml:space="preserve"><value>As duas versões são idênticas: o WICKit está atualizado.</value></data>
+  <data name="Status_UpToDateTitle" xml:space="preserve"><value>O WICKit está atualizado</value></data>
+  <data name="Status_Update" xml:space="preserve"><value>Atualizar</value></data>
+  <data name="Status_UpdateExplain" xml:space="preserve"><value>Substitui os decodificadores instalados pelos deste exe. Os formatos já ativos são registrados novamente.</value></data>
+  <data name="Status_UpdateExplainInstaller" xml:space="preserve"><value>Substitui os decodificadores instalados e o aplicativo instalado pelos deste exe. Os formatos já ativos são registrados novamente.</value></data>
+  <data name="Status_UpdateText" xml:space="preserve"><value>A versão instalada é a {0}; este aplicativo contém a {1}.</value></data>
+  <data name="Status_UpdateTitle" xml:space="preserve"><value>Há uma atualização disponível</value></data>
+  <data name="Status_UpdateWickit" xml:space="preserve"><value>Atualizar o WICKit</value></data>
+  <data name="Status_Version" xml:space="preserve"><value>Versão</value></data>
+  <data name="Status_VersionDeCetteApplication" xml:space="preserve"><value>Versão deste aplicativo</value></data>
+  <data name="Status_VersionInstallee" xml:space="preserve"><value>Versão instalada</value></data>
+  <data name="Status_ViderLeCache" xml:space="preserve"><value>Limpar o cache</value></data>
+  <data name="Status_ViderLeCacheDes" xml:space="preserve"><value>Limpar o cache de miniaturas</value></data>
+  <data name="Status_Warnings_One" xml:space="preserve"><value>{0} aviso</value></data>
+  <data name="Status_Warnings_Other" xml:space="preserve"><value>{0} avisos</value></data>
+  <data name="Store_Advice_NotNeeded" xml:space="preserve"><value>Desnecessário: o WICKit já abre esses formatos.</value></data>
+  <data name="Store_Advice_Recommended" xml:space="preserve"><value>Recomendado: necessário para abrir fotos HEIC (iPhone), junto com as Extensões de Imagem HEIF.</value></data>
+  <data name="Store_Advice_Video" xml:space="preserve"><value>Para reproduzir vídeos em Filmes e TV. O WICKit não reproduz vídeos.</value></data>
+  <data name="Store_Advice_WithHevc" xml:space="preserve"><value>Útil somente com as Extensões de Vídeo HEVC: juntas, elas permitem abrir fotos HEIC.</value></data>
+  <data name="Store_AllKeepsOpening" xml:space="preserve"><value>O WICKit continua abrindo {0}.</value></data>
+  <data name="Store_AllUninstalled" xml:space="preserve"><value>Extensões de imagem desinstaladas</value></data>
+  <data name="Store_AllVideoUntouched" xml:space="preserve"><value>As extensões de vídeo não são afetadas.</value></data>
+  <data name="Store_AllVideoUntouchedHevc" xml:space="preserve"><value>As extensões de vídeo não são afetadas, a HEVC também não: sem ela, o WICKit não abre fotos HEIC.</value></data>
+  <data name="Store_All_Intro" xml:space="preserve"><value>Estas extensões de imagem serão removidas da sua conta do Windows (as outras contas não são afetadas):</value></data>
+  <data name="Store_All_Reinstall" xml:space="preserve"><value>Você poderá reinstalá-las gratuitamente pela Microsoft Store.</value></data>
+  <data name="Store_AndOthers" xml:space="preserve"><value>e mais {0}</value></data>
+  <data name="Store_Confirm_Intro" xml:space="preserve"><value>“{0}” será removido da sua conta do Windows (as outras contas não são afetadas). {1}</value></data>
+  <data name="Store_Confirm_KeepsOpening" xml:space="preserve"><value>O WICKit continua abrindo {0}.</value></data>
+  <data name="Store_Confirm_Reinstall" xml:space="preserve"><value>Você poderá reinstalá-lo gratuitamente pela Microsoft Store.</value></data>
+  <data name="Store_Covers" xml:space="preserve"><value>Suporta: {0}.</value></data>
+  <data name="Store_GetName" xml:space="preserve"><value>Obter {0} na Store</value></data>
+  <data name="Store_Microsoft.AV1VideoExtension_Covers" xml:space="preserve"><value>vídeos AV1</value></data>
+  <data name="Store_Microsoft.AV1VideoExtension_Stops" xml:space="preserve"><value>Os vídeos AV1 não terão mais miniatura, e vários aplicativos não poderão mais reproduzi-los.</value></data>
+  <data name="Store_Microsoft.AV1VideoExtension_Title" xml:space="preserve"><value>Extensão de Vídeo AV1</value></data>
+  <data name="Store_Microsoft.AVCEncoderVideoExtension_Covers" xml:space="preserve"><value>codificação de vídeo H.264 (AVC)</value></data>
+  <data name="Store_Microsoft.AVCEncoderVideoExtension_Stops" xml:space="preserve"><value>Os aplicativos não poderão mais gravar ou exportar em H.264 com este componente.</value></data>
+  <data name="Store_Microsoft.AVCEncoderVideoExtension_Title" xml:space="preserve"><value>Extensão de codificação de vídeo H.264</value></data>
+  <data name="Store_Microsoft.HEIFImageExtension_Covers" xml:space="preserve"><value>imagens HEIF e HEIC</value></data>
+  <data name="Store_Microsoft.HEIFImageExtension_Stops" xml:space="preserve"><value>As fotos HEIF/HEIC não serão mais abertas nem terão miniatura no Explorador de Arquivos, em Fotos ou no Paint, a menos que o WICKit as gerencie.</value></data>
+  <data name="Store_Microsoft.HEIFImageExtension_Title" xml:space="preserve"><value>Extensões de Imagem HEIF</value></data>
+  <data name="Store_Microsoft.HEVCVideoExtension_Covers" xml:space="preserve"><value>vídeos HEVC (H.265)</value></data>
+  <data name="Store_Microsoft.HEVCVideoExtension_Stops" xml:space="preserve"><value>Os vídeos HEVC (H.265) não terão mais miniatura, e vários aplicativos não poderão mais reproduzi-los.</value></data>
+  <data name="Store_Microsoft.HEVCVideoExtension_Title" xml:space="preserve"><value>Extensões de Vídeo HEVC</value></data>
+  <data name="Store_Microsoft.MPEG2VideoExtension_Covers" xml:space="preserve"><value>vídeos MPEG-2</value></data>
+  <data name="Store_Microsoft.MPEG2VideoExtension_Stops" xml:space="preserve"><value>Os vídeos MPEG-2 não terão mais miniatura, e vários aplicativos não poderão mais reproduzi-los.</value></data>
+  <data name="Store_Microsoft.MPEG2VideoExtension_Title" xml:space="preserve"><value>Extensão de Vídeo MPEG-2</value></data>
+  <data name="Store_Microsoft.RawImageExtension_Covers" xml:space="preserve"><value>fotos RAW de câmeras</value></data>
+  <data name="Store_Microsoft.RawImageExtension_Stops" xml:space="preserve"><value>As fotos RAW (NEF, ARW, CR2…) não serão mais abertas nem terão miniatura com o decodificador da Microsoft, a menos que o WICKit as gerencie.</value></data>
+  <data name="Store_Microsoft.RawImageExtension_Title" xml:space="preserve"><value>Extensão de Imagem RAW</value></data>
+  <data name="Store_Microsoft.VP9VideoExtensions_Covers" xml:space="preserve"><value>vídeos VP9</value></data>
+  <data name="Store_Microsoft.VP9VideoExtensions_Stops" xml:space="preserve"><value>Os vídeos VP9 não terão mais miniatura, e vários aplicativos não poderão mais reproduzi-los.</value></data>
+  <data name="Store_Microsoft.VP9VideoExtensions_Title" xml:space="preserve"><value>Extensões de Vídeo VP9</value></data>
+  <data name="Store_Microsoft.WebMediaExtensions_Covers" xml:space="preserve"><value>formatos de áudio e vídeo da web</value></data>
+  <data name="Store_Microsoft.WebMediaExtensions_Stops" xml:space="preserve"><value>Os formatos de áudio e vídeo da web suportados por este componente não serão mais reproduzidos nem exibidos pelo Windows.</value></data>
+  <data name="Store_Microsoft.WebMediaExtensions_Title" xml:space="preserve"><value>Extensões de Mídia da Web</value></data>
+  <data name="Store_Microsoft.WebpImageExtension_Covers" xml:space="preserve"><value>imagens WebP</value></data>
+  <data name="Store_Microsoft.WebpImageExtension_Stops" xml:space="preserve"><value>As imagens WebP não serão mais abertas nem terão miniatura no Explorador de Arquivos, em Fotos ou no Paint, a menos que o WICKit as gerencie.</value></data>
+  <data name="Store_Microsoft.WebpImageExtension_Title" xml:space="preserve"><value>Extensões de Imagem WebP</value></data>
+  <data name="Store_NotKnown" xml:space="preserve"><value>Este componente não está na lista de extensões da Microsoft gerenciadas pelo WICKit: nada foi removido.</value></data>
+  <data name="Store_NotOpened" xml:space="preserve"><value>A Microsoft Store não foi aberta</value></data>
+  <data name="Store_NotOpenedText" xml:space="preserve"><value>Abra a Microsoft Store e procure por “{0}”.</value></data>
+  <data name="Store_RemoveAllQuestion" xml:space="preserve"><value>Remover as extensões de imagem substituídas?</value></data>
+  <data name="Store_RemoveName" xml:space="preserve"><value>Desinstalar {0}</value></data>
+  <data name="Store_RestartApps" xml:space="preserve"><value>Os aplicativos que já estão abertos podem precisar ser reiniciados.</value></data>
+  <data name="Store_SomeFailed" xml:space="preserve"><value>Algumas extensões não puderam ser desinstaladas</value></data>
+  <data name="Store_StatusInstalled" xml:space="preserve"><value>Instalada · versão {0}</value></data>
+  <data name="Store_StatusNot" xml:space="preserve"><value>Não instalada</value></data>
+  <data name="Store_Takeover_All" xml:space="preserve"><value>O WICKit assume para {0}: você pode remover este componente sem perder esse formato.</value></data>
+  <data name="Store_Takeover_None" xml:space="preserve"><value>O WICKit ainda não assumiu: o Windows usa este componente para {0}.</value></data>
+  <data name="Store_Takeover_NotYet" xml:space="preserve"><value>O WICKit ainda não substitui este componente.</value></data>
+  <data name="Store_Takeover_Some" xml:space="preserve"><value>O WICKit assume para {0}; o Windows ainda usa este componente para {1}.</value></data>
+  <data name="Store_Takeover_Video" xml:space="preserve"><value>O WICKit não substitui este componente: ele não reproduz vídeos (somente miniaturas e propriedades).</value></data>
+  <data name="Store_Uninstall" xml:space="preserve"><value>Desinstalar</value></data>
+  <data name="Store_UninstallFailed" xml:space="preserve"><value>Não foi possível desinstalar {0}</value></data>
+  <data name="Store_UninstallQuestion" xml:space="preserve"><value>Desinstalar “{0}”?</value></data>
+  <data name="Store_Uninstalled" xml:space="preserve"><value>{0} desinstalado</value></data>
+  <data name="Store_Uninstalling" xml:space="preserve"><value>Desinstalando {0}…</value></data>
+  <data name="Store_UninstallingAll" xml:space="preserve"><value>Desinstalando as extensões de imagem…</value></data>
+  <data name="Welcome_ActiverDesFormats" xml:space="preserve"><value>Ativar formatos?</value></data>
+  <data name="Welcome_ActiverLesFormatsRecommandes" xml:space="preserve"><value>Ativar os formatos recomendados</value></data>
+  <data name="Welcome_AdminNone" xml:space="preserve"><value>Nenhuma permissão de administrador é necessária.</value></data>
+  <data name="Welcome_AdminOnce" xml:space="preserve"><value>O Windows pedirá permissão de administrador uma única vez, para tudo isso de uma só vez.</value></data>
+  <data name="Welcome_AucunFormatNEst" xml:space="preserve"><value>Nenhum formato está ativado por enquanto: você escolherá na página Formatos.</value></data>
+  <data name="Welcome_BienvenueDansWickit" xml:space="preserve"><value>Bem-vindo ao WICKit</value></data>
+  <data name="Welcome_CetAssistantRegleL" xml:space="preserve"><value>Este assistente configura o essencial em poucos cliques. Nada muda no Windows antes da tela de resumo.</value></data>
+  <data name="Welcome_CommentUtiliserWickit" xml:space="preserve"><value>Como você quer usar o WICKit?</value></data>
+  <data name="Welcome_Done" xml:space="preserve"><value>Concluído</value></data>
+  <data name="Welcome_FilesMissing" xml:space="preserve"><value>Os arquivos de instalação do WICKit não foram encontrados: baixe o aplicativo novamente.</value></data>
+  <data name="Welcome_Finish" xml:space="preserve"><value>Concluir</value></data>
+  <data name="Welcome_Installer" xml:space="preserve"><value>Instalar</value></data>
+  <data name="Welcome_IntroChanges" xml:space="preserve"><value>Veja o que vai mudar no Windows:</value></data>
+  <data name="Welcome_IntroChosen" xml:space="preserve"><value>Veja o que você escolheu:</value></data>
+  <data name="Welcome_LApplicationEstCopiee" xml:space="preserve"><value>O aplicativo é copiado para C:\Program Files\WICKit, com um atalho no menu Iniciar e uma entrada em Configurações › Aplicativos. Você poderá excluir este arquivo baixado.</value></data>
+  <data name="Welcome_LesDecodeursSontCopies" xml:space="preserve"><value>Os decodificadores são copiados para C:\Program Files\WICKit e os formatos que o Windows ainda não abre são ativados. Você poderá adicionar ou remover formatos a qualquer momento.</value></data>
+  <data name="Welcome_OpenWickit" xml:space="preserve"><value>Abrir o WICKit</value></data>
+  <data name="Welcome_Passer" xml:space="preserve"><value>Ignorar</value></data>
+  <data name="Welcome_PasserLAssistant" xml:space="preserve"><value>Ignorar o assistente</value></data>
+  <data name="Welcome_Portable" xml:space="preserve"><value>Portátil</value></data>
+  <data name="Welcome_ProgressionDeLInstallation" xml:space="preserve"><value>Andamento da instalação</value></data>
+  <data name="Welcome_Ready" xml:space="preserve"><value>O WICKit está pronto</value></data>
+  <data name="Welcome_ReadyDecoders" xml:space="preserve"><value>Os decodificadores estão instalados. Agora escolha os formatos a ativar na página Formatos.</value></data>
+  <data name="Welcome_ReadyFormats" xml:space="preserve"><value>Os decodificadores estão instalados e os formatos recomendados estão ativados. Você pode alterá-los na página Formatos.</value></data>
+  <data name="Welcome_ReadyPortable" xml:space="preserve"><value>O WICKit continua portátil. Escolha os formatos a ativar na página Formatos.</value></data>
+  <data name="Welcome_Resume" xml:space="preserve"><value>Resumo</value></data>
+  <data name="Welcome_Retour" xml:space="preserve"><value>Voltar</value></data>
+  <data name="Welcome_RetryHint" xml:space="preserve"><value>Você pode tentar novamente ou voltar.</value></data>
+  <data name="Welcome_RienNEstCopie" xml:space="preserve"><value>Nada é copiado: o aplicativo permanece onde está (Downloads, pen drive…).</value></data>
+  <data name="Welcome_SkipInstaller" xml:space="preserve"><value>Nenhum formato está ativado por enquanto: você escolherá na página Formatos.</value></data>
+  <data name="Welcome_SkipPortable" xml:space="preserve"><value>Nada é copiado nem ativado: o WICKit continua portátil e você escolherá os formatos na página Formatos.</value></data>
+  <data name="Welcome_StepCounter" xml:space="preserve"><value>Etapa {0} de {1}</value></data>
+  <data name="Welcome_Suivant" xml:space="preserve"><value>Avançar</value></data>
+  <data name="Welcome_WaitingAdmin" xml:space="preserve"><value>Aguardando a permissão de administrador…</value></data>
+  <data name="Welcome_WickitApprendAWindows" xml:space="preserve"><value>O WICKit ensina o Windows a abrir dezenas de formatos de imagem e de vídeo que ele não conhece: você os vê como miniaturas no Explorador de Arquivos e os abre nos seus aplicativos de fotos.</value></data>
+</root>
