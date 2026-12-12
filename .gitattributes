@@ -1,0 +1,14 @@
+# No line-ending normalization on purpose: the repository mixes LF and CRLF files and keeps each file's existing
+# ending (CLAUDE.md). Do not add `* text=auto` or run `git add --renormalize .` without a dedicated commit.
+# New files: LF, except Windows scripts that need CRLF (none today; PowerShell 5.1 reads LF files fine).
+
+# Binary files
+*.png binary
+*.ico binary
+*.jpg binary
+*.zip binary
+*.dll binary
+*.exe binary
+*.pdb binary
+# Regression inputs of the fuzzers (small hostile files): never converted.
+/tests/regression/** -text

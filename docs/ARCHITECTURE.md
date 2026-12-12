@@ -119,8 +119,8 @@ omnicodec/
 ├─ ui/                          application WinUI 3 portable (§10)
 ├─ tools/
 │  ├─ build.ps1
-│  ├─ gen_icons.py              pack d'icônes depuis formats.toml (§6.4)
-│  ├─ gen_ffmpeg_config.py
+│  ├─ make-icons.py             pack d'icônes (.ico) depuis assets/icons/source (§6.4)
+│  ├─ gen_ffmpeg_config.py       (prévu : FFmpeg minimal, module vidéo)
 │  ├─ check_formats.py          vérifie l'unicité des extensions
 │  └─ sandbox/omnicodec.wsb     configuration du Bac à sable Windows
 ├─ tests/

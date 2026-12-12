@@ -22,8 +22,8 @@ Chaque option active la *feature* vcpkg correspondante dans `vcpkg.json`.
 
 ### 11.2 Accélérer la compilation
 
-1. **Bundle de dépendances précompilées** : la CI construit les dépendances de chaque module
-   (`vcpkg export`) et publie `deps-<triplet>-<module>-<hash>.zip` dans les Releases.
+1. **Bundle de dépendances précompilées** (prévu, pas encore publié ; aujourd'hui vcpkg compile les dépendances et son cache les garde) : la CI construira les dépendances de chaque module
+   (`vcpkg export`) et publiera `deps-<triplet>-<module>-<hash>.zip` dans les Releases.
    `build.ps1` télécharge le bundle correspondant au hash de `vcpkg.json` : l'utilisateur
    ne compile que le code du projet (quelques minutes au lieu de 30 à 60 sans bundle).
    Le bundle public n'inclut pas les décodeurs HEVC logiciels ; `-WithHevc` les compile localement.
@@ -32,7 +32,7 @@ Chaque option active la *feature* vcpkg correspondante dans `vcpkg.json`.
 3. **sccache** pour le cache de compilation (clang-cl et MSVC).
 4. Ninja, en-têtes précompilés pour `core`, compilation parallèle.
 5. **FFmpeg minimal** : `--disable-everything` puis activation des seuls démuxeurs et
-   décodeurs listés dans `formats.toml` (script `tools/gen_ffmpeg_config.py`).
+   décodeurs listés dans `formats.toml` (script `tools/gen_ffmpeg_config.py`, à écrire avec le module vidéo).
 6. Ne compiler que les modules cochés.
 
 ### 11.3 `tools/build.ps1`

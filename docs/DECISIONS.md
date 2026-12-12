@@ -224,7 +224,7 @@ Décision :
 6. **Pack d'icônes** : ProgID `OmniCodec.<ext>` + `DefaultIcon` + `FriendlyTypeName`, `OpenWithProgids` ;
    icône fournie seulement si Windows n'en affiche aucune (`AssocQueryStringW`, `ASSOCSTR_DEFAULTICON`),
    jamais à la place d'une icône existante ; réversible via `install.json`. Champs `icon_family`,
-   `icon_label`, `icon_variant` dans `formats.toml`, script `tools/gen_icons.py`.
+   `icon_label`, `icon_variant` dans `formats.toml`, script `tools/gen_icons.py` (abandonné : voir 2026-12-12, logos fournis et `tools/make-icons.py`).
 Alternatives écartées : Inno Setup (interface datée, deuxième implémentation de la logique d'installation en Pascal).
 Conséquences : `CLAUDE.md` §1, §6.4, §10, §12 et §15 mis à jour ; travail planifié après le jalon 1
 (jalon 3 pour l'app, le runtime, l'aperçu et les icônes ; jalon 4 pour `omnicodec fetch`). Toutes les

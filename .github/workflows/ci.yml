@@ -2,10 +2,16 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   formats:
@@ -18,15 +24,13 @@ jobs:
           python-version: "3.12"
       - run: python -I tools/check_formats.py formats.toml --dump
 
-  build:
-    name: Windows ${{ matrix.preset }}
+  native:
+    name: Windows dev (build + quick tests)
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        preset: [dev, minimal]
+    timeout-minutes: 180
     env:
-      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
+      # tools/build.ps1 keeps this value instead of its own local cache folder.
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,readwrite
     steps:
       - uses: actions/checkout@v4
 
@@ -34,26 +38,64 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: vcpkg binary cache
-        uses: actions/cache@v4
+      - name: Restore the vcpkg binary cache
+        id: cache
+        uses: actions/cache/restore@v4
         with:
           path: vcpkg-cache
-          key: vcpkg-${{ matrix.preset }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
-          restore-keys: vcpkg-${{ matrix.preset }}-
+          key: vcpkg-dev-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**', 'triplets/**') }}
+          restore-keys: vcpkg-dev-
 
-      - name: Create cache folder
-        shell: pwsh
-        run: New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
-
-      - name: Build and test
+      - name: Build and test (preset dev, quick tests)
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
           $env:VCPKG_ROOT = $env:VCPKG_INSTALLATION_ROOT
-          ./tools/build.ps1 -Preset ${{ matrix.preset }}
+          ./tools/build.ps1 -Preset dev -Tests quick -VcpkgBuildtrees C:\bt
 
-      - name: Upload package
-        if: matrix.preset == 'minimal'
+      # Saved even when the tests fail, so that the next run does not rebuild the dependencies.
+      - name: Save the vcpkg binary cache
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-dev-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**', 'triplets/**') }}
+
+      - name: Upload test logs
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: omnicodec-${{ matrix.preset }}-x64
-          path: out/${{ matrix.preset }}/package
+          name: ctest-logs
+          path: |
+            out/build/dev/Testing/**/*.log
+            out/build/dev/modules/**/e2e_work/**/*.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # Development package (Debug + ASan): for inspection only, never to be distributed.
+      - name: Upload the dev package
+        uses: actions/upload-artifact@v4
+        with:
+          name: omnicodec-dev-package-x64
+          path: out/dev/package
+          retention-days: 7
+
+  app:
+    name: App tests (.NET)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: dotnet test
+        run: dotnet test ui/tests/OmniCodec.Core.Tests -c Release --logger "trx;LogFileName=app-tests.trx" --results-directory test-results
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-test-results
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7

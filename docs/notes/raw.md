@@ -39,7 +39,7 @@ Rédigé par l'agent du module RAW, à fusionner par le coordinateur (`PROGRESS.
 
 - `modules/raw/` : `CMakeLists.txt`, `img_raw.def`, `include/raw/backends.h`, `src/dllmain.cpp`,
   `src/raw_backend.cpp`, `src/libraw_stream.{h,cpp}`, `src/develop_params.h`,
-  `tests/raw_reference.cpp` (outil de test), `tests/fuzz_raw.cpp` (harnais libFuzzer).
+  `tests/raw_reference.cpp` (outil de test), `tests/fuzz_raw.cpp` (tous deux dans `modules/raw/`) (harnais libFuzzer).
 - `tests/e2e/test_raw.py`, `tests/e2e/test_raw_registration.py`, `tests/corpus/fetch_raw.ps1`.
 - `.gitignore` : exception `!/tests/corpus/fetch_raw.ps1` (le dossier `tests/corpus/*` est ignoré).
 - `formats.toml` (entrées `module = "raw"` seulement) : `.x3f` et son motif `FOVb` retirés de `raw_other` (puis ajoutés à `raw_sigma` le 2026-12-12, voir §4). Aucun CLSID ni GUID de conteneur changé.

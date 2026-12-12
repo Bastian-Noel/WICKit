@@ -1,0 +1,44 @@
+name: New format request
+description: Ask for support of an image format
+labels: [enhancement, format]
+body:
+  - type: input
+    id: format
+    attributes:
+      label: Format name and extensions
+      placeholder: "Example Image Format (.exf)"
+    validations:
+      required: true
+  - type: textarea
+    id: spec
+    attributes:
+      label: Specification and existing code
+      description: Link to the specification, and to a free, GPL-compatible decoder library if one exists (with its licence).
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it is useful
+      description: Who uses it, which software writes it, whether Windows or a Store extension already opens it.
+    validations:
+      required: true
+  - type: textarea
+    id: samples
+    attributes:
+      label: Sample files
+      description: Links to sample files under a free licence (CC0 preferred) that can be added to the test corpus.
+  - type: dropdown
+    id: patents
+    attributes:
+      label: Patents or proprietary SDK
+      options: ["No known issue", "Patent-encumbered codec", "Proprietary SDK required", "Don't know"]
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can contribute code or tests
+        - label: I can test builds on real machines

@@ -18,7 +18,7 @@ option(OMNI_ASAN             "AddressSanitizer (/fsanitize=address)"     OFF)
 option(OMNI_TESTS            "Unit and end-to-end tests"                 ON)
 
 # Work folder (LISEZMOI.md at its root): the first parent of the source tree that holds "donnees"
-# (D:\Desktop\OmniCodec for depot\ and branches\<name>\). Test corpora and reference clones live in
+# (<work folder> for depot\ and branches\<name>\). Test corpora and reference clones live in
 # <workspace>\donnees. Elsewhere (a plain clone): <source>/out/work, ignored by git.
 set(_omni_ws "${CMAKE_SOURCE_DIR}/out/work")
 set(_omni_dir "${CMAKE_SOURCE_DIR}")

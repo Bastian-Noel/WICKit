@@ -33,8 +33,8 @@ Au premier lancement, l'app propose deux modes :
 - **Mode silencieux** pour winget et les services informatiques : `OmniCodec.exe --install [--portable]
   --silent --modules heif,web [--ext +.jxl,-.flif]` (sans fenêtre, code de sortie de la CLI).
 - Installateur **fait maison** (l'app + la CLI) : MSI/WiX, Inno Setup et MSIX écartés (voir `DECISIONS.md`).
-- Signature de code de l'exe : à prévoir avant la diffusion (sinon avertissement SmartScreen au premier
-  lancement) ; le certificat est une décision de l'humain.
+- Pas de signature de code (décision de l'utilisateur, 2026-12-12) : SmartScreen peut avertir au premier lancement ;
+  les releases publient un `SHA256SUMS` (`docs/RELEASING.md`).
 
 ### 10.2 Fonctions
 

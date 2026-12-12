@@ -1,0 +1,143 @@
+name: Release
+
+# Push a tag vX.Y.Z (equal to <Version> in ui/Directory.Build.props) to build the public package and create a DRAFT
+# release. workflow_dispatch builds everything and uploads workflow artifacts without creating a release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build and draft the release
+    runs-on: windows-latest
+    timeout-minutes: 240
+    permissions:
+      contents: write   # create the draft release
+    env:
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,readwrite
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check the version
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$props = Get-Content ui/Directory.Build.props
+          $version = @($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $tag = $env:GITHUB_REF_NAME
+            if ($tag -ne "v$version") { throw "Tag $tag does not match <Version> $version in ui/Directory.Build.props" }
+          } else { $tag = "v$version" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          if (-not (Select-String -Path CHANGELOG.md -Pattern "^## \[$([regex]::Escape($version))\]" -Quiet)) {
+            throw "CHANGELOG.md has no section for $version"
+          }
+
+      - name: Restore the vcpkg binary cache
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-release-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**', 'triplets/**') }}
+          restore-keys: vcpkg-release-
+
+      - name: Build and test (preset release)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
+          $env:VCPKG_ROOT = $env:VCPKG_INSTALLATION_ROOT
+          ./tools/build.ps1 -Preset release -Tests quick -VcpkgBuildtrees C:\bt
+
+      - name: Save the vcpkg binary cache
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-release-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**', 'triplets/**') }}
+
+      - name: Collect the third-party licences
+        shell: pwsh
+        run: |
+          ./tools/collect-licenses.ps1 -VcpkgInstalled out/build/release/vcpkg_installed/x64-windows-static -Destination out/release/package
+
+      - name: Publish the single OmniCodec.exe
+        shell: pwsh
+        run: |
+          # No window in a CI session: skip the start-up smoke test.
+          ./ui/tools/publish-app.ps1 -Package out/release/package -Output dist/app -NoSmokeTest
+
+      - name: Assemble the assets
+        shell: pwsh
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          New-Item -ItemType Directory -Force dist/assets | Out-Null
+          Copy-Item dist/app/OmniCodec.exe dist/assets/OmniCodec.exe
+          # Runtime package: CLI, codecs, icons, licences (what the exe embeds, plus the licence texts).
+          Compress-Archive -Path out/release/package/* -DestinationPath "dist/assets/OmniCodec-runtime-$v-x64.zip" -CompressionLevel Optimal
+
+      - name: Sample files pack
+        id: samples
+        continue-on-error: true   # the exe and the runtime are still released; the notes say it is missing
+        shell: pwsh
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          ./tests/corpus/fetch_raw.ps1 -Target out/work/donnees/corpus/raw
+          ./tools/make-samples-pack.ps1 -BuildTree out/build/release -RawCorpus out/work/donnees/corpus/raw -OutDir dist/assets -Version $v
+
+      - name: SHA256SUMS and release notes
+        shell: pwsh
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          Push-Location dist/assets
+          Get-ChildItem -File | Where-Object { $_.Name -notmatch '\.sha256$|^SHA256SUMS$' } | Sort-Object Name | ForEach-Object {
+            "{0} *{1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
+          } | Set-Content SHA256SUMS -Encoding ascii
+          Pop-Location
+          # Notes = the CHANGELOG section of this version, then the fixed footer.
+          $lines = Get-Content CHANGELOG.md
+          $start = ($lines | Select-String -Pattern "^## \[$([regex]::Escape($v))\]" | Select-Object -First 1).LineNumber
+          $rest = $lines[$start..($lines.Count - 1)]
+          $end = ($rest | Select-String -Pattern '^## |^\[[^\]]+\]: ' | Select-Object -First 1).LineNumber
+          $body = if ($end) { $rest[0..($end - 2)] } else { $rest }
+          $footer = @(
+            '', '---', '',
+            '**Download `OmniCodec.exe`** (single file: app, command line and codecs). Verify it with `SHA256SUMS` (`Get-FileHash OmniCodec.exe -Algorithm SHA256`).',
+            'The executable is **not code-signed**: Windows SmartScreen may warn on first launch.',
+            '`OmniCodec-runtime-*-x64.zip` holds the same CLI and codecs with the licence texts (`licenses\`); `exemples-*.zip` is the optional sample-file pack used by the Preview page.',
+            'OmniCodec is GPL-3.0-or-later; third-party licences: `THIRD_PARTY_NOTICES.md` and `docs/LICENSING.md`. The public package contains no software HEVC decoder.'
+          )
+          if (-not (Test-Path dist/assets/exemples-$v.zip)) { $footer += '', '_The sample pack could not be built for this release._' }
+          Set-Content dist/release-notes.md -Value (($body -join "`n").Trim() + "`n" + ($footer -join "`n")) -Encoding utf8
+          Get-Content dist/release-notes.md; Get-Content dist/assets/SHA256SUMS
+
+      - name: Upload the assets as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: |
+            dist/assets/*
+            dist/release-notes.md
+          retention-days: 14
+
+      - name: Create the draft release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          $files = Get-ChildItem dist/assets -File | Where-Object { $_.Name -notmatch '\.sha256$' } | ForEach-Object FullName
+          gh release create "${{ steps.version.outputs.tag }}" @files --draft --prerelease --verify-tag --title "OmniCodec $v" --notes-file dist/release-notes.md

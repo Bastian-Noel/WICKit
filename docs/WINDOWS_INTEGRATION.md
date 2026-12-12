@@ -62,7 +62,7 @@ Règles :
   `tools/make-icons.py` produit un `.ico` par logo (`assets/icons/ico/<logo>.ico`, images 16, 20, 24, 32, 40, 48, 64
   et 256 px, logo recadré et centré sur un carré transparent sans déformation, netteté retouchée en 16 à 48 px) ;
   les `.ico` sont versionnés, la compilation n'a pas besoin de Python. jpeg et png n'ont pas d'icône (Windows
-  les gère). Remplace l'idée d'icônes générées (`tools/gen_icons.py`, abandonnée).
+  les gère). Remplace l'idée d'icônes générées (`gen_icons.py`, abandonnée ; `tools/make-icons.py` convertit les logos).
 - **Correspondance** : champ `icon` de chaque format de `formats.toml` (la famille : tous les RAW → `raw`, `.hif` →
   `heic`, `.svgz` → `svg`, `.jpf/.jpx/.j2k…` → `jp2`, `.rgbe/.pic` → `hdr`, `.pnm` → `ppm`), `icon_overrides`
   pour une extension qui a son propre logo (`.psb`). Les formats vidéo n'ont pas d'icône. Les `.ico` sont livrés dans

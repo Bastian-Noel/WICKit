@@ -9,15 +9,15 @@
     Extensions with no sample of their own reuse a valid file of the same format (same bytes, other extension)
     and are marked "alias" in manifest.json. No video. Writes <OutDir>\exemples-<version>.zip and <zip>.sha256.
 
-.PARAMETER BuildTree   Build tree holding modules\<m>\e2e_work (default: the main build of this checkout's parent).
+.PARAMETER BuildTree   Build tree holding modules\<m>\e2e_work (default: <work folder>\builds\main\build\dev when a work folder with "donnees" exists above the repository, else <repo>\out\build\release).
 .PARAMETER RawCorpus   Folder of real RAW files with sources.json.
 .PARAMETER RawBudgetMB Total size allowed for RAW files (smallest first). Default 60.
 .PARAMETER MaxSampleKB Largest non-RAW sample taken. Default 1500.
 #>
 [CmdletBinding()]
 param(
-    [string]$BuildTree = 'D:\Desktop\OmniCodec\builds\main\build\dev',
-    [string]$RawCorpus = 'D:\Desktop\OmniCodec\donnees\corpus\raw',
+    [string]$BuildTree,
+    [string]$RawCorpus,
     [string]$OutDir,
     [string]$Version,
     [int]$RawBudgetMB = 60,
@@ -26,6 +26,13 @@ param(
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $OutDir) { $OutDir = Join-Path $Root 'out' }
+# Defaults: the work folder layout (first parent holding "donnees", as tests/corpus/fetch_raw.ps1) or out\ of the repository.
+$workspace = $null
+$probe = Split-Path $Root -Parent
+for ($i = 0; $i -lt 3 -and $probe; $i++) { if (Test-Path (Join-Path $probe 'donnees')) { $workspace = $probe; break }; $probe = Split-Path $probe -Parent }
+if (-not $BuildTree) { $BuildTree = if ($workspace) { Join-Path $workspace 'builds\main\build\dev' } else { Join-Path $Root 'out\build\release' } }
+if (-not $RawCorpus) { $RawCorpus = if ($workspace) { Join-Path $workspace 'donnees\corpus\raw' } else { Join-Path $Root 'out\work\donnees\corpus\raw' } }
+
 if (-not $Version) {
     $Version = ([xml](Get-Content (Join-Path $Root 'ui\Directory.Build.props'))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 }

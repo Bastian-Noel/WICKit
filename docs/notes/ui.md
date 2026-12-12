@@ -1,4 +1,6 @@
+# Notes de l'application WinUI 3 (branche `feat/ui`)
 
+Notes de travail ; l'état de référence est dans `docs/INSTALLER.md` §10.5.
 ## Jalon 4 : composants externes, bannières d'état, vue Explorateur
 
 ### Fait

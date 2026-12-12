@@ -16,6 +16,20 @@ CMakeUserPresets.json
 __pycache__/
 *.pyc
 # IDE
-.vs/
 .vscode/
 *.user
+# .NET build outputs and test results (ui/)
+bin/
+obj/
+TestResults/
+test-results/
+*.trx
+*.nupkg
+# Release outputs (tools/make-samples-pack.ps1, ui/tools/publish-app.ps1, CI)
+/dist/
+exemples-*.zip
+exemples-*.zip.sha256
+# Logs and local tool settings
+*.log
+.claude/settings.local.json
+.vs/

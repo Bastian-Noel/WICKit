@@ -1,6 +1,7 @@
 # Avancement
 
-Dernière mise à jour : 2026-12-10.
+Dernière mise à jour : 2026-12-12 (les tableaux des jalons ci-dessous datent des dates indiquées ; pour l'application, la CLI et
+l'installateur, l'état à jour est dans `docs/INSTALLER.md` §10.5 ; pour les formats, dans `formats.toml` et les notes `docs/notes/`).
 
 État vérifié : presets `dev` (Debug + ASan) et `minimal` (Release, /GL /LTCG /guard:cf) compilés sans avertissement à /W4, 3/3 tests verts (`core.unit` 77 vérifications, `formats.table`, `omniprobe.e2e`).
 
@@ -9,7 +10,7 @@ Dernière mise à jour : 2026-12-10.
 | Élément | État | Tests | Remarques |
 |---|---|---|---|
 | Structure du dépôt, `.gitignore`, `CLAUDE.md` | ✅ fait | — | — |
-| `formats.toml` (9 modules, 48 formats, 87 extensions) | ✅ fait | `formats.table` | Motifs relus avec `--dump` |
+| `formats.toml` (9 modules, 49 formats, 87 extensions) | ✅ fait | `formats.table` | Motifs relus avec `--dump` |
 | `tools/check_formats.py` | ✅ fait | `formats.table` + test négatif (doublon) | — |
 | CMake, options `OMNI_*`, presets `dev`/`release`/`full`/`minimal` | ✅ fait | build `dev` | Voir DECISIONS (modules non écrits) |
 | `vcpkg.json` / `vcpkg-configuration.json` | ✅ fait | build `dev` | Baseline `cdf9806d` |
@@ -19,6 +20,7 @@ Dernière mise à jour : 2026-12-10.
 | `tools/fetch_references.ps1` | ✅ écrit | non exécuté | — |
 | `tools/sandbox/new-sandbox.ps1` | ✅ écrit | non exécuté (aucun paquet à tester) | — |
 | CI GitHub Actions (`.github/workflows/ci.yml`) | ⏳ écrit | jamais exécuté | Pas encore de dépôt GitHub |
+| Publication GitHub : licence GPL-3.0-or-later, README (EN/FR), `CONTRIBUTING`, `SECURITY`, `CHANGELOG`, modèles d'issues/PR, `release.yml`, `docs/LICENSING.md`, `docs/RELEASING.md` | ⏳ écrit | workflows jamais exécutés | Points à traiter avant publication : `docs/LICENSING.md` §7 (logos, Windows App SDK) ; vérifications du premier envoi : `docs/RELEASING.md` |
 
 ## Jalon 1 — en cours
 

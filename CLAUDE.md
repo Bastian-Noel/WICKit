@@ -16,6 +16,9 @@
 | 14 | Tests, corpus, tests manuels, définition de « terminé » (§14.4) | `docs/TESTING.md` |
 | 15, 18 | Feuille de route (jalons), formats cibles | `docs/ROADMAP.md` |
 | 16 | Dépôts de référence | `docs/REFERENCES.md` |
+| — | Licences, audit des dépendances, contenu des paquets | `docs/LICENSING.md` |
+| — | Publier une version (CI, release, exemples) | `docs/RELEASING.md` |
+| — | Index de la documentation | `docs/README.md` |
 | — | Valeurs de registre vérifiées | `docs/WINDOWS_REFERENCE.md` |
 | — | Notes par module | `docs/notes/<module>.md` |
 

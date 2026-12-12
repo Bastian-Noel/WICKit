@@ -1,5 +1,9 @@
 # Mentions des tiers
 
+OmniCodec est publié sous **GPL-3.0-or-later** (voir `LICENSE`). Les composants ci-dessous gardent leur propre licence ;
+toutes sont compatibles avec la GPL-3.0-or-later (analyse et obligations : `docs/LICENSING.md`). Les textes complets
+des licences des composants livrés sont dans le dossier `licenses\` des paquets (`tools/collect-licenses.ps1`).
+
 | Composant | Licence | Utilisation |
 |---|---|---|
 | WIL (Windows Implementation Libraries) — Microsoft | MIT | En-têtes liés dans `core` |
@@ -21,12 +25,20 @@
 | zlib — Jean-loup Gailly, Mark Adler | Zlib | Lié dans `img_layers.dll` et `img_vector.dll` |
 | resvg / usvg / svgtypes 0.51.0 — the Resvg Authors | Apache-2.0 OR MIT (MIT retenu) | API C liée dans `img_vector.dll` ; port overlay modifié (`ports/resvg` : `<image>` ne lit aucun fichier) |
 | Crates Rust de resvg (tiny-skia BSD-3-Clause, arrayref BSD-2-Clause, foldhash et slotmap Zlib, yoke et zerofrom Unicode-3.0, autres MIT et/ou Apache-2.0) | voir `share/resvg/crates.txt` du port | Liées dans `img_vector.dll` ; aucune licence copyleft |
-| LibRaw 0.22.3 — LibRaw LLC (inclut du code de dcraw, DCB/FBDD BSD-3-Clause, extraits du SDK DNG d'Adobe MIT) | CDDL-1.0 (double licence LGPL-2.1/CDDL, CDDL retenue) | Lié statiquement dans `img_raw.dll` (avec le lecteur X3F de Roland Karlsson, licence BSD, `ENABLE_X3FTOOLS`) ; COPYRIGHT et LICENSE.CDDL à joindre |
+| LibRaw 0.22.3 — LibRaw LLC (inclut du code de dcraw, DCB/FBDD BSD-3-Clause, extraits du SDK DNG d'Adobe MIT) | Double licence LGPL-2.1 / CDDL-1.0 : **LGPL-2.1 retenue** (la CDDL est incompatible avec la GPL pour une œuvre combinée ; la LGPL-2.1 permet le passage à la GPL) | Lié statiquement dans `img_raw.dll` (avec le lecteur X3F de Roland Karlsson, licence BSD, `ENABLE_X3FTOOLS`) ; COPYRIGHT, LICENSE.LGPL et LICENSE.CDDL à joindre ; code source : ce dépôt et `ports/libraw` |
 | Little CMS (lcms2) — Marti Maria | MIT | Dépendance de LibRaw, liée dans `img_raw.dll` |
-| KImageFormats — KDE | LGPL-2.0-or-later | Lu seulement pour des cas limites (PSD, HDR) ; aucun code repris |
-| Logos des formats (`assets/icons/source`, `assets/icons/ico`, `ui/.../Assets/Logos`) | Fournis par l'utilisateur du projet pour OmniCodec ; licence de redistribution à confirmer par lui avant toute publication | Icônes des types de fichier et logos de la page Formats |
+| KImageFormats — KDE (xcf.cpp : © 2001 lignum Computing Inc., © 2004 Melchior Franz) | LGPL-2.1-or-later | Le parseur XCF de `modules/layers/src/xcf.cpp` en est **porté** (hors Qt), en-tête SPDX d'origine conservé ; pour PSD, TGA, PCX, HDR, ORA/KRA : lu seulement pour des cas limites, aucun code repris |
+| Logos des formats (`assets/icons/source`, `assets/icons/ico`, `ui/.../Assets/Logos`) | Fournis par l'auteur du projet pour OmniCodec ; **origine et droits de redistribution à confirmer avant toute publication** (`docs/LICENSING.md` § 7) | Icônes des types de fichier et logos de la page Formats |
+| nlohmann/json — Niels Lohmann | MIT | En-têtes, outils |
+| Highway (Google), Brotli (les auteurs de Brotli) | Apache-2.0 ou BSD-3-Clause ; MIT | Dépendances de libjxl, liées dans `img_web.dll` |
+| JasPer 4.x — Michael D. Adams et al. | JasPer License 2.0 (MIT-like) | Dépendance de LibRaw (lecture R3D), liée dans `img_raw.dll` |
+| PDFium — The PDFium Authors, binaires de bblanchon/pdfium-binaries (sans V8) | BSD-3-Clause, Apache-2.0, MIT et licences des composants intégrés (FreeType sous FTL, ICU, lcms, OpenJPEG, libjpeg-turbo, zlib, abseil…) ; textes dans `licenses/` du port | `pdfium.dll`, DLL séparée chargée par `img_vector.dll` (AI compatible PDF) |
+| Microsoft Windows App SDK / WinUI 3 2.7.2 | Termes de licence Microsoft (propriétaire, redistribuable avec l'application) ; `license.txt` et `NOTICE.txt` du paquet à joindre | Interface de `OmniCodec.exe` (autonome, embarqué dans l'exe unique) ; voir `docs/LICENSING.md` § 7 |
+| .NET runtime 10 — .NET Foundation et contributeurs | MIT | Embarqué dans `OmniCodec.exe` |
+| Ghostscript — Artifex Software | AGPL-3.0 (ou licence commerciale) | **Non livré** : installé par l'utilisateur, lancé comme programme séparé par `vector_worker.exe` pour EPS |
+| Blackmagic RAW SDK, RED SDK | Propriétaires | **Non livrés** : téléchargés par l'utilisateur chez l'éditeur |
 | libavif — AOMedia | BSD-2-Clause | Seulement dans l'outil de test `make_heif_samples`, jamais distribué |
 | libaom — AOMedia | BSD-2-Clause | Seulement dans l'outil de test `make_heif_samples`, jamais distribué |
 
-Les mentions des projets dont la logique est reprise (§16 de `CLAUDE.md`) seront
-ajoutées ici au fur et à mesure.
+Les projets de `docs/REFERENCES.md` dont seule la logique a été lue (OpenHEIC, jxl-winthumb, Icaros, etc.) ne sont pas
+repris ; un fichier qui en serait porté doit être ajouté ici avec sa licence d'origine.

@@ -23,7 +23,7 @@
     Do not start the published exe.
 
 .EXAMPLE
-    .\ui\tools\publish-app.ps1 -Package D:\Desktop\OmniCodec\builds\main\release\package
+    .\ui\tools\publish-app.ps1 -Package out\release\package
 #>
 [CmdletBinding()]
 param(

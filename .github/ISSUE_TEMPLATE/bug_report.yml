@@ -1,0 +1,62 @@
+name: Bug report
+description: Something does not decode, crashes, shows a wrong thumbnail or fails to install
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Security problems** (a crash on a crafted file in Explorer, memory corruption) must be
+        reported privately, see SECURITY.md. Do not attach files you are not allowed to share.
+  - type: input
+    id: version
+    attributes:
+      label: OmniCodec version
+      description: Status page of the app, or `omnicodec.exe status --json`
+      placeholder: "0.3.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2 x64"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Installation mode
+      options: [Installer, Portable, Built from source, Not installed (omniprobe)]
+    validations:
+      required: true
+  - type: input
+    id: format
+    attributes:
+      label: Format and extension
+      placeholder: ".cr3, WebP animated, ..."
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what you expected
+      description: Where you see it (Explorer thumbnail, Details pane, Photos, Paint, the app, the CLI).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: diag
+    attributes:
+      label: Diagnostics
+      description: Output of `omnicodec.exe doctor --json` (and `omniprobe file --out out.png` if you have it). Remove private paths.
+      render: json
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample file
+      description: Attach a small file (zip it) or a link, only if you may share it. Say if it is a camera/phone original or produced by software X.

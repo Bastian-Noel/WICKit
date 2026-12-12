@@ -1,0 +1,63 @@
+# Changelog
+
+All notable changes to OmniCodec are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/)
+(0.x: the command-line JSON contract and the registry layout may still change between minor versions).
+
+The detailed engineering history (decisions and their reasons) is in French in [`docs/DECISIONS.md`](docs/DECISIONS.md)
+and [`docs/PROGRESS.md`](docs/PROGRESS.md).
+
+## [Unreleased]
+
+### Added
+- GPL-3.0-or-later licensing: `LICENSE`, `docs/LICENSING.md` (dependency audit), `tools/collect-licenses.ps1`.
+- README (English and French), contributing guide, security policy, code of conduct, issue and pull request templates.
+- CI and release workflows (`.github/workflows/`), `docs/RELEASING.md`.
+
+### Changed
+- LibRaw is redistributed under its LGPL-2.1 option (not CDDL-1.0), which is compatible with the GPL.
+- Documentation cleanup: broken links, personal paths, stale statuses.
+
+## [0.3.0] - 2026-12-12
+
+First version with the complete chain: decoders, command line, and the single-file application.
+
+### Added
+- **Application**: `OmniCodec.exe`, a single self-contained WinUI 3 executable embedding the CLI and the codecs, with
+  Formats (search, Apply, per-family and per-extension choice), Status, External components (guided Ghostscript
+  install), Preview (real Explorer view, optional sample pack) and Settings pages.
+- **Portable and Installer modes**, Start menu shortcut, entry in Settings › Apps, silent install
+  (`--install --silent`), update and downgrade detection, rollback of files on failure.
+- **CLI** (`omnicodec.exe`): `list`, `status`, `doctor`, `install`, `uninstall` (`--all`, `--orphans`), `runtime install`,
+  `clear-cache`, `fetch`, all with `--json` (contract in `docs/CLI_JSON.md`).
+- **Optional icon pack** for file types with no icon (`install --icons`).
+- **Metadata and fast thumbnails**: EXIF/XMP/IPTC for WebP, JPEG XL, HEIF/AVIF, RAW, PSD, EXR, JPEG 2000, DPX, TGA;
+  `IWICBitmapSourceTransform` reduced decoding where the format allows it; embedded previews (RAW, PSD, KRA/ORA, EXR,
+  BPG) validated against the main image.
+- **BPG** decoder; Sigma **X3F** through LibRaw (off by default); test levels (`quick`, `full`, `long`).
+- Ghostscript 10.03.1 minimum (CVE-2023-36664, CVE-2024-29510).
+
+### Changed
+- FLIF is off by default (abandoned format); two defects fixed in libflif (plane type confusion, unbounded metadata
+  chunk) with a regression corpus.
+- HEIC/HEIF/BPG are not enabled in the public package until a patent-free HEVC path exists (Windows decoder).
+
+### Not signed
+- The executable is not code-signed; verify the SHA-256 published with each release.
+
+## Earlier development (milestones 0 to 2, never released as separate versions)
+
+### Milestone 2, 2026-12-10/11
+- Modules **heif** (AVIF, HEIC/HEIF through libheif with a FFmpeg HEVC plugin in non-public builds), **raw** (LibRaw:
+  Canon, Nikon, Sony, Olympus, Fujifilm, Panasonic, Pentax, DNG and others), **pro** (OpenEXR, JPEG 2000, DPX, Radiance
+  HDR), **layers** (PSD/PSB, GIMP XCF, Krita, OpenRaster), **vector** (SVG/SVGZ through resvg, EPS through an
+  out-of-process Ghostscript worker, AI through PDFium).
+- Windows Sandbox registration tests (299/299 checks), libFuzzer targets for every backend.
+
+### Milestones 0 and 1, 2026-12-09/10
+- Repository foundation: CMake and vcpkg presets (`dev`, `release`, `full`, `minimal`), `core` (bounded readers, generic
+  WIC decoder, registration with registry backup and restore), `omniprobe`, `formats.toml`.
+- Modules **legacy** (TGA, PCX, XPM, PBM/PGM/PPM/PAM) and **web** (WebP, JPEG XL, FLIF).
+
+[Unreleased]: https://github.com/OWNER/OmniCodec/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/OWNER/OmniCodec/releases/tag/v0.3.0

@@ -17,7 +17,7 @@
 
 ### 14.2 Corpus
 
-Script `tests/corpus/fetch.ps1` : suites de conformité (libjxl, AVIF/libavif, HEIF),
+Script `tests/corpus/fetch_raw.ps1` (écrit : RAW CC0 de raw.pixls.us) ; à écrire : suites de conformité (libjxl, AVIF/libavif, HEIF),
 échantillons RAW libres (raw.pixls.us), fichiers vidéo de test, plus un dossier
 `tests/corpus/local/` (non versionné) pour les fichiers personnels de l'humain.
 
