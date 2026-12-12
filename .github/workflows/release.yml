@@ -20,7 +20,14 @@ jobs:
     env:
       VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,readwrite
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout cannot clone SHA-256 repositories (actions/checkout#1843): plain git instead.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --no-tags --depth=1 origin "${{ github.ref }}"
+          git checkout --detach FETCH_HEAD
 
       - uses: actions/setup-python@v5
         with:
