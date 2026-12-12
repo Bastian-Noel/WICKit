@@ -698,3 +698,9 @@ Contexte : le dépôt GitHub `Bastian-Noel/WICKit` a été créé avec le format
 Décision (choix de l'utilisateur) : le dépôt passe en SHA-256 (historique converti par `git fast-export` puis `git fast-import` dans un dépôt `git init --object-format=sha256` ; contenu identique, identifiants de commit nouveaux). Les workflows n'utilisent plus `actions/checkout`, qui ne sait pas cloner un dépôt SHA-256 (actions/checkout#1843, ouvert) : `git init --object-format=sha256`, `git fetch --depth=1 origin <ref>`, `git checkout --detach FETCH_HEAD`.
 Alternatives écartées : recréer le dépôt GitHub en SHA-1 (recommandé, refusé par l'utilisateur).
 Conséquences : Git 2.29 ou plus est nécessaire pour cloner ; certains outils (GitHub Desktop, extensions d'éditeur, anciennes intégrations) peuvent ne pas ouvrir le dépôt ; les autres services GitHub sont à vérifier au premier envoi. L'ancien dépôt SHA-1 (avec ses branches de travail et `backup/pre-linear-history`) est gardé hors du dépôt, dans `git-sha1-backup`.
+
+## 2026-12-12 — Logos et exception GPL pour les composants Microsoft
+Contexte : deux points de `docs/LICENSING.md` § 7 restaient ouverts au moment de rendre le dépôt public.
+Décision (auteur) : les logos de `assets/icons/source` ont été créés par l'auteur de WICKit et sont publiés sous la licence du projet ; une permission supplémentaire GPL-3.0 § 7 (`LICENSE-EXCEPTION.md`) autorise la distribution avec le Windows App SDK, WinUI 3 et le runtime .NET.
+Alternatives écartées : retirer ou remplacer les logos ; distribuer l'exe sans exception (non strictement conforme à la GPL).
+Conséquences : du code tiers sous GPL sans cette permission ne peut pas entrer dans l'app sans l'accord de son auteur.

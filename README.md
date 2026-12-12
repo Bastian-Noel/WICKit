@@ -168,4 +168,6 @@ WICKit is free software under the **GNU General Public License, version 3 or (at
 ([`LICENSE`](LICENSE)). Third-party libraries keep their own licenses, all compatible with the GPL;
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) lists them and [`docs/LICENSING.md`](docs/LICENSING.md) explains
 what each package contains and the obligations that follow. Ghostscript and the proprietary RAW SDKs are not
-distributed with WICKit.
+distributed with WICKit. An additional permission under GPL section 7
+([`LICENSE-EXCEPTION.md`](LICENSE-EXCEPTION.md)) allows WICKit to be conveyed with the Microsoft Windows App SDK,
+WinUI 3 and .NET runtime components that the app contains.

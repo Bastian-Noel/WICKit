@@ -66,10 +66,10 @@ Toutes les licences ci-dessous sont compatibles avec la GPL-3.0-or-later, sauf m
 | **LibRaw** | 0.22.3 | **LGPL-2.1 ou CDDL-1.0** (au choix) + BSD-3 (DCB/FBDD) + MIT (DNG SDK) | `img_raw.dll`, lié **statiquement** | **Oui avec l'option LGPL-2.1 ; NON avec CDDL-1.0** (§ 7, point 1) | Voir § 7 |
 | ↳ JasPer | vcpkg | JasPer License 2.0 (MIT-like) | `img_raw.dll` (lecture R3D de LibRaw) | Oui | Mention |
 | ↳ lecteur X3F (Roland Karlsson) | dans LibRaw | BSD-3-Clause | `img_raw.dll` | Oui | Mention |
-| Windows App SDK + WinUI 3 (`Microsoft.WindowsAppSDK` 2.7.2) | NuGet | **Termes de licence Microsoft (propriétaire)**, redistribuable avec l'application | `WICKit.exe` (exe unique, autonome) | **À trancher** (§ 7, point 2) | Joindre `license.txt` et `NOTICE.txt` du paquet |
+| Windows App SDK + WinUI 3 (`Microsoft.WindowsAppSDK` 2.7.2) | NuGet | **Termes de licence Microsoft (propriétaire)**, redistribuable avec l'application | `WICKit.exe` (exe unique, autonome) | **Oui** : permission GPL § 7 dans `LICENSE-EXCEPTION.md` (§ 7, point 2) | Joindre `license.txt` et `NOTICE.txt` du paquet |
 | .NET runtime (Microsoft.NETCore.App) | 10 | MIT | `WICKit.exe` | Oui | Mention (`THIRD-PARTY-NOTICES.TXT` du runtime) |
 | xunit, Microsoft.NET.Test.Sdk | NuGet | Apache-2.0 ; MIT | tests seulement | Sans objet (non livrés) | — |
-| Logos des formats | — | **Provenance et droits non confirmés** | `assets/icons`, `Assets\Logos`, `icons\*.ico` | **À confirmer avant publication** (§ 7, point 3) | — |
+| Logos des formats | — | Créés par l'auteur de WICKit, GPL-3.0-or-later | `assets/icons`, `Assets\Logos`, `icons\*.ico` | Oui (§ 7, point 3) | — |
 
 Outils de test seulement, jamais livrés : libflif (encodeur, LGPL-3.0+), x265 (GPL-2.0+), libavif + libaom (BSD-2-Clause),
 libbpg (MIT + BSD-3-Clause, encodeur), libyuv (BSD-3-Clause), libpng, libjpeg-turbo (IJG/BSD-3/Zlib). Les licences GPL
@@ -121,7 +121,7 @@ Version minimale exigée : 10.03.1 (CVE-2023-36664, CVE-2024-29510).
    le Windows App SDK **autonome** (embarqué dans l'exe) n'est pas de manière évidente. Pratique courante et
    recommandée : le détenteur des droits (l'auteur d'WICKit) ajoute, sous GPL-3.0 § 7, une **permission
    supplémentaire** autorisant expressément de lier et de distribuer WICKit avec ces composants Microsoft. Texte
-   proposé, à placer dans un fichier `LICENSE-EXCEPTION.md` (non ajouté ici : c'est un choix de l'auteur) :
+   ajouté dans `LICENSE-EXCEPTION.md` (décision de l'auteur, 2026-12-12) :
 
    > Additional permission under GNU GPL version 3 section 7. As a special exception, the copyright holders of
    > WICKit give you permission to combine and to convey WICKit together with the Microsoft Windows App SDK,
@@ -129,15 +129,12 @@ Version minimale exigée : 10.03.1 (CVE-2023-36664, CVE-2024-29510).
    > components, and to convey the resulting combination, provided that you comply with the GNU GPL version 3 in
    > all respects for WICKit itself and with those licence terms for the Microsoft components.
 
-   Sans cette permission, le risque réel est faible (agrégation de fichiers distincts, composants non modifiés), mais
-   il existe tant que l'exe unique les contient.
+   Réglé : l'exception est en place ; un code repris d'un tiers sous GPL sans cette permission ne pourrait pas être
+   ajouté à l'app sans l'accord de son auteur.
 3. **Logos (33 PNG fournis par l'utilisateur, 31 utilisés).** Les logos représentent des formats ou des produits de
    tiers (WebP, AVIF, JPEG XL, PSD, AI, EPS, SVG, etc.) : leurs droits et marques ne sont pas ceux d'WICKit, et
-   `THIRD_PARTY_NOTICES.md` signalait déjà que leur licence de redistribution reste à confirmer. À décider avant de rendre
-   le dépôt public : confirmer l'origine et les droits (et la compatibilité avec la GPL : un logo sous « tous droits
-   réservés » ne peut pas être publié dans un dépôt GPL sans accord), ou les remplacer par des icônes créées pour le
-   projet, ou exclure `assets/icons/source` du dépôt public. Cela touche `.ico` (`assets/icons/ico`),
-   `ui/.../Assets/Logos` et le paquet.
+   Réglé le 2026-12-12 : l'auteur de WICKit les a créés lui-même ; ils sont publiés sous la licence du projet. Les
+   noms de formats et les marques qu'ils évoquent restent à leurs détenteurs.
 4. **Paquet d'exemples** : les fichiers viennent des sorties e2e (générées par nos outils, aucun droit tiers) et
    de RAW CC0 de raw.pixls.us (la licence est lue dans `sources.json`, un fichier qui ne la permet pas est écarté).
    Joindre `NOTICE.txt`/`manifest.json` à l'archive (`tools/make-samples-pack.ps1`).

@@ -79,7 +79,7 @@ foreach ($p in $ports | Select-Object -Unique) {
 
 if ($missing.Count) { throw "No share\<port>\copyright for: $($missing -join ', ')" }
 
-foreach ($f in 'LICENSE', 'THIRD_PARTY_NOTICES.md') {
+foreach ($f in 'LICENSE', 'LICENSE-EXCEPTION.md', 'THIRD_PARTY_NOTICES.md') {
     Copy-Item (Join-Path $Root $f) (Join-Path $Destination $f) -Force
 }
 # Texts of the licences cited by name in THIRD_PARTY_NOTICES.md that no port ships (GPL-3.0 of the project itself).
