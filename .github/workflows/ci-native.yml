@@ -1,22 +1,63 @@
-name: CI
+name: CI native
 
+# Runs only when files that affect this part change (docs, README, wiki images and the other part do not start it).
 on:
   push:
     branches: [main]
+    paths:
+      - 'core/**'
+      - 'modules/**'
+      - 'app/**'
+      - 'cmake/**'
+      - 'ports/**'
+      - 'triplets/**'
+      - 'tests/**'
+      - 'assets/icons/**'
+      - 'vcpkg.json'
+      - 'vcpkg-configuration.json'
+      - 'CMakeLists.txt'
+      - 'CMakePresets.json'
+      - 'formats.toml'
+      - 'tools/build.ps1'
+      - 'tools/gen_formats_header.py'
+      - 'tools/make-icons.py'
+      - 'tools/check_formats.py'
+      - '.github/workflows/ci-native.yml'
   pull_request:
+    paths:
+      - 'core/**'
+      - 'modules/**'
+      - 'app/**'
+      - 'cmake/**'
+      - 'ports/**'
+      - 'triplets/**'
+      - 'tests/**'
+      - 'assets/icons/**'
+      - 'vcpkg.json'
+      - 'vcpkg-configuration.json'
+      - 'CMakeLists.txt'
+      - 'CMakePresets.json'
+      - 'formats.toml'
+      - 'tools/build.ps1'
+      - 'tools/gen_formats_header.py'
+      - 'tools/make-icons.py'
+      - 'tools/check_formats.py'
+      - '.github/workflows/ci-native.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # On main every push must finish (a cancelled build never fills the vcpkg cache); pull requests keep only the newest.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   formats:
     name: formats.toml
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # actions/checkout cannot clone SHA-256 repositories (actions/checkout#1843): plain git instead.
       - name: Checkout (SHA-256 repository)
@@ -33,6 +74,7 @@ jobs:
 
   native:
     name: Windows dev (build + quick tests)
+    needs: formats
     runs-on: windows-latest
     timeout-minutes: 180
     env:
@@ -67,9 +109,10 @@ jobs:
           $env:VCPKG_ROOT = $env:VCPKG_INSTALLATION_ROOT
           ./tools/build.ps1 -Preset dev -Tests quick -VcpkgBuildtrees C:\bt
 
-      # Saved even when the tests fail, so that the next run does not rebuild the dependencies.
+      # Saved from main only (pull requests reuse it but do not add caches), and even when the tests fail,
+      # so that the next run does not rebuild the dependencies.
       - name: Save the vcpkg binary cache
-        if: always() && steps.cache.outputs.cache-hit != 'true'
+        if: always() && github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: vcpkg-cache
@@ -83,40 +126,5 @@ jobs:
           path: |
             out/build/dev/Testing/**/*.log
             out/build/dev/modules/**/e2e_work/**/*.txt
-          if-no-files-found: ignore
-          retention-days: 7
-
-      # Development package (Debug + ASan): for inspection only, never to be distributed.
-      - name: Upload the dev package
-        uses: actions/upload-artifact@v4
-        with:
-          name: wickit-dev-package-x64
-          path: out/dev/package
-          retention-days: 7
-
-  app:
-    name: App tests (.NET)
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      # actions/checkout cannot clone SHA-256 repositories (actions/checkout#1843): plain git instead.
-      - name: Checkout (SHA-256 repository)
-        shell: bash
-        run: |
-          git init --object-format=sha256 .
-          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
-          git fetch --no-tags --depth=1 origin "${{ github.ref }}"
-          git checkout --detach FETCH_HEAD
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - name: dotnet test
-        run: dotnet test ui/tests/WICKit.Core.Tests -c Release --logger "trx;LogFileName=app-tests.trx" --results-directory test-results
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-test-results
-          path: test-results
           if-no-files-found: ignore
           retention-days: 7

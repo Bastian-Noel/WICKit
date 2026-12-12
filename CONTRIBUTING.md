@@ -60,5 +60,5 @@ obvious.
 
 ## Pull requests
 
-Open the pull request from a topic branch against `main`, fill in the template, keep CI green (`.github/workflows/ci.yml`),
+Open the pull request from a topic branch against `main`, fill in the template, keep CI green (`.github/workflows/ci-native.yml`, `ci-app.yml`),
 and be ready to iterate. Maintainers may ask for a fuzz run or a Sandbox check on risky changes.

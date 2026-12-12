@@ -711,3 +711,14 @@ Décision : README (anglais) et README.fr.md courts : bandeau, badges, points fo
 Police du titre : Varial Two Ultra (Paavola Type Studio, licence commerciale, « Not for desktop use ») ; le fichier de police n'est pas dans le dépôt, seule l'image rendue l'est. Les droits d'usage de la police pour une image sont à confirmer par l'auteur.
 Alternatives écartées : tout dans le README ; GitHub Pages.
 Conséquences : mettre à jour le bloc STATUS et régénérer les images à chaque version ; le wiki est un dépôt git séparé (`WICKit.wiki.git`).
+
+## 2026-12-12 — CI découpée et déclenchée par chemins ; release manuelle
+Contexte : chaque envoi (même un README) relançait la compilation Windows complète, annulée à l'envoi suivant : elle
+n'a jamais fini et n'a donc jamais rempli le cache vcpkg ; elle envoyait aussi le paquet `dev` (Debug + ASan) pour rien.
+Décision : `ci-native.yml` (codecs) et `ci-app.yml` (C#) filtrés par chemins ; pas d'annulation sur `main`, seulement
+sur les pull requests ; cache enregistré depuis `main` seulement ; plus d'artefact `dev` ; résultats C# joints en
+cas d'échec seulement. `release.yml` manuel (étiquettes `vX.Y.Z[-suffixe]`) ; la première bêta est fabriquée sur la
+machine de développement et vérifiée dans le Bac à sable.
+Alternatives écartées : une action tierce de filtrage par chemins (`dorny/paths-filter`) : dépendance de plus pour le
+même résultat.
+Conséquences : les changements de documentation ne consomment plus de minutes ; le badge CI devient deux badges.

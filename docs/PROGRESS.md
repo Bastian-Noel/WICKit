@@ -19,7 +19,7 @@ l'installateur, l'état à jour est dans `docs/INSTALLER.md` §10.5 ; pour les f
 | `tools/build.ps1` | ✅ fait | builds `dev` et `minimal` | `-Arch arm64` et `-InstallMissing` non testés ; bundles : jalon 3 |
 | `tools/fetch_references.ps1` | ✅ écrit | non exécuté | — |
 | `tools/sandbox/new-sandbox.ps1` | ✅ écrit | non exécuté (aucun paquet à tester) | — |
-| CI GitHub Actions (`.github/workflows/ci.yml`) | ⏳ en place | `formats.toml` et tests C# verts sur GitHub (2026-12-12) ; compilation Windows `dev` jamais allée au bout (annulée) | Dépôt SHA-256 : récupération du code en `git` simple (`actions/checkout` ne gère pas SHA-256) |
+| CI GitHub Actions (`.github/workflows/ci-native.yml`, `ci-app.yml`) | ⏳ en place | `formats.toml` et tests C# verts sur GitHub (2026-12-12) ; compilation Windows `dev` jamais allée au bout (annulée) | Dépôt SHA-256 : récupération du code en `git` simple (`actions/checkout` ne gère pas SHA-256) |
 | Publication GitHub : licence GPL-3.0-or-later, README (EN/FR), `CONTRIBUTING`, `SECURITY`, `CHANGELOG`, modèles d'issues/PR, `release.yml`, `docs/LICENSING.md`, `docs/RELEASING.md` | ✅ publié (2026-12-12) | dépôt public Bastian-Noel/WICKit ; README court + wiki GitHub (18 pages) | `docs/LICENSING.md` §7 réglé (logos de l'auteur, exception GPL § 7) ; `release.yml` jamais exécuté (aucune version publiée) |
 
 ## Jalon 1 — en cours

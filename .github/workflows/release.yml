@@ -1,10 +1,9 @@
 name: Release
 
-# Push a tag vX.Y.Z (equal to <Version> in ui/Directory.Build.props) to build the public package and create a DRAFT
-# release. workflow_dispatch builds everything and uploads workflow artifacts without creating a release.
+# Manual only (Actions > Release > Run workflow): a cold release build takes hours, so pushing a tag no longer starts it.
+# Run it on a tag vX.Y.Z[-suffix] whose X.Y.Z equals <Version> in ui/Directory.Build.props to build the public package
+# and create a DRAFT pre-release; run on a branch it only uploads the assets as workflow artifacts.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -45,7 +44,7 @@ jobs:
           $version = @($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             $tag = $env:GITHUB_REF_NAME
-            if ($tag -ne "v$version") { throw "Tag $tag does not match <Version> $version in ui/Directory.Build.props" }
+            if ($tag -notmatch "^v$([regex]::Escape($version))(-[0-9A-Za-z.]+)?$") { throw "Tag $tag does not match <Version> $version in ui/Directory.Build.props" }
           } else { $tag = "v$version" }
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
@@ -137,7 +136,7 @@ jobs:
           path: |
             dist/assets/*
             dist/release-notes.md
-          retention-days: 14
+          retention-days: 7
 
       - name: Create the draft release
         if: github.ref_type == 'tag'

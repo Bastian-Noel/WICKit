@@ -1,6 +1,6 @@
 # Publier une version
 
-Procédure de publication sur GitHub. Les workflows (`.github/workflows/ci.yml`, `release.yml`) n'ont pas pu être exécutés
+Procédure de publication sur GitHub. Les workflows (`.github/workflows/ci-native.yml`, `ci-app.yml`, `release.yml`) n'ont pas pu être exécutés
 avant le premier envoi : voir « À vérifier au premier envoi » en bas.
 
 ## Ce que produit une release
@@ -26,23 +26,36 @@ Le paquet public ne contient pas de décodeur HEVC logiciel (`docs/LICENSING.md`
 3. `CHANGELOG.md` : renommer `## [Unreleased]` en `## [x.y.z] - AAAA-MM-JJ`, rouvrir un `## [Unreleased]` vide, mettre à jour
    les liens de comparaison en bas du fichier.
 4. Vérifier `docs/LICENSING.md` § 7 (points ouverts) et que `THIRD_PARTY_NOTICES.md` reflète les versions des ports.
-5. Valider le commit sur `main`, puis créer l'étiquette **identique à la version précédée de `v`** et la pousser :
+5. Valider le commit sur `main`, puis créer l'étiquette **égale à la version précédée de `v`**, avec un suffixe
+   éventuel pour une préversion (`v0.3.0-beta.1`), et la pousser :
 
    ```powershell
-   git tag -a v0.3.0 -m "WICKit 0.3.0"
-   git push origin v0.3.0
+   git tag -a v0.3.0-beta.1 -m "WICKit 0.3.0 beta 1"
+   git push origin v0.3.0-beta.1
    ```
 
-   Le workflow `Release` refuse une étiquette qui diffère de `<Version>` ou une version absente du CHANGELOG.
-6. Le workflow compile le preset `release`, lance les tests rapides, rassemble les licences, publie l'exe, fabrique le
-   pack d'exemples, calcule `SHA256SUMS` et crée la release **en brouillon**. Les mêmes fichiers sont aussi joints à
-   l'exécution du workflow (artefact `release-assets`, 14 jours).
+   Pousser l'étiquette **ne lance plus rien** : une compilation `release` à froid sur GitHub dure des heures.
+6. Deux façons de fabriquer la release :
+   - **Sur GitHub** : *Actions* › *Release* › *Run workflow*, en choisissant l'étiquette. Le workflow compile le preset
+     `release`, lance les tests rapides, rassemble les licences, publie l'exe, fabrique le pack d'exemples, calcule
+     `SHA256SUMS` et crée la release **en brouillon, préversion**. Lancé sur une branche, il ne fait que l'artefact
+     `release-assets` (7 jours), sans release.
+   - **Depuis la machine de développement** (première bêta) : `tools\build.ps1 -Preset release`,
+     `tools\collect-licenses.ps1`, `ui\tools\publish-app.ps1`, Bac à sable, puis `gh release create <étiquette> --draft
+     --prerelease` avec les mêmes fichiers et les mêmes notes que le workflow.
 7. Ouvrir le brouillon, relire les notes, **télécharger `WICKit.exe` et le tester** dans le Bac à sable
    (`tools\sandbox\test-app-install.ps1 -Exe <exe>`) : installation Portable et Installer, désinstallation.
    Puis cliquer *Publish release*.
 
-Essai à blanc sans étiquette : onglet *Actions* › *Release* › *Run workflow* : tout est compilé et rangé dans l'artefact,
-aucune release n'est créée.
+## Quand la CI tourne
+
+- `ci-native.yml` (codecs, CLI, tests C++) : seulement si `core/`, `modules/`, `app/`, `tests/`, `cmake/`, `ports/`,
+  `triplets/`, `assets/icons/`, les fichiers vcpkg/CMake ou `formats.toml` changent. Sur `main`, une exécution n'est
+  jamais annulée par l'envoi suivant (sinon le cache vcpkg n'est jamais rempli) ; sur une pull request, seule la
+  dernière compte. Le cache n'est enregistré que depuis `main`. Plus d'envoi du paquet `dev` (Debug + ASan, inutile).
+- `ci-app.yml` (tests C#) : seulement si `ui/` change. Résultats joints seulement en cas d'échec.
+- Les changements de documentation, README, wiki ou images ne lancent rien.
+- `release.yml` : manuel uniquement.
 
 ## Renseigner l'URL et le SHA-256 des exemples dans `Samples.cs`
 
@@ -76,7 +89,7 @@ Le zip n'étant pas dans l'exe, **son hash ne dépend pas de l'exe** :
 
 Les workflows n'ont jamais tourné. Points à surveiller dans l'ordre :
 
-1. **`ci.yml` › `native`** : la durée du premier passage (dépendances compilées : FFmpeg, libjxl, OpenEXR, resvg via
+1. **`ci-native.yml` › `native`** : la durée du premier passage (dépendances compilées : FFmpeg, libjxl, OpenEXR, resvg via
    cargo) ; si elle dépasse 3 h, retirer le HEVC logiciel du preset `dev` en CI ou passer à `-Modules`. Les passages
    suivants doivent restaurer le cache (`vcpkg-cache`, clé `vcpkg-dev-<hash>`).
 2. **Cache** : `tools/build.ps1` garde `VCPKG_BINARY_SOURCES` s'il est défini ; vérifier dans le journal la ligne

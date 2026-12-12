@@ -1,0 +1,49 @@
+name: CI app
+
+# Runs only when files that affect this part change (docs, README, wiki images and the other part do not start it).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ui/**'
+      - '.github/workflows/ci-app.yml'
+  pull_request:
+    paths:
+      - 'ui/**'
+      - '.github/workflows/ci-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App tests (.NET)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      # actions/checkout cannot clone SHA-256 repositories (actions/checkout#1843): plain git instead.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --no-tags --depth=1 origin "${{ github.ref }}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: dotnet test
+        run: dotnet test ui/tests/WICKit.Core.Tests -c Release --logger "trx;LogFileName=app-tests.trx" --results-directory test-results
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-test-results
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7

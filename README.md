@@ -1,7 +1,8 @@
 <p align="center"><img src="assets/readme/banner.png" alt="WICKit: every image format, native in Windows" width="100%"></p>
 
 <p align="center">
-  <a href="https://github.com/Bastian-Noel/WICKit/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Bastian-Noel/WICKit/ci.yml?branch=main&style=for-the-badge&label=CI&logo=githubactions&logoColor=white"></a>
+  <a href="https://github.com/Bastian-Noel/WICKit/actions/workflows/ci-native.yml"><img alt="CI codecs" src="https://img.shields.io/github/actions/workflow/status/Bastian-Noel/WICKit/ci-native.yml?branch=main&style=for-the-badge&label=codecs&logo=githubactions&logoColor=white"></a>
+  <a href="https://github.com/Bastian-Noel/WICKit/actions/workflows/ci-app.yml"><img alt="CI app" src="https://img.shields.io/github/actions/workflow/status/Bastian-Noel/WICKit/ci-app.yml?branch=main&style=for-the-badge&label=app&logo=githubactions&logoColor=white"></a>
   <img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-0a56ff?style=for-the-badge">
   <img alt="36 image formats" src="https://img.shields.io/badge/image%20formats-36-3ddc97?style=for-the-badge">
   <img alt="Windows 10 and 11, x64" src="https://img.shields.io/badge/Windows%2010%20%7C%2011-x64-0078D4?style=for-the-badge&logo=windows11&logoColor=white">
