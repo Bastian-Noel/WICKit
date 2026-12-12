@@ -30,7 +30,7 @@ public sealed class FakeCli : IDisposable
         useRunas: false,
         environment: new Dictionary<string, string> { ["WICKIT_FAKE_LOG"] = LogPath, ["WICKIT_FAKE_SCENARIO"] = "" },
         elevatedEnvironment: new Dictionary<string, string> { ["WICKIT_FAKE_ELEVATED"] = "1" })
-    { TempRoot = Path.Combine(Root, "tmp") };
+    { TempRoot = Path.Combine(Root, "tmp"), IsElevated = false };
 
     public CliRunner Runner() => new(() => Exe, Launcher());
 
@@ -129,7 +129,7 @@ public class RunnerTests
         var launcher = new ProcessLauncher(false,
             new Dictionary<string, string> { ["WICKIT_FAKE_LOG"] = fake.LogPath },
             new Dictionary<string, string> { ["WICKIT_FAKE_ELEVATED"] = "1", ["WICKIT_FAKE_SCENARIO"] = "malformed" })
-        { TempRoot = Path.Combine(fake.Root, "tmp") };
+        { TempRoot = Path.Combine(fake.Root, "tmp"), IsElevated = false };
         var results = await new CliRunner(() => fake.Exe, launcher).RunWriteAsync([InstallWeb, UninstallLegacy]);
         var r = Assert.Single(results);   // stops at the first broken result
         Assert.Equal(CliOutcome.MalformedOutput, r.Outcome);
@@ -140,11 +140,11 @@ public class RunnerTests
     [Fact]
     public async Task Missing_cli_is_reported()
     {
-        var runner = new CliRunner(() => null, new ProcessLauncher(false));
+        var runner = new CliRunner(() => null, new ProcessLauncher(false) { IsElevated = false });
         var status = await runner.GetStatusAsync();
         Assert.Equal(CliOutcome.CliMissing, status.Outcome);
         Assert.Equal(Messages.CliMissing, status.Message);
-        var write = await new CliRunner(() => @"C:\nowhere\wickit.exe", new ProcessLauncher(false)).RunWriteAsync([InstallWeb]);
+        var write = await new CliRunner(() => @"C:\nowhere\wickit.exe", new ProcessLauncher(false) { IsElevated = false }).RunWriteAsync([InstallWeb]);
         Assert.Equal(CliOutcome.CliMissing, Assert.Single(write).Outcome);
     }
 

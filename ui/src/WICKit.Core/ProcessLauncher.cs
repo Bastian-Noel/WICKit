@@ -31,7 +31,8 @@ public sealed class ProcessLauncher : IProcessLauncher
     /// <summary>Extra variables for the simulated elevated batch (tests, useRunas = false).</summary>
     public IReadOnlyDictionary<string, string>? ElevatedEnvironment { get; }
 
-    public bool IsElevated { get; } = DetectElevation();
+    /// <summary>True when this process is already elevated. Tests set it: CI runners run as administrators.</summary>
+    public bool IsElevated { get; init; } = DetectElevation();
 
     public string? TempRoot { get; init; }
 

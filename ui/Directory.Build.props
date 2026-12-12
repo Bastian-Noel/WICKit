@@ -14,5 +14,8 @@
     <!-- Shared Windows target for every project (the core uses ACL and Win32 process APIs). -->
     <WickitTargetFramework>net10.0-windows10.0.19041.0</WickitTargetFramework>
     <SatelliteResourceLanguages>fr;en</SatelliteResourceLanguages>
+    <!-- The repository uses SHA-256 objects: SourceLink accepts only 40-character commit ids and fails the build. -->
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
   </PropertyGroup>
 </Project>
