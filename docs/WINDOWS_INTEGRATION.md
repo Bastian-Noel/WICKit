@@ -86,7 +86,11 @@ Règles :
   `install`, `uninstall --modules` et `runtime install` remettent le pack à jour (extensions ajoutées ou retirées,
   chemin des `.ico` suivant le runtime).
 - **Application** : logo de chaque format sur les cartes de la page Formats (PNG embarqués), réglage
-  « Icônes pour les fichiers » dans Paramètres (appelle `install --icons` / `uninstall --icons`).
+  « Icônes pour les fichiers » dans la page « Icônes et aperçu » (`install --icons [--replace-icons[=none]] [--icons-exclude=…]` /
+  `uninstall --icons`). L'icône ne s'affiche que là où Windows n'a pas de miniature (vues Détails et Liste, petites icônes) :
+  elle ne remplace jamais une miniature.
+- **Extensions écartées (2026-12-12)** : `--icons-exclude=.pcx,.tga` retire ces extensions du pack ; liste dans
+  `install.json` (`icons.excluded`), reprise à chaque mise à jour du pack.
 - **Remplacer une icône existante (option, 2026-12-12)** : `install --icons --replace-icons[=all|none|.psd,.ai]`
   (sans valeur : toutes les extensions ; `none` : on arrête ; sans l'option, le choix précédent reste, au départ rien).
   Windows donne l'icône d'une extension par la valeur `DefaultIcon` du ProgID effectif (choix de l'utilisateur dans
@@ -99,7 +103,7 @@ Règles :
   dont l'icône vient de son paquet ou de son exécutable sans valeur `DefaultIcon` modifiable est écarté
   (`no_icon_key`) ; (4) si le programme se met à jour et réécrit son `DefaultIcon`, notre icône disparaît et la
   restauration laisse la valeur du programme (avertissement `value_changed`) ; (5) une extension « associée sans
-  icône » (`associated`) n'est pas concernée. Application : case « Remplacer aussi les icônes existantes » (Paramètres)
+  icône » (`associated`) n'est pas concernée. Application : choix « Remplacer aussi l'icône des applications » (page « Icônes et aperçu »)
   avec avertissement et liste des extensions remplacées.
 
 ### 6.5 Menu contextuel « Convertir en PNG / JPEG » et commande `convert` (2026-12-12)

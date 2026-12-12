@@ -257,22 +257,32 @@ public enum PackageVsRuntime
 
 public static class VersionText
 {
-    /// <summary>Compares "0.3.0"-like versions (1 to 4 numbers; a "-suffix" or "+build" is ignored).
-    /// Null when either cannot be read.</summary>
+    /// <summary>SemVer comparison: "1.2.3" (1 to 4 numbers), then "-pre.release" (a pre-release is lower than the
+    /// release), with "+build" ignored. Null when either cannot be read.</summary>
     public static int? Compare(string? a, string? b)
     {
-        static Version? Parse(string? s)
+        static (Version Core, string[] Pre)? Parse(string? s)
         {
             if (string.IsNullOrWhiteSpace(s)) return null;
-            var core = s.Trim().Split('-', '+')[0];
+            var noBuild = s.Trim().Split('+')[0];
+            int dash = noBuild.IndexOf('-');
+            var core = dash < 0 ? noBuild : noBuild[..dash];
+            var pre = dash < 0 ? [] : noBuild[(dash + 1)..].Split('.');
             if (!core.Contains('.')) core += ".0";
-            return Version.TryParse(core, out var v) ? v : null;
+            if (!Version.TryParse(core, out var v)) return null;
+            return (new Version(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0)), pre);
         }
-        var va = Parse(a);
-        var vb = Parse(b);
-        if (va is null || vb is null) return null;
-        static Version Norm(Version v) => new(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
-        return Norm(va).CompareTo(Norm(vb));
+        if (Parse(a) is not { } va || Parse(b) is not { } vb) return null;
+        int c = va.Core.CompareTo(vb.Core);
+        if (c != 0) return c;
+        if (va.Pre.Length == 0 || vb.Pre.Length == 0) return vb.Pre.Length.CompareTo(va.Pre.Length);
+        for (int i = 0; i < Math.Min(va.Pre.Length, vb.Pre.Length); i++)
+        {
+            bool na = long.TryParse(va.Pre[i], out var x), nb = long.TryParse(vb.Pre[i], out var y);
+            c = na && nb ? x.CompareTo(y) : na ? -1 : nb ? 1 : string.CompareOrdinal(va.Pre[i], vb.Pre[i]);
+            if (c != 0) return Math.Sign(c);
+        }
+        return va.Pre.Length.CompareTo(vb.Pre.Length);
     }
 
     public static PackageVsRuntime Classify(string? packageVersion, bool runtimeInstalled, string? runtimeVersion)

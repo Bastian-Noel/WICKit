@@ -14,6 +14,7 @@ root (HKCU\\Software\\OmniCodecTest-icons-<pid>) and <work>; nothing on the mach
      (by extension, or for all), the association is never changed, status.icons.replaced lists it, and the original
      icon comes back exactly (replace=none, uninstall --icons, uninstall --all, a value changed by another program is
      left alone); the request survives `runtime install`.
+  8. --icons-exclude: extensions left out of the pack get no icon; kept by status, later runs and module updates.
 
 Usage: python -I test_icons.py <omnicodec.exe> <img_legacy.dll> <formats.toml> <ico dir> <work dir>
 """
@@ -333,6 +334,35 @@ def main() -> int:
         set_value(CLASSES + r"\.pgm\DefaultIcon", "", r"C:\Windows\system32\shell32.dll,2")
         run(rt_exe, "uninstall", "--all")
         expect(same(snapshot(ROOT), base, "after replace uninstall"), "7: uninstall --all: registry identical to the start")
+
+        # 8. --icons-exclude: extensions the user leaves out of the pack get no icon; the choice is kept by status,
+        #    by later runs without the option and by module changes; "none" gives them back.
+        run(pkg_exe, "install", "--modules", "legacy", "--icons-exclude=.tga", code=2)  # no pack yet
+        expect(snapshot(ROOT) == base, "8: --icons-exclude without --icons changes nothing")
+        run(pkg_exe, "install", "--modules", "legacy", "--icons", "--icons-exclude=.nope", code=2)
+        doc = run(pkg_exe, "install", "--modules", "legacy", "--icons", "--icons-exclude=.tga,.pnm")
+        expect(not key_exists(CLASSES + r"\OmniCodec.tga"), "8: .tga excluded: no ProgID")
+        expect(not key_exists(CLASSES + r"\OmniCodec.pnm"), "8: .pnm excluded: no ProgID")
+        expect(key_exists(CLASSES + r"\OmniCodec.icb"), "8: .icb (same logo as .tga) not excluded: has its icon")
+        expect(".tga" not in (doc or {}).get("icons", {}).get("registered", []), "8: .tga not reported as registered")
+        doc = run(pkg_exe, "status")
+        ic = (doc or {}).get("icons", {})
+        expect(ic.get("excluded") == [".pnm", ".tga"] and ".tga" not in ic.get("extensions", []) and ".icb" in ic.get("extensions", []),
+               f"8: status.icons.excluded ({ic})")
+        snap = snapshot(ROOT)
+        run(pkg_exe, "install", "--icons")  # no option: the exclusion stays
+        run(pkg_exe, "install", "--modules", "legacy")  # a module update keeps it too
+        expect(snapshot(ROOT) == snap, "8: the exclusion survives later runs and module updates")
+        run(pkg_exe, "install", "--icons", "--icons-exclude=.icb")  # the list is replaced, .tga comes back
+        expect(key_exists(CLASSES + r"\OmniCodec.tga") and not key_exists(CLASSES + r"\OmniCodec.icb"),
+               "8: new list: .tga back, .icb out")
+        run(pkg_exe, "install", "--icons", "--icons-exclude=none")
+        expect(key_exists(CLASSES + r"\OmniCodec.icb") and key_exists(CLASSES + r"\OmniCodec.tga"), "8: none: everything back")
+        doc = run(pkg_exe, "status")
+        expect((doc or {}).get("icons", {}).get("excluded") == [], "8: status: nothing excluded")
+        run(pkg_exe, "install", "--icons", "--icons-exclude=.tga")
+        run(pkg_exe, "uninstall", "--all")
+        expect(same(snapshot(ROOT), base, "after exclude uninstall"), "8: uninstall --all: registry identical to the start")
     finally:
         delete_tree(ROOT)
 

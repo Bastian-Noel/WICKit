@@ -100,7 +100,7 @@ l'exe sert **seulement** à installer ou mettre à jour.
 |---|---|
 | CLI : `runtime install`, entrée Applications, `uninstall --all`, `clear-cache` | Fait (branche `feat/cli`) |
 | CLI : `status.other_installs`, `update_available`, `uninstall --orphans`, `fetch` | Fait (branche `feat/ui`, testé en racine de test) |
-| App : pages Formats, État (bannières), Paramètres, Composants externes, Aperçu | Écrit (branche `feat/ui`), pas encore vérifié à l'écran |
+| App : pages Formats, État (bannières), Paramètres, Composants externes, Icônes et aperçu | Écrit (branche `feat/ui`), pas encore vérifié à l'écran |
 | Exe unique (publication en un seul fichier, CLI et modules contenus dedans) | Fait (2026-12-12) : `ui/tools/publish-app.ps1`, paquet extrait dans `%TEMP%` et vérifié (voir ci-dessous) |
 | Choix Portable / Installer, copie de l'app, raccourci menu Démarrer, mode dans `install.json` | Fait (2026-12-12) : CLI `runtime install --app`, dialogue au premier lancement, bannière « Installer l'application » (§10.4) ; vérifié dans le Bac à sable (`tools/sandbox/test-app-install.ps1`, 26/26, paquet `release` legacy) |
 | Exe plus ancien que l'installation : avertissement | Fait (2026-12-12) : bannière, sans bouton |
@@ -119,16 +119,49 @@ l'exe sert **seulement** à installer ou mettre à jour.
 
 **Icônes (2026-12-12).** Le paquet, l'exe unique (`icons/` dans l'archive embarquée) et le runtime contiennent un
 dossier `icons\` (un `.ico` par logo, voir `WINDOWS_INTEGRATION.md` §6.4), copié et listé dans `runtime.files` comme
-le reste, donc retiré par `uninstall --all`. Paramètres › « Icônes pour les fichiers » (avec la case « Remplacer aussi les icônes existantes » : `install --icons
---replace-icons` / `--replace-icons=none`, et le réglage « Menu Convertir en PNG / JPEG » : `install --context-menu` /
+le reste, donc retiré par `uninstall --all`. Page « Icônes et aperçu » (2026-12-12, ex-Paramètres) : un interrupteur, le choix « Seulement si le fichier n'a aucune icône » /
+« Remplacer aussi l'icône des applications », la liste complète des extensions à cocher (celles décochées vont dans
+`--icons-exclude`) et un bouton Appliquer qui envoie **une seule** commande `install --icons --replace-icons[=none]
+--icons-exclude=…` (une autorisation administrateur) ; les choix sont aussi gardés dans `app-settings.json` tant que le
+pack est désactivé. Paramètres garde le réglage « Menu Convertir en PNG / JPEG » : `install --context-menu` /
 `uninstall --context-menu` ; `tools\omniconvert.exe` est dans l'archive embarquée) appelle `install --icons` /
 `uninstall --icons` (élévation comme toute écriture) ; la page Formats affiche le logo de chaque carte et de chaque
 format (`FormatLogos`, PNG dans `Assets\Logos`).
 
+### 10.7 Assistant de premier lancement, mise à jour, extensions du Store (2026-12-12)
+
+**Assistant.** Quand aucun runtime n'est installé et que l'assistant n'a pas été terminé (`app-settings.json`,
+`WelcomeDone`), l'app affiche à la place de l'interface une page plein écran en quatre écrans : *Accueil*, *Mode*
+(Installer ou Portable), *Formats* (« Activer les formats recommandés » ou « Passer »), *Résumé*. Rien ne change dans
+Windows avant le Résumé, qui liste ce qui va changer (en Portable avec formats : décodeurs quand même dans Program Files
+et entrée Paramètres › Applications pour tout désinstaller), puis **une seule** élévation pour tout (même lot que le mode
+silencieux : `runtime install [--app]` puis `install` avec la sélection par défaut), barre de progression et résultat.
+Portable + Passer ne change rien : aucune élévation. « Passer l'assistant » le ferme sans rien faire ; « Relancer
+l'assistant » (page État) le rouvre. Le mode silencieux est inchangé. L'ancien dialogue `InstallOffer` est supprimé.
+Pour les captures : `OMNICODEC_WELCOME=1` l'affiche sans lire l'état (et sans rien installer),
+`OMNICODEC_WELCOME_STEP=0..3`, `OMNICODEC_WELCOME_MODE=portable`, `OMNICODEC_WELCOME_FORMATS=skip`.
+
+**Version unique.** `project(OmniCodec VERSION x.y.z)` du `CMakeLists.txt` est la source : `ui/Directory.Build.props` la lit,
+`OMNI_VERSION` (CLI, `install.json`, `status`) en vient ; `vcpkg.json` et `kProductVersion` sont vérifiés par un test.
+Comparaison SemVer (`-pre` plus ancien que la release, `+build` ignoré) : « installation plus ancienne/récente » ne
+s'affiche que si les versions diffèrent.
+
+**Page État.** Plus de bloc fixe : rien d'installé → « Installer » (copie seule, sans activer de format, choix
+Installer/Portable) ; installé → « Mettre à jour » avec version installée et version de l'exe côte à côte, grisé si
+identiques. En mode Installer la mise à jour passe `--app` (l'app installée est remplacée) seulement si l'exe est plus
+récent ; jamais avec un exe plus ancien ; retour arrière de la CLI inchangé.
+
+**Extensions Microsoft du Store.** Toutes les extensions connues sont listées. Installée : « Désinstaller… » ; absente :
+« Obtenir dans le Store » (`ms-windows-store://pdp/?productid=…`, identifiants relus sur apps.microsoft.com ; recherche
+par nom sans identifiant vérifié) sauf WebP et RAW (OmniCodec les gère). HEVC est « conseillé » (nécessaire pour HEIC),
+HEIF n'est utile qu'avec HEVC, les extensions vidéo sont proposées pour lire les vidéos dans Films et TV. « Tout
+désinstaller » retire d'un coup les extensions d'image que OmniCodec remplace entièrement, après une confirmation qui
+liste ce qui cesse de fonctionner ; jamais les extensions vidéo ni HEVC.
+
 ### 10.6 Exe unique : construction et fonctionnement (2026-12-12)
 
 **Modes (ajout du 2026-12-12).** Au premier lancement, quand aucun runtime n'est installé, l'app propose
-« Installer » (bouton par défaut), « Portable » ou « Plus tard ». Installer = `runtime install --from <paquet> --app
+« Installer » ou « Portable » (assistant de premier lancement, §10.7). Installer = `runtime install --from <paquet> --app
 <cet exe>` : l'app est copiée en `<runtime>\OmniCodec.exe` (listée dans `runtime.files`), raccourci
 `OmniCodec.lnk` dans le menu Démarrer de tous les utilisateurs (`FOLDERID_CommonPrograms`), `DisplayIcon` de
 l'entrée Applications sur l'app. Une mise à jour lancée depuis un exe portable garde le mode Installer, l'app et

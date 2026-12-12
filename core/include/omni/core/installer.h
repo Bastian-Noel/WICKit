@@ -94,6 +94,8 @@ struct IconReplaceRequest
 {
     bool all = false;
     std::vector<std::wstring> extensions;
+    // Extensions the user left out of the icon pack (install --icons-exclude): no icon is registered for them.
+    std::vector<std::wstring> exclude;
     [[nodiscard]] bool wants(std::wstring_view ext) const noexcept
     {
         return all || std::ranges::find(extensions, ext) != extensions.end();

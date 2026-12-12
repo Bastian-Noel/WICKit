@@ -19,16 +19,20 @@ public sealed class IssueView(DoctorIssue issue)
 
 public sealed record ChoiceView(string Ext, string Choice, string Module);
 
-/// <summary>One Microsoft Store codec package, as shown in the list.</summary>
-public sealed class StoreCodecView(StoreCodec codec)
+/// <summary>One known Microsoft Store codec package, installed or not, as shown in the list.</summary>
+public sealed class StoreEntryView(StoreEntry entry)
 {
-    public StoreCodec Codec { get; } = codec;
-    public string Title => Codec.Title;
-    public string Covers => "Prend en charge : " + Codec.Package.Covers + ".";
-    public string Takeover => Codec.TakeoverText;
-    public string VersionText => "Version " + Codec.Version;
-    public string FullName => Codec.FullName;
-    public string RemoveName => "Désinstaller " + Codec.Title;
+    public StoreEntry Entry { get; } = entry;
+    public string Name => Entry.Package.Name;
+    public string Title => Entry.Package.Title;
+    public string Covers => "Prend en charge : " + Entry.Package.Covers + ".";
+    public string Detail => Entry.Installed is { } c ? c.TakeoverText : Entry.AdviceText;
+    public string StatusText => Entry.Installed is { } c ? "Installée · version " + c.Version : "Non installée";
+    public string RemoveName => "Désinstaller " + Title;
+    public string GetName => "Obtenir " + Title + " dans le Store";
+    public Visibility RemoveVisibility => Entry.IsInstalled ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility GetVisibility => Entry.CanGet ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility BadgeVisibility => Entry.Highlighted ? Visibility.Visible : Visibility.Collapsed;
 }
 
 public sealed partial class StatusPage : Page
@@ -46,13 +50,9 @@ public sealed partial class StatusPage : Page
     {
         _window = e.Parameter as MainWindow;
         await RefreshAsync();
-        // The start-up dialog (MainWindow) chose a mode: run it here, where progress and result are shown.
-        if (_state.PendingInstall is { } mode && !_state.IsBusy)
-        {
-            _state.PendingInstall = null;
-            await InstallAsync(mode);
-        }
     }
+
+    private IReadOnlyList<StoreEntry> _store = [];
 
     private async Task RefreshAsync()
     {
@@ -63,7 +63,7 @@ public sealed partial class StatusPage : Page
         var doctorTask = _state.Runner.GetDoctorAsync();
         var status = await statusTask;
         var doctor = await doctorTask;
-        var store = await _state.StoreCodecs.ListAsync(status.Report);
+        var store = await _state.StoreCodecs.ListAllAsync(status.Report);
         LoadingRing.IsActive = false;
         RefreshButton.IsEnabled = true;
 
@@ -204,11 +204,13 @@ public sealed partial class StatusPage : Page
         });
     }
 
-    private void ShowStore(IReadOnlyList<StoreCodec> codecs)
+    private void ShowStore(IReadOnlyList<StoreEntry> entries)
     {
-        StoreList.ItemsSource = codecs.Select(c => new StoreCodecView(c)).ToList();
-        StoreEmptyText.Visibility = codecs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        StoreEmptyText.Text = "Aucune extension Microsoft d'image ou de vidéo n'est installée pour votre compte.";
+        _store = entries;
+        StoreList.ItemsSource = entries.Select(e => new StoreEntryView(e)).ToList();
+        int replaced = entries.Count(e => e.Installed?.IsReplaced == true);
+        RemoveAllHint.Visibility = replaced == 0 ? Visibility.Visible : Visibility.Collapsed;
+        RemoveAllHint.Text = "Aucune extension installée n'est remplacée par OmniCodec pour l'instant : activez d'abord les formats dans la page Formats.";
     }
 
     private void ShowDoctor(CliResult<DoctorReport> doctor, bool cliMissing)
@@ -249,14 +251,28 @@ public sealed partial class StatusPage : Page
         bool fromRuntime = cli is not null && CliLocator.IsInRuntimeFolder(cli, s?.Runtime.Path);
         bool installed = s?.Runtime.Installed == true;
 
+        UpdateTitle.Text = installed ? "Mettre à jour" : "Installer OmniCodec";
         UpdateButton.Content = installed ? "Mettre à jour" : "Installer…";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UpdateButton, installed ? "Mettre à jour OmniCodec" : "Installer OmniCodec");
         UpdateButton.IsEnabled = !busy && cli is not null && s is not null
             && (installed ? _updateAvailable : !fromRuntime || _state.EmbeddedManifest is not null);
+        VersionsRow.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
+        if (installed)
+        {
+            InstalledVersionText.Text = s!.Runtime.Version ?? "inconnue";
+            ExeVersionText.Text = _state.PackageVersion ?? s.Version ?? "inconnue";
+        }
+        bool older = installed && VersionText.Classify(_state.PackageVersion, true, s!.Runtime.Version) == PackageVsRuntime.Older;
         UpdateText.Text = !installed
-            ? "Copie les décodeurs d'OmniCodec dans C:\\Program Files\\OmniCodec pour que les formats restent actifs. Windows demandera l'autorisation administrateur."
+            ? "Copie OmniCodec sur cet ordinateur, sans activer de format : vous choisissez le mode Installer ou Portable. Windows demandera l'autorisation administrateur."
             : _updateAvailable
-                ? "Remplace les décodeurs installés par ceux de cette application. Les formats déjà actifs sont réenregistrés."
-                : "OmniCodec est à jour.";
+                ? s!.Runtime.Mode == "installer"
+                    ? "Remplace les décodeurs installés et l'application installée par ceux de cet exe. Les formats déjà actifs sont réenregistrés."
+                    : "Remplace les décodeurs installés par ceux de cet exe. Les formats déjà actifs sont réenregistrés."
+                : older ? "Une version plus récente est déjà installée : rien à mettre à jour."
+                : "Les deux versions sont identiques : OmniCodec est à jour.";
+        WelcomeButton.IsEnabled = !busy && _window is not null;
+        RemoveAllStoreButton.IsEnabled = !busy && _store.Any(e => e.Installed?.IsReplaced == true);
         UninstallAllButton.IsEnabled = !busy && s is not null && (installed || s.Modules.Any(m => m.Installed));
         ClearCacheButton.IsEnabled = !busy && cli is not null;
         BusyPanel.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
@@ -291,13 +307,15 @@ public sealed partial class StatusPage : Page
         var s = _state.LastStatus?.Report;
         if (s?.Runtime.Installed == true)
         {
+            // Installer mode: the installed app is replaced too when this exe is newer (never with an older one).
             if (_state.PackageDirectoryForInstall() is { } package)
-                await RunAsync([CliCommands.UpdateRuntime(package)], "OmniCodec est à jour");
+                await RunAsync([InstallCommands.Update(package, s.Runtime.Mode, s.Runtime.Version, _state.PackageVersion, Environment.ProcessPath)],
+                    "OmniCodec est à jour");
             return;
         }
         if (_state.EmbeddedManifest is not null)
         {
-            if (await InstallOffer.AskAsync(XamlRoot, ActualTheme, firstRun: false) is { } mode) await InstallAsync(mode);
+            if (await AskModeAsync() is { } mode) await InstallAsync(mode);
             return;
         }
         if (_state.PackageDirectoryForInstall() is not { } dir) return;
@@ -326,7 +344,7 @@ public sealed partial class StatusPage : Page
     private async void RemoveStore_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not string fullName) return;
-        var codec = (StoreList.ItemsSource as IEnumerable<StoreCodecView>)?.FirstOrDefault(v => v.FullName == fullName)?.Codec;
+        var codec = _store.FirstOrDefault(v => v.Package.Name == fullName)?.Installed;
         if (codec is null) return;
         if (!await ConfirmAsync($"Désinstaller « {codec.Title} » ?", codec.ConfirmText, "Désinstaller", destructive: true)) return;
         ResultBar.IsOpen = false;
@@ -334,13 +352,78 @@ public sealed partial class StatusPage : Page
         _state.SetBusyExternally(true);
         UpdateButtons();
         string? error;
-        try { error = await _state.StoreCodecs.RemoveAsync(fullName); }
+        try { error = await _state.StoreCodecs.RemoveAsync(codec.FullName); }
         finally { _state.SetBusyExternally(false); BusyText.Text = ""; }
         if (error is null)
             Show(InfoBarSeverity.Success, $"{codec.Title} désinstallé", "Les applications déjà ouvertes peuvent avoir besoin d'être relancées.");
         else
             Show(InfoBarSeverity.Error, $"{codec.Title} n'a pas pu être désinstallé", error);
         await RefreshAsync();
+    }
+
+    private async void GetStore_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not string name) return;
+        var known = StoreCodecService.Known.FirstOrDefault(k => k.Name == name);
+        if (known is null) return;
+        if (!await Windows.System.Launcher.LaunchUriAsync(known.StoreUri))
+            Show(InfoBarSeverity.Warning, "Le Microsoft Store ne s'est pas ouvert",
+                $"Ouvrez le Microsoft Store et cherchez « {known.Title} ».");
+    }
+
+    /// <summary>« Tout désinstaller » of the Store section: the image packages OmniCodec replaces, after a confirmation
+    /// that lists what stops working. Video packages and HEVC are never touched.</summary>
+    private async void RemoveAllStore_Click(object sender, RoutedEventArgs e)
+    {
+        var codecs = _store.Where(x => x.Installed?.IsReplaced == true).Select(x => x.Installed!).ToList();
+        if (codecs.Count == 0) return;
+        bool hevc = _store.Any(x => x.Package.Name == "Microsoft.HEVCVideoExtension" && x.IsInstalled);
+        if (!await ConfirmAsync("Retirer les extensions d'image remplacées ?", StoreCodecService.RemoveAllConfirmText(codecs, hevc),
+                "Tout désinstaller", destructive: true))
+            return;
+        ResultBar.IsOpen = false;
+        BusyText.Text = "Désinstallation des extensions d'image…";
+        _state.SetBusyExternally(true);
+        UpdateButtons();
+        IReadOnlyList<string> errors;
+        try { errors = await _state.StoreCodecs.RemoveAllAsync(codecs); }
+        finally { _state.SetBusyExternally(false); BusyText.Text = ""; }
+        if (errors.Count == 0)
+            Show(InfoBarSeverity.Success, "Extensions d'image désinstallées", "Les applications déjà ouvertes peuvent avoir besoin d'être relancées.");
+        else
+            Show(InfoBarSeverity.Error, "Certaines extensions n'ont pas pu être désinstallées", string.Join("\n", errors));
+        await RefreshAsync();
+    }
+
+    private void Welcome_Click(object sender, RoutedEventArgs e) => _window?.ShowWelcome();
+
+    /// <summary>The Installer / Portable choice of the « Installer » action (copy only: no format is activated).</summary>
+    private async Task<InstallMode?> AskModeAsync()
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Installer OmniCodec",
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = "Les décodeurs sont copiés dans C:\\Program Files\\OmniCodec, avec une entrée dans Paramètres › Applications. " +
+                       "Aucun format n'est activé : vous les choisirez dans la page Formats.\n\n" +
+                       "• Installer : l'application y est copiée aussi, avec un raccourci dans le menu Démarrer.\n" +
+                       "• Portable : l'application reste où elle est.\n\nWindows demandera l'autorisation administrateur.",
+            },
+            PrimaryButtonText = "Installer",
+            SecondaryButtonText = "Portable",
+            CloseButtonText = "Annuler",
+            DefaultButton = ContentDialogButton.Primary,
+            RequestedTheme = ActualTheme,
+        };
+        return await dialog.ShowAsync() switch
+        {
+            ContentDialogResult.Primary => InstallMode.Installer,
+            ContentDialogResult.Secondary => InstallMode.Portable,
+            _ => null,
+        };
     }
 
     /// <summary>Install with the chosen mode (docs/INSTALLER.md §10.1), one elevated command.</summary>
@@ -395,6 +478,7 @@ public sealed partial class StatusPage : Page
     private void UpdateButtonsWhileBusy()
     {
         UpdateButton.IsEnabled = UninstallAllButton.IsEnabled = ClearCacheButton.IsEnabled = false;
+        WelcomeButton.IsEnabled = RemoveAllStoreButton.IsEnabled = false;
         BusyPanel.Visibility = Visibility.Visible;
         SetBannersEnabled(false);
         foreach (var b in AllStoreButtons()) b.IsEnabled = false;

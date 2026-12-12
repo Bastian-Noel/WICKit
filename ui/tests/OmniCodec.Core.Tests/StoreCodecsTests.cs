@@ -107,6 +107,85 @@ public sealed class StoreCodecsTests
     }
 }
 
+public sealed class StoreEntriesTests
+{
+    private static InstalledPackage Pkg(string name) => new(name, name + "_1.0.0.0_x64__8wekyb3d8bbwe", "1.0.0.0");
+
+    private static StatusReport Status(params (string Ext, string? Windows, string? Choice)[] exts) => new()
+    {
+        Modules = [new ModuleInfo { Id = "m", Installed = true, Formats = [new FormatInfo
+        {
+            Id = "f", Extensions = exts.Select(e => new ExtensionInfo { Ext = e.Ext, WindowsDecoder = e.Windows, WicChoice = e.Choice }).ToList(),
+        }] }],
+    };
+
+    [Fact]
+    public async Task Lists_every_known_package_with_advice()
+    {
+        var svc = new StoreCodecService(new FakePackages(Pkg("Microsoft.AV1VideoExtension")));
+        var all = await svc.ListAllAsync(null);
+        Assert.Equal(StoreCodecService.Known.Count, all.Count);
+        Assert.True(all.Single(e => e.Package.Name == "Microsoft.AV1VideoExtension").IsInstalled);
+        var hevc = all.Single(e => e.Package.Name == "Microsoft.HEVCVideoExtension");
+        Assert.True(hevc.CanGet);
+        Assert.True(hevc.Highlighted);
+        Assert.Contains("HEIC", hevc.AdviceText);
+        Assert.Contains("HEVC", all.Single(e => e.Package.Name == "Microsoft.HEIFImageExtension").AdviceText);
+        foreach (var n in new[] { "Microsoft.WebpImageExtension", "Microsoft.RawImageExtension" })
+            Assert.False(all.Single(e => e.Package.Name == n).CanGet);
+        Assert.Contains("Films et TV", all.Single(e => e.Package.Name == "Microsoft.VP9VideoExtensions").AdviceText);
+    }
+
+    [Fact]
+    public void Store_links_use_verified_ids_or_a_search_by_name()
+    {
+        Assert.Equal("ms-windows-store://pdp/?productid=9NMZLZ57R3T7",
+            StoreCodecService.Known.Single(k => k.Name == "Microsoft.HEVCVideoExtension").StoreUri.ToString());
+        var search = StoreCodecService.Known.Single(k => k.Name == "Microsoft.AVCEncoderVideoExtension").StoreUri.ToString();
+        Assert.StartsWith("ms-windows-store://search/?query=", search);
+        Assert.All(StoreCodecService.Known.Where(k => k.StoreId is not null), k => Assert.Matches("^9[A-Z0-9]{11}$", k.StoreId!));
+    }
+
+    [Fact]
+    public async Task Remove_all_takes_only_image_packages_that_OmniCodec_replaces()
+    {
+        var fake = new FakePackages(Pkg("Microsoft.WebpImageExtension"), Pkg("Microsoft.HEIFImageExtension"), Pkg("Microsoft.RawImageExtension"),
+            Pkg("Microsoft.HEVCVideoExtension"), Pkg("Microsoft.AV1VideoExtension"));
+        var svc = new StoreCodecService(fake);
+        // WebP and HEIF are taken over; RAW is still used by Windows' own decoder; video is never replaced.
+        var status = Status((".webp", "WebP Decoder", "OmniCodec WebP Decoder"), (".heic", "HEIF Decoder", "OmniCodec HEIF Decoder"),
+            (".nef", "Raw Image Decoder", "Raw Image Decoder"));
+        var codecs = await svc.ListAsync(status);
+        Assert.Equal(["Microsoft.HEIFImageExtension", "Microsoft.WebpImageExtension"],
+            codecs.Where(c => c.IsReplaced).Select(c => c.Package.Name));
+        Assert.Empty(await svc.RemoveAllAsync(codecs));
+        Assert.Equal(2, fake.Removed.Count);
+        Assert.DoesNotContain(fake.Removed, r => r.Contains("HEVC") || r.Contains("AV1") || r.Contains("Raw"));
+    }
+
+    [Fact]
+    public async Task Remove_all_confirmation_lists_losses_and_mentions_HEVC_and_video()
+    {
+        var svc = new StoreCodecService(new FakePackages(Pkg("Microsoft.WebpImageExtension"), Pkg("Microsoft.HEVCVideoExtension")));
+        var codecs = await svc.ListAsync(Status((".webp", "WebP Decoder", "OmniCodec WebP Decoder")));
+        var text = StoreCodecService.RemoveAllConfirmText(codecs.Where(c => c.IsReplaced).ToList(), hevcInstalled: true);
+        Assert.Contains("Extensions d'image WebP", text);
+        Assert.Contains("ne s'ouvriront plus", text);
+        Assert.Contains("OmniCodec continue d'ouvrir .webp", text);
+        Assert.Contains("HEVC non plus", text);
+        Assert.Contains("extensions vidéo ne sont pas touchées", text);
+    }
+
+    [Fact]
+    public async Task Remove_all_reports_errors()
+    {
+        var fake = new FakePackages(Pkg("Microsoft.WebpImageExtension")) { Error = "refusé" };
+        var svc = new StoreCodecService(fake);
+        var codecs = await svc.ListAsync(Status((".webp", "WebP Decoder", "OmniCodec WebP Decoder")));
+        Assert.Single(await svc.RemoveAllAsync(codecs));
+    }
+}
+
 public sealed class StatusSummaryTests
 {
     [Fact]

@@ -109,11 +109,41 @@
                         </Grid.ColumnDefinitions>
                         <FontIcon Glyph="&#xE896;" FontSize="20" VerticalAlignment="Top" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
                         <StackPanel Grid.Column="1" Spacing="2">
-                            <TextBlock Text="Installer ou mettre à jour" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                            <TextBlock x:Name="UpdateTitle" Text="Installer" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                             <TextBlock x:Name="UpdateText" Style="{StaticResource SecondaryTextStyle}" />
+                            <Grid x:Name="VersionsRow" ColumnSpacing="32" Margin="0,6,0,0" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Version installée" Style="{StaticResource TileLabelStyle}" />
+                                    <TextBlock x:Name="InstalledVersionText" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock Text="Version de cette application" Style="{StaticResource TileLabelStyle}" />
+                                    <TextBlock x:Name="ExeVersionText" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                </StackPanel>
+                            </Grid>
                         </StackPanel>
                         <Button x:Name="UpdateButton" Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource AccentButtonStyle}"
-                                AutomationProperties.Name="Installer ou mettre à jour OmniCodec" Click="Update_Click" Content="Installer…" />
+                                AutomationProperties.Name="Installer OmniCodec" Click="Update_Click" Content="Installer…" />
+                    </Grid>
+                    <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                    <Grid Padding="16" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE7C3;" FontSize="20" VerticalAlignment="Top" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock Text="Assistant de bienvenue" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                            <TextBlock Style="{StaticResource SecondaryTextStyle}"
+                                       Text="Reprend les choix du premier lancement : mode Installer ou Portable, formats recommandés." />
+                        </StackPanel>
+                        <Button x:Name="WelcomeButton" Grid.Column="2" VerticalAlignment="Center"
+                                AutomationProperties.Name="Relancer l'assistant de bienvenue" Click="Welcome_Click" Content="Relancer l'assistant" />
                     </Grid>
                     <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
                     <Grid Padding="16" ColumnSpacing="16">
@@ -155,10 +185,14 @@
             </Border>
 
             <!-- Microsoft codecs of the Store -->
-            <TextBlock Text="Extensions Microsoft du Store" Style="{StaticResource SectionTitleStyle}" AutomationProperties.HeadingLevel="Level2" />
+            <Grid>
+                <TextBlock Text="Extensions Microsoft du Store" Style="{StaticResource SectionTitleStyle}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
+                <Button x:Name="RemoveAllStoreButton" HorizontalAlignment="Right" VerticalAlignment="Center" Content="Tout désinstaller" Click="RemoveAllStore_Click"
+                        AutomationProperties.Name="Tout désinstaller : retirer les extensions d'image que OmniCodec remplace" />
+            </Grid>
             <TextBlock Style="{StaticResource SecondaryTextStyle}"
-                       Text="Composants de Microsoft installés pour votre compte Windows qui ouvrent des images ou des vidéos. Vous pouvez retirer celui qu'OmniCodec remplace ; rien d'autre n'est touché." />
-            <TextBlock x:Name="StoreEmptyText" Style="{StaticResource SecondaryTextStyle}" Visibility="Collapsed" />
+                       Text="Composants de Microsoft pour votre compte Windows qui ouvrent des images ou des vidéos. Retirez ceux qu'OmniCodec remplace ; installez-en d'autres seulement s'ils vous sont utiles." />
+            <TextBlock x:Name="RemoveAllHint" Style="{StaticResource SecondaryTextStyle}" Visibility="Collapsed" />
             <ItemsControl x:Name="StoreList" IsTabStop="False">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -166,7 +200,7 @@
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="local:StoreCodecView">
+                    <DataTemplate x:DataType="local:StoreEntryView">
                         <Border Style="{StaticResource CardStyle}" Padding="16,12">
                             <Grid ColumnSpacing="16">
                                 <Grid.ColumnDefinitions>
@@ -174,14 +208,17 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Spacing="2">
+                                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Text="Conseillé" Visibility="{x:Bind BadgeVisibility}" />
                                     <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" Text="{x:Bind Title}" />
                                     <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="{x:Bind Covers}" />
-                                    <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="{x:Bind Takeover}" />
+                                    <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="{x:Bind Detail}" />
                                     <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                               Text="{x:Bind VersionText}" />
+                                               Text="{x:Bind StatusText}" />
                                 </StackPanel>
-                                <Button Grid.Column="1" VerticalAlignment="Top" Content="Désinstaller…" Tag="{x:Bind FullName}" Click="RemoveStore_Click"
-                                        AutomationProperties.Name="{x:Bind RemoveName}" />
+                                <Button Grid.Column="1" VerticalAlignment="Top" Content="Désinstaller…" Tag="{x:Bind Name}" Click="RemoveStore_Click"
+                                        Visibility="{x:Bind RemoveVisibility}" AutomationProperties.Name="{x:Bind RemoveName}" />
+                                <Button Grid.Column="1" VerticalAlignment="Top" Content="Obtenir dans le Store" Tag="{x:Bind Name}" Click="GetStore_Click"
+                                        Visibility="{x:Bind GetVisibility}" AutomationProperties.Name="{x:Bind GetName}" />
                             </Grid>
                         </Border>
                     </DataTemplate>

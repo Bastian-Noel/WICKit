@@ -216,6 +216,13 @@ try
                 ic.replace.extensions.push_back(u2w(e));
             }
         }
+        if (i.contains("excluded"))
+        {
+            for (const auto& e : i.at("excluded"))
+            {
+                ic.replace.exclude.push_back(u2w(e));
+            }
+        }
         s.icons = std::move(ic);
     }
     if (j.contains("menu") && !j.at("menu").is_null())
@@ -330,6 +337,11 @@ try
         for (const auto& e : icons->replace.extensions)
         {
             i["replace"]["extensions"].push_back(w2u(e));
+        }
+        i["excluded"] = json::array();
+        for (const auto& e : icons->replace.exclude)
+        {
+            i["excluded"].push_back(w2u(e));
         }
         j["icons"] = std::move(i);
     }

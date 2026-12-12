@@ -98,11 +98,14 @@ public sealed class AppState
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion
          ?? typeof(AppState).Assembly.GetName().Version?.ToString(3) ?? "0").Split('+')[0];
 
-    /// <summary>Install mode chosen in the start-up dialog; the État page runs it (and shows the result) once.</summary>
-    public InstallMode? PendingInstall { get; set; }
+    /// <summary>The wizard is shown once the status is read and nothing is installed, unless it was finished or
+    /// skipped. OMNICODEC_WELCOME=1 shows it whatever the state (screenshots, tests): nothing is changed by that.</summary>
+    public bool MayShowWelcome =>
+        Environment.GetEnvironmentVariable("OMNICODEC_WELCOME") == "1" || (EmbeddedManifest is not null && !Settings.WelcomeDone);
 
-    /// <summary>The start-up offer is made once per launch.</summary>
-    public bool InstallOffered { get; set; }
+    public bool ShouldShowWelcome(StatusReport? status) =>
+        Environment.GetEnvironmentVariable("OMNICODEC_WELCOME") == "1"
+        || (EmbeddedManifest is not null && !Settings.WelcomeDone && status is { Runtime.Installed: false });
 
     public StoreCodecService StoreCodecs { get; } = new(new PackageManagerSource());
 

@@ -68,7 +68,7 @@ inline constexpr std::wstring_view kContainerAssociationsKey =
 inline constexpr std::wstring_view kTiffContainer = L"{163bcc30-e2e9-4f0b-961d-a3e9fdb788a3}";
 
 // Product version written in the decoder "Version" value.
-inline constexpr std::wstring_view kProductVersion = L"0.1.0.0";
+inline constexpr std::wstring_view kProductVersion = L"0.3.0.0";
 
 const formats::Module* findModule(std::string_view id) noexcept;
 // Module and format owning an extension (case-insensitive), or nullptr.

@@ -73,10 +73,10 @@ public static class ModuleCatalog
     /// <summary>
     /// "<c>.tga .pcx .xpm +12</c>": at most <paramref name="max"/> extensions, then the number left out.
     /// </summary>
-    public static string PreviewExtensions(IEnumerable<string> extensions, int max = 6)
+    public static string PreviewExtensions(IEnumerable<string> extensions, int max = 6, bool showCount = true)
     {
         var list = extensions.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (list.Count <= max) return string.Join(" ", list);
-        return string.Join(" ", list.Take(max)) + $" +{list.Count - max}";
+        return string.Join(" ", list.Take(max)) + (showCount ? $" +{list.Count - max}" : " …");
     }
 }

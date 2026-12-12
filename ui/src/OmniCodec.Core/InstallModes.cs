@@ -25,6 +25,17 @@ public static class InstallCommands
             mode == InstallMode.Installer ? "Installation d'OmniCodec" : "Installation du runtime");
     }
 
+    /// <summary>The update command. In Installer mode the installed app is replaced too (<c>--app</c>) when this exe
+    /// is strictly newer than the installed version; an older or equal exe never replaces it (the CLI keeps the
+    /// installed app otherwise). The CLI rolls back the files it added if a copy fails.</summary>
+    public static CliCommand Update(string packageDirectory, string? installedMode, string? installedVersion,
+        string? exeVersion, string? appPath)
+    {
+        bool replaceApp = string.Equals(installedMode, "installer", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(appPath) && VersionText.Compare(exeVersion, installedVersion) > 0;
+        return replaceApp ? RuntimeInstall(packageDirectory, InstallMode.Installer, appPath) : CliCommands.UpdateRuntime(packageDirectory);
+    }
+
     public static InstallMode? ParseMode(string? mode) => mode?.Trim().ToLowerInvariant() switch
     {
         "installer" => InstallMode.Installer,
@@ -98,5 +109,50 @@ public sealed record SilentRequest(InstallMode Mode, IReadOnlyList<string> Modul
             InstallCommands.RuntimeInstall(packageDirectory, Mode, appPath),
             new CliCommand(install, true, "Activation des formats"),
         ];
+    }
+}
+
+/// <summary>What the first-launch wizard will do (docs/INSTALLER.md §10.1): the mode and whether to activate the
+/// recommended formats. One elevated batch for everything, none when nothing touches Windows.</summary>
+public sealed record WelcomePlan(InstallMode Mode, bool EnableFormats)
+{
+    /// <summary>Portable + Skip changes nothing in Windows: no administrator prompt.</summary>
+    public bool NeedsElevation => Mode == InstallMode.Installer || EnableFormats;
+
+    /// <summary>Same commands as the silent mode with the default selection, or the copy alone.</summary>
+    public IReadOnlyList<CliCommand> Commands(string packageDirectory, string appPath) =>
+        !NeedsElevation ? []
+        : EnableFormats ? new SilentRequest(Mode, [], []).Commands(packageDirectory, appPath)
+        : [InstallCommands.RuntimeInstall(packageDirectory, Mode, appPath)];
+
+    /// <summary>The list shown on the Résumé screen: what changes in Windows.</summary>
+    public IReadOnlyList<string> Changes(string currentAppPath)
+    {
+        var lines = new List<string>();
+        if (!NeedsElevation)
+        {
+            lines.Add("Rien ne change dans Windows : OmniCodec reste dans " + System.IO.Path.GetDirectoryName(currentAppPath) + ".");
+            lines.Add("Vous pourrez activer des formats plus tard, dans la page Formats.");
+            return lines;
+        }
+        if (Mode == InstallMode.Installer)
+        {
+            lines.Add("L'application est copiée dans C:\\Program Files\\OmniCodec.");
+            lines.Add("Un raccourci OmniCodec est ajouté au menu Démarrer.");
+            lines.Add("Une entrée OmniCodec apparaît dans Paramètres › Applications.");
+        }
+        else
+        {
+            lines.Add("L'application reste où elle est (" + System.IO.Path.GetDirectoryName(currentAppPath) + ").");
+            lines.Add("Les décodeurs sont quand même copiés dans C:\\Program Files\\OmniCodec : Windows doit les trouver même si ce fichier bouge.");
+            lines.Add("Une entrée OmniCodec est créée dans Paramètres › Applications : elle sert à tout désinstaller.");
+        }
+        if (Mode == InstallMode.Installer)
+            lines.Add("Les décodeurs sont copiés dans le même dossier.");
+        lines.Add(EnableFormats
+            ? "Les formats recommandés (ceux que Windows n'ouvre pas déjà) sont activés pour vos photos et vidéos."
+            : "Aucun format n'est activé : vous les choisirez dans la page Formats.");
+        lines.Add("Tout se retire ensuite depuis Paramètres › Applications ou la page État.");
+        return lines;
     }
 }

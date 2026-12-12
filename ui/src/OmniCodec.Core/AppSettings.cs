@@ -4,6 +4,9 @@ namespace OmniCodec.Core;
 
 public enum ThemeChoice { System, Light, Dark }
 
+/// <summary>Display of the Formats page.</summary>
+public enum FormatsView { Cards, List }
+
 /// <summary>User preferences, stored in %LOCALAPPDATA%\OmniCodec\app-settings.json (the app is portable and
 /// may run from a read-only folder).</summary>
 public sealed class AppSettings
@@ -32,6 +35,10 @@ public sealed class AppSettings
         else list.RemoveAll(x => extensions.Contains(x, StringComparer.OrdinalIgnoreCase));
         if (list.Count == 0) PendingComponentExtensions.Remove(component);
     }
+
+    /// <summary>The first-launch wizard was finished or skipped: it is not shown again by itself (the État page can
+    /// start it again).</summary>
+    public bool WelcomeDone { get; set; }
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
@@ -62,4 +69,12 @@ public sealed class AppSettings
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
+
+    /// <summary>How the Formats page shows the file types: cards or one line per type (remembered).</summary>
+    public FormatsView FormatsView { get; set; } = FormatsView.Cards;
+
+    /// <summary>Icon pack choices made on the "Icônes et aperçu" page, kept while the pack is off:
+    /// extensions left out, and whether the icon of programs is replaced too.</summary>
+    public List<string> IconsExcluded { get; set; } = [];
+    public bool IconsReplaceApps { get; set; }
 }

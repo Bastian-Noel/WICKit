@@ -32,25 +32,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Icons -->
-            <Border Style="{StaticResource CardStyle}">
-                <StackPanel Spacing="8">
-                    <TextBlock Text="Icônes pour les fichiers" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               Text="Affiche un logo sur les fichiers des formats activés (PSD, RAW, HEIC, SVG…). Une icône que Windows ou un autre programme affiche déjà n'est jamais remplacée. Désactiver le réglage rétablit l'état d'origine." />
-                    <ToggleSwitch x:Name="IconsSwitch" OnContent="Activées" OffContent="Désactivées" Toggled="Icons_Toggled"
-                                  AutomationProperties.Name="Icônes pour les fichiers" />
-                    <TextBlock x:Name="IconsText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <CheckBox x:Name="ReplaceBox" Content="Remplacer aussi les icônes existantes" Checked="Replace_Changed" Unchecked="Replace_Changed"
-                              AutomationProperties.Name="Remplacer aussi les icônes existantes" />
-                    <InfoBar IsOpen="True" IsClosable="False" Severity="Warning" x:Name="ReplaceWarning" IsTabStop="False"
-                             Message="Impose le logo OmniCodec à la place de l'icône qu'un programme fournit déjà (Adobe pour les PSD, par exemple). Seule l'icône change : le programme qui ouvre les fichiers reste le même. Une icône définie pour un seul utilisateur, ou liée à un paquet Windows, ne peut pas être remplacée. Décocher, ou désactiver les icônes, rétablit l'icône d'origine." />
-                    <TextBlock x:Name="ReplacedText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True" />
-                </StackPanel>
-            </Border>
-
             <!-- Context menu -->
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel Spacing="8">

@@ -74,6 +74,22 @@ try {
     Check 'bad arguments: exit 2' ($code -eq 2) "exit=$code"
     Check 'bad arguments: nothing installed' (-not (Test-Path $pf))
 
+    # 1b. First launch with nothing installed: the welcome wizard replaces the interface (docs/INSTALLER.md 10.7).
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $first = Start-Process $exe -PassThru
+    $deadline = (Get-Date).AddSeconds(60); $seen = $false
+    do {
+        Start-Sleep -Seconds 1; $first.Refresh()
+        if ($first.MainWindowHandle -ne 0) {
+            $w = [System.Windows.Automation.AutomationElement]::FromHandle($first.MainWindowHandle)
+            $c = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, 'Bienvenue dans OmniCodec')
+            $seen = $null -ne $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $c)
+        }
+    } until ($seen -or $first.HasExited -or (Get-Date) -gt $deadline)
+    Check 'first launch: welcome wizard shown before the interface' $seen
+    if (-not $first.HasExited) { $first.CloseMainWindow() | Out-Null; if (-not $first.WaitForExit(10000)) { $first.Kill() } }
+    Check 'first launch: nothing installed by the wizard screens' (-not (Test-Path $pf))
+
     # 2. Silent Installer mode.
     $code = Invoke-App @('--install', '--silent', '--modules', 'legacy')
     Check 'installer silent: exit 0' ($code -eq 0) "exit=$code"
@@ -89,6 +105,13 @@ try {
     Check 'installer: Apps DisplayIcon is the app' ($icon -eq "$(Join-Path $pf 'OmniCodec.exe'),0") "$icon"
     $s = Get-Status
     Check 'installer: status mode' ($s -and $s.runtime.mode -eq 'installer') "$($s.runtime.mode)"
+    # One version for the whole project: exe, CLI and install.json agree (no "older/newer" message for the same build).
+    $exeVersion = (Get-Item $exe).VersionInfo.ProductVersion.Split('+')[0]
+    $installJson = Get-Content (Join-Path $pf 'install.json') -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+    Check 'versions: runtime version = exe version' ($s -and $s.runtime.version -eq $exeVersion) "runtime=$($s.runtime.version) exe=$exeVersion"
+    Check 'versions: CLI version = runtime version' ($s -and $s.version -eq $s.runtime.version) "cli=$($s.version)"
+    Check 'versions: no update offered for the same build' ($s -and -not $s.runtime.update_available) ''
+    Check 'versions: install.json records the version' ($installJson -and "$($installJson.runtime.version)" -eq $exeVersion) "$($installJson.runtime.version)"
     $legacy = $s.modules | Where-Object id -eq 'legacy'
     Check 'installer: legacy registered' ($legacy -and $legacy.installed) ''
     Check 'installer: .tga registered' ((Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\.tga' -ErrorAction SilentlyContinue) -ne $null)
@@ -203,6 +226,18 @@ try {
     & $cli uninstall --icons --json 2>$null | Out-Null
     $back = (Get-ItemProperty "$fake\DefaultIcon").'(default)'
     Check 'replace-icons: uninstall --icons restores the program icon exactly' ($back -eq 'C:\Windows\System32\shell32.dll,3') "$back"
+    # 3e. --icons-exclude: .tga left out of the pack gets no icon; the choice is kept by status and by a plain
+    # `install --icons`; `none` gives it back.
+    $ex = & $cli install --icons --icons-exclude=.tga --json 2>$null | Out-String
+    Set-Content (Join-Path $results 'icons-exclude.json') $ex
+    Check 'icons-exclude: .tga has no ProgID of ours' (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\OmniCodec.tga')) ''
+    Check 'icons-exclude: .icb still has its icon' (Test-Path 'Registry::HKEY_CLASSES_ROOT\OmniCodec.icb') ''
+    $s = Get-Status
+    Check 'icons-exclude: status lists .tga as excluded' ($s -and ($s.icons.excluded -contains '.tga')) "$($s.icons.excluded)"
+    & $cli install --icons --json 2>$null | Out-Null
+    Check 'icons-exclude: kept by a later install --icons' (-not (Test-Path 'Registry::HKEY_CLASSES_ROOT\OmniCodec.tga')) ''
+    & $cli install --icons --icons-exclude=none --json 2>$null | Out-Null
+    Check 'icons-exclude: none gives the icon back' (Test-Path 'Registry::HKEY_CLASSES_ROOT\OmniCodec.tga') ''
     Remove-Item -Path $fake -Recurse -Force -ErrorAction SilentlyContinue
     if ($null -eq $pcxBefore) { Remove-Item -Path $pcx -Recurse -Force -ErrorAction SilentlyContinue } else { Set-ItemProperty -Path $pcx -Name '(default)' -Value $pcxBefore }
 

@@ -103,6 +103,8 @@ public sealed class IconsInfo
     public List<string> Replaced { get; set; } = [];
     /// <summary>What was asked: every extension, or this list.</summary>
     public IconsReplaceRequest Replace { get; set; } = new();
+    /// <summary>Extensions the user left out of the icon pack (<c>install --icons-exclude</c>).</summary>
+    public List<string> Excluded { get; set; } = [];
 }
 
 public sealed class IconsReplaceRequest
@@ -151,6 +153,8 @@ public sealed class ExtensionInfo
     /// <summary>formats.toml <c>default</c>, independent of this machine (null: older CLI, use <see cref="Default"/>).</summary>
     public bool? CatalogDefault { get; set; }
     public bool Selected { get; set; }
+    /// <summary>OmniCodec has a logo for this extension in its icon pack (null: older CLI, assume yes).</summary>
+    public bool? HasIcon { get; set; }
     /// <summary>Another working decoder already on this machine, or null.</summary>
     public string? WindowsDecoder { get; set; }
     /// <summary>Decoder WIC really picks now, or null.</summary>

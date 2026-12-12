@@ -87,7 +87,7 @@ Précisions sur l'implémentation :
   par extension `wic_choice_sample` (fichier utilisé, ou `null`).
 - `icons` (2026-12-12) : `enabled` vrai quand le pack d'icônes (WINDOWS_INTEGRATION §6.4) est enregistré ;
   `extensions` : extensions qui ont une icône OmniCodec ; `dir` : dossier des `.ico` (`null` si non enregistré) ;
-  `replaced` : extensions dont l'icône d'un programme a été remplacée par la nôtre, sur demande
+  `excluded` : extensions que l'utilisateur écarte du pack (`--icons-exclude`) ; `replaced` : extensions dont l'icône d'un programme a été remplacée par la nôtre, sur demande
   (`--replace-icons`) ; `replace` : `{ "all": bool, "extensions": [...] }`, la demande enregistrée.
 - `context_menu` (2026-12-12) : `{ "enabled", "extensions": [...], "exe" }`, menu « Convertir en PNG / JPEG » (§6.5).
 
@@ -126,6 +126,12 @@ Chacune écrit :
   déjà, en ne réécrivant que sa valeur `DefaultIcon` (jamais l'association ni `UserChoice`) ; défaut : rien ; sans
   l'option le choix précédent est gardé ; `none` rend les icônes d'origine. Sans `--icons`, un pack déjà enregistré est seulement remis à jour
   (modules ajoutés ou retirés). Erreur `icons_not_found` : pas de dossier `icons\` à côté de `modules\`.
+- `--icons-exclude[=none|.pcx,.tga]` (avec `--icons`, ou pack déjà enregistré ; extension inconnue : exit 2) : extensions
+  écartées du pack, sans icône OmniCodec (celles qui en avaient une la perdent, valeurs d'origine rétablies). Mémorisé dans
+  `install.json` (`icons.excluded`) et appliqué à chaque mise à jour du pack (`install`, `uninstall --modules`,
+  `runtime install`) ; sans l'option le choix précédent reste ; `none` (ou sans valeur) vide la liste.
+- `status` : chaque extension porte `has_icon` (le pack a un logo pour elle) ; `requires_external` / `external_missing`
+  du format donnent les composants nécessaires et ceux qui manquent (pièce de puzzle de la page Formats).
 - `omnicodec install --context-menu --json` : enregistre les verbes « Convertir en PNG / JPEG » pour les extensions
   installées (champ `context_menu` : `extensions`, `exe`). Erreur `converter_not_found` : pas de `tools\omniconvert.exe`.
   `omnicodec uninstall --context-menu --json` : les retire seulement.

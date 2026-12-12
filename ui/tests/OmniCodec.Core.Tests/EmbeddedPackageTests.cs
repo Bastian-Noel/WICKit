@@ -167,7 +167,11 @@ public sealed class VersionTextTests
     [InlineData("0.3", "0.3.0.0", 0)]
     [InlineData("0.10.0", "0.9.9", 1)]
     [InlineData("0.3.0", "1.0.0", -1)]
-    [InlineData("1.2.0-beta", "1.2.0", 0)]
+    [InlineData("1.2.0-beta", "1.2.0", -1)]
+    [InlineData("1.2.0-beta.2", "1.2.0-beta.10", -1)]
+    [InlineData("1.2.0-alpha", "1.2.0-beta", -1)]
+    [InlineData("0.3.0+abc", "0.3.0+def", 0)]
+    [InlineData("0.3.0+999", "0.3.0", 0)]
     [InlineData("2", "1.9", 1)]
     public void Compares(string a, string b, int sign) => Assert.Equal(sign, Math.Sign(VersionText.Compare(a, b)!.Value));
 

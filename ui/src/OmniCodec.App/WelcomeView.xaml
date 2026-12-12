@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="OmniCodec.App.WelcomeView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <UserControl.Resources>
+        <Style x:Key="BodySecondary" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Padding="48,16,48,32">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel MaxWidth="720" HorizontalAlignment="Stretch" Spacing="20" Padding="0,24,0,0">
+                <TextBlock x:Name="StepCounter" Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+                <!-- 1. Accueil -->
+                <StackPanel x:Name="WelcomeStep" Spacing="16">
+                    <FontIcon Glyph="&#xE91B;" FontSize="56" HorizontalAlignment="Left"
+                              Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock Text="Bienvenue dans OmniCodec" Style="{StaticResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+                    <TextBlock TextWrapping="Wrap" Style="{StaticResource BodyLargeTextBlockStyle}"
+                               Text="OmniCodec apprend à Windows à ouvrir des dizaines de formats d'image et de vidéo qu'il ne connaît pas : vous les voyez en miniature dans l'Explorateur et vous les ouvrez dans vos applications de photos." />
+                    <TextBlock TextWrapping="Wrap" Style="{StaticResource BodyLargeTextBlockStyle}"
+                               Text="Cet assistant règle l'essentiel en quelques clics. Rien ne change dans Windows avant l'écran de résumé." />
+                </StackPanel>
+
+                <!-- 2. Mode -->
+                <StackPanel x:Name="ModeStep" Spacing="16" Visibility="Collapsed">
+                    <TextBlock Text="Comment utiliser OmniCodec ?" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+                    <RadioButton x:Name="ModeInstaller" GroupName="Mode" IsChecked="True" Checked="Choice_Changed" AutomationProperties.Name="Installer">
+                        <StackPanel Spacing="2" Padding="0,4">
+                            <TextBlock Text="Installer" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock TextWrapping="Wrap" Style="{StaticResource BodySecondary}"
+                                       Text="L'application est copiée dans C:\Program Files\OmniCodec, avec un raccourci dans le menu Démarrer et une entrée dans Paramètres › Applications. Vous pourrez supprimer ce fichier téléchargé." />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="ModePortable" GroupName="Mode" Checked="Choice_Changed" AutomationProperties.Name="Portable">
+                        <StackPanel Spacing="2" Padding="0,4">
+                            <TextBlock Text="Portable" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock TextWrapping="Wrap" Style="{StaticResource BodySecondary}"
+                                       Text="Rien n'est copié : l'application reste où elle est (Téléchargements, clé USB…)." />
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+
+                <!-- 3. Formats -->
+                <StackPanel x:Name="FormatsStep" Spacing="16" Visibility="Collapsed">
+                    <TextBlock Text="Activer des formats ?" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+                    <RadioButton x:Name="FormatsEnable" GroupName="Formats" IsChecked="True" Checked="Choice_Changed" AutomationProperties.Name="Activer les formats recommandés">
+                        <StackPanel Spacing="2" Padding="0,4">
+                            <TextBlock Text="Activer les formats recommandés" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock TextWrapping="Wrap" Style="{StaticResource BodySecondary}"
+                                       Text="Les décodeurs sont copiés dans C:\Program Files\OmniCodec et les formats que Windows n'ouvre pas déjà sont activés. Vous pourrez en ajouter ou en retirer à tout moment." />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="FormatsSkip" GroupName="Formats" Checked="Choice_Changed" AutomationProperties.Name="Passer">
+                        <StackPanel Spacing="2" Padding="0,4">
+                            <TextBlock Text="Passer" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock x:Name="SkipText" TextWrapping="Wrap" Style="{StaticResource BodySecondary}"
+                                       Text="Aucun format n'est activé pour l'instant : vous choisirez dans la page Formats." />
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+
+                <!-- 4. Résumé -->
+                <StackPanel x:Name="SummaryStep" Spacing="16" Visibility="Collapsed">
+                    <TextBlock x:Name="SummaryTitle" Text="Résumé" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+                    <TextBlock x:Name="SummaryIntro" TextWrapping="Wrap" />
+                    <Border Style="{StaticResource CardStyle}">
+                        <ItemsControl x:Name="ChangeList" IsTabStop="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE73E;" FontSize="14" VerticalAlignment="Top" Margin="0,3,0,0"
+                                                  Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock Grid.Column="1" Text="{x:Bind}" TextWrapping="Wrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <TextBlock x:Name="AdminNote" TextWrapping="Wrap" Style="{StaticResource BodySecondary}" />
+                    <StackPanel x:Name="BusyPanel" Spacing="6" Visibility="Collapsed">
+                        <ProgressBar x:Name="Progress" Minimum="0" Maximum="1" AutomationProperties.Name="Progression de l'installation" />
+                        <TextBlock x:Name="BusyText" Style="{StaticResource BodySecondary}" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                    <InfoBar x:Name="ResultBar" IsOpen="False" IsClosable="False" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Row="1" MaxWidth="720" HorizontalAlignment="Stretch" Margin="0,16,0,0">
+            <Button x:Name="LaterButton" Content="Passer l'assistant" Click="Later_Click" HorizontalAlignment="Left" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button x:Name="BackButton" Content="Retour" Click="Back_Click" />
+                <Button x:Name="NextButton" Content="Suivant" Style="{StaticResource AccentButtonStyle}" Click="Next_Click" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

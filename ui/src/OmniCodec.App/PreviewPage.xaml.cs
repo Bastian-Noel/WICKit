@@ -35,6 +35,7 @@ public sealed partial class PreviewPage : Page
         _window = e.Parameter as MainWindow ?? _window;
         _active = true;
         UpdateMode();
+        _ = LoadIconsAsync();
         _root = XamlRoot;
         if (_root is not null) _root.Changed += Root_Changed;   // DPI / size changes of the window
         QueueSync();
@@ -57,7 +58,7 @@ public sealed partial class PreviewPage : Page
         Toolbar.Visibility = ViewHost.Visibility = view ? Visibility.Visible : Visibility.Collapsed;
         IntroText.Text = view
             ? "La vue ci-dessous est celle de l'Explorateur Windows : ce que vous y voyez est ce que Windows affiche réellement."
-            : "Voir les miniatures que Windows affiche pour chaque format, avant et après activation d'OmniCodec.";
+            : "Installez un dossier d'exemples pour voir les miniatures de chaque format.";
         if (!view) { DestroyView(); UpdateSource(); }
         else QueueSync();
     }

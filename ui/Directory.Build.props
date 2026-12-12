@@ -5,7 +5,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>0.3.0</Version>
+    <!-- One version for the whole project: project(VERSION) of the root CMakeLists.txt (vcpkg.json and registration.h are checked by a test). -->
+    <OmniCMakeText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\CMakeLists.txt'))</OmniCMakeText>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($(OmniCMakeText), 'project\(OmniCodec\s+VERSION\s+(\d+\.\d+\.\d+)').Groups[1].Value)</Version>
     <Company>OmniCodec</Company>
     <Product>OmniCodec</Product>
     <Copyright>OmniCodec contributors</Copyright>

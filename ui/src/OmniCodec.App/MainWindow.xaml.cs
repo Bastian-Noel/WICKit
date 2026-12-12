@@ -20,12 +20,21 @@ public sealed partial class MainWindow : Window
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "OmniCodec.ico");
         if (File.Exists(icon)) AppWindow.SetIcon(icon);
 
+        // The interface stays hidden until we know whether the wizard comes first (no flash of the Formats page).
+        if (AppState.Current.MayShowWelcome)
+        {
+            Nav.Visibility = Visibility.Collapsed;
+            StartRing.Visibility = Visibility.Visible;
+            StartRing.IsActive = true;
+        }
+
         ApplyTheme();
         AppState.Current.ThemeChanged += (_, _) => ApplyTheme();
 
         Root.Loaded += (_, _) =>
         {
             ApplySizeConstraints(initial: true);
+            _ = ShowWelcomeAtStartAsync();
             Root.XamlRoot.Changed += (_, _) => ApplySizeConstraints(initial: false);
         };
 
@@ -37,25 +46,42 @@ public sealed partial class MainWindow : Window
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(settings, "Paramètres");
             }
             Nav.SelectedItem = Nav.MenuItems[0];
-            _ = OfferInstallAtStartAsync();
+        };
+        WelcomeHost.Finished += (_, completed) =>
+        {
+            HideWelcome();
+            if (completed && AppState.Current.LastStatus?.Report?.Runtime.Installed == true) NavigateTo("formats");
         };
     }
 
-    /// <summary>First launch of the single exe with nothing installed: offer Portable or Installer whatever the page,
-    /// once per launch (never in silent mode: App.OnLaunched does not create this window then). The choice is run by
-    /// the État page, which shows the progress and the result.</summary>
-    private async Task OfferInstallAtStartAsync()
+    /// <summary>First launch of the single exe with nothing installed: the wizard replaces the interface (never in
+    /// silent mode: App.OnLaunched does not create this window then).</summary>
+    private async Task ShowWelcomeAtStartAsync()
     {
         var state = AppState.Current;
-        if (state.InstallOffered || state.EmbeddedManifest is null) return;
-        state.InstallOffered = true;
-        var status = await state.RefreshStatusAsync();
-        if (status.Report is not { Runtime.Installed: false } || state.IsBusy || Root.XamlRoot is null) return;
-        if (await InstallOffer.AskAsync(Root.XamlRoot, Root.ActualTheme, firstRun: true) is { } mode)
-        {
-            state.PendingInstall = mode;
-            NavigateTo("status");
-        }
+        if (!state.MayShowWelcome) return;
+        // OMNICODEC_WELCOME=1 (screenshots) does not wait for the status.
+        var report = Environment.GetEnvironmentVariable("OMNICODEC_WELCOME") == "1" ? null : (await state.RefreshStatusAsync()).Report;
+        StartRing.IsActive = false;
+        StartRing.Visibility = Visibility.Collapsed;
+        if (state.ShouldShowWelcome(report) && !state.IsBusy) ShowWelcome();
+        else Nav.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Shows the wizard instead of the interface (first launch, or « Relancer l'assistant » in État).</summary>
+    public void ShowWelcome()
+    {
+        Nav.Visibility = Visibility.Collapsed;
+        WelcomeHost.Visibility = Visibility.Visible;
+        WelcomeHost.Start();
+    }
+
+    private void HideWelcome()
+    {
+        WelcomeHost.Visibility = Visibility.Collapsed;
+        Nav.Visibility = Visibility.Visible;
+        // Pages read the state when they are shown: show the current one again.
+        ContentFrame.Navigate(ContentFrame.CurrentSourcePageType ?? typeof(FormatsPage), this);
     }
 
     /// <summary>Win32 handle of this window (pickers, the Explorer view).</summary>

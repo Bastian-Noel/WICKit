@@ -274,6 +274,9 @@ static List<Mod> Catalog() =>
     new("vector", "SVG, EPS, AI", "img_vector.dll", false,
     [
         new("svg", "SVG", true, true, [new(".svg", true), new(".svgz", true)]),
+        // EPS needs Ghostscript (present when OMNI_FAKE_GS=1, else missing); AI (PDF) does not.
+        new("eps", "Encapsulated PostScript", true, true, [new(".eps", true), new(".epsf", true)], "ghostscript"),
+        new("ai", "Adobe Illustrator", true, true, [new(".ai", true)]),
     ]),
 ];
 
@@ -293,7 +296,7 @@ JsonObject BuildStatus(State s)
                 bool active = installed && selected;
                 exts.Add(new JsonObject
                 {
-                    ["ext"] = e.Ext, ["default"] = e.Default, ["selected"] = selected,
+                    ["ext"] = e.Ext, ["default"] = e.Default, ["selected"] = selected, ["has_icon"] = true,
                     ["windows_decoder"] = e.Windows,
                     ["wic_choice"] = active ? $"OmniCodec {f.Name} Decoder" : e.Windows,
                 });
@@ -302,11 +305,15 @@ JsonObject BuildStatus(State s)
             {
                 ["id"] = f.Id, ["name"] = f.Name, ["implemented"] = f.Implemented,
                 ["available"] = f.Available, ["extensions"] = exts,
+                ["requires_external"] = f.Needs is null ? new JsonArray() : new JsonArray((JsonNode)f.Needs),
+                ["external_missing"] = f.Needs is null || Environment.GetEnvironmentVariable("OMNI_FAKE_GS") == "1"
+                    ? new JsonArray() : new JsonArray((JsonNode)f.Needs),
             });
         }
         modules.Add(new JsonObject
         {
-            ["id"] = m.Id, ["name"] = m.Name, ["dll"] = m.Dll, ["present"] = m.Present,
+            ["id"] = m.Id, ["name"] = m.Name, ["dll"] = m.Dll,
+            ["present"] = m.Present || (m.Id == "vector" && Environment.GetEnvironmentVariable("OMNI_FAKE_VECTOR") == "1"),
             ["installed"] = installed, ["formats"] = formats, ["extra_field"] = "ignored by the app",
         });
     }
@@ -322,7 +329,12 @@ JsonObject BuildStatus(State s)
         },
         ["other_installs"] = BuildOtherInstalls(s),
         ["modules"] = modules,
-        ["icons"] = new JsonObject { ["enabled"] = false },
+        ["icons"] = new JsonObject
+        {
+            ["enabled"] = false, ["extensions"] = new JsonArray(), ["replaced"] = new JsonArray(),
+            ["replace"] = new JsonObject { ["all"] = false, ["extensions"] = new JsonArray() },
+            ["excluded"] = new JsonArray(),
+        },
     };
 }
 
@@ -424,5 +436,5 @@ sealed record SdkDef(string Id, string Name, string Page, string Pattern, string
 
 sealed record ExtDef(string Ext, bool Default, string? Windows = null);
 
-sealed record Fmt(string Id, string Name, bool Implemented, bool Available, List<ExtDef> Exts);
+sealed record Fmt(string Id, string Name, bool Implemented, bool Available, List<ExtDef> Exts, string? Needs = null);
 sealed record Mod(string Id, string Name, string Dll, bool Present, List<Fmt> Formats);

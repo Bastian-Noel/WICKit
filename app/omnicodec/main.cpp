@@ -144,7 +144,7 @@ void usage()
     err(L"usage: omnicodec list      [--json]\n"
         L"       omnicodec status    [--json] [--samples DIR]\n"
         L"       omnicodec doctor    [--json]\n"
-        L"       omnicodec install   [--modules a,b] [--ext +.x,-.y] [--icons [--replace-icons[=all|none|.psd,.ai]]] [--context-menu] [--dry-run] [--json]\n"
+        L"       omnicodec install   [--modules a,b] [--ext +.x,-.y] [--icons [--replace-icons[=all|none|.psd,.ai]] [--icons-exclude[=none|.pcx,.tga]]] [--context-menu] [--dry-run] [--json]\n"
         L"       omnicodec uninstall [--modules a,b | --all | --icons | --context-menu] [--restart-explorer] [--json]\n"
         L"       omnicodec runtime install --from PACKAGE [--runtime-dir DIR] [--json]\n"
         L"       omnicodec convert FILE... --to png|jpeg [--out DIR] [--quality 1-100] [--json]\n"
@@ -301,6 +301,7 @@ struct Options
     std::optional<fs::path> decoderDll;                  // convert --decoder-dll / --decoder-clsid (tests)
     std::optional<GUID> decoderClsid;
     std::optional<installer::IconReplaceRequest> replaceIcons; // install --icons --replace-icons[=all|none|.psd,.ai]
+    std::optional<std::vector<std::wstring>> iconsExclude;     // install --icons --icons-exclude[=none|.pcx,.tga]
 };
 
 // Empty string on success, else the French reason.
@@ -408,6 +409,32 @@ std::wstring parse(int argc, wchar_t** argv, Options& o)
                 }
             }
             o.replaceIcons = std::move(req);
+        }
+        else if (a == L"--icons-exclude" || a.starts_with(L"--icons-exclude="))
+        {
+            // Extensions left out of the icon pack; "none" (or no value) clears the list.
+            std::vector<std::wstring> list;
+            const std::wstring value = a.size() > 16 ? lower(a.substr(16)) : L"none";
+            if (value != L"none")
+            {
+                for (auto e : splitList(value))
+                {
+                    if (e.empty() || e[0] != L'.')
+                    {
+                        e.insert(0, 1, L'.');
+                    }
+                    if (registration::findExtension(e) == nullptr)
+                    {
+                        return L"--icons-exclude : extension inconnue " + e;
+                    }
+                    if (std::ranges::find(list, e) == list.end())
+                    {
+                        list.push_back(e);
+                    }
+                }
+            }
+            std::ranges::sort(list);
+            o.iconsExclude = std::move(list);
         }
         else if (a == L"--to" || a == L"--out" || a == L"--quality" || a == L"--decoder-dll" || a == L"--decoder-clsid")
         {
@@ -997,7 +1024,8 @@ std::wstring verdictFr(icons::Verdict v)
 // already registered: a module change then adds or removes icons). Writes the result under r.extra["icons"].
 // With dryRun nothing is written. Returns false (and fills r) on failure.
 bool syncIcons(const Context& c, installer::Installer& inst, bool enable, bool dryRun, Result& r,
-               const installer::IconReplaceRequest* requested = nullptr)
+               const installer::IconReplaceRequest* requested = nullptr,
+               const std::vector<std::wstring>* exclude = nullptr)
 {
     if (!enable && !inst.state().icons)
     {
@@ -1010,13 +1038,25 @@ bool syncIcons(const Context& c, installer::Installer& inst, bool enable, bool d
         r = failed("icons_not_found", L"Dossier d'icônes introuvable : " + dir.wstring());
         return false;
     }
+    // Without --replace-icons / --icons-exclude the previous choices stay (a module change must not drop them).
+    installer::IconReplaceRequest replace =
+        requested != nullptr ? *requested : (inst.state().icons ? inst.state().icons->replace : installer::IconReplaceRequest{});
+    if (exclude != nullptr)
+    {
+        replace.exclude = *exclude;
+    }
+    else if (requested != nullptr && inst.state().icons)
+    {
+        replace.exclude = inst.state().icons->replace.exclude;
+    }
+    const auto excluded = [&](const std::wstring& e) { return std::ranges::find(replace.exclude, e) != replace.exclude.end(); };
     std::vector<std::wstring> exts;
     for (const auto& m : inst.state().modules)
     {
         for (const auto& e : m.extensions)
         {
             const formats::Format* f = registration::findExtension(e);
-            if (f != nullptr && !icons::logoFor(*f, e).empty())
+            if (f != nullptr && !icons::logoFor(*f, e).empty() && !excluded(e))
             {
                 exts.push_back(e);
             }
@@ -1026,9 +1066,6 @@ bool syncIcons(const Context& c, installer::Installer& inst, bool enable, bool d
     const std::vector<std::wstring> keep = inst.state().icons ? inst.state().icons->extensions : std::vector<std::wstring>{};
     const std::vector<std::wstring> replacedKeep =
         inst.state().icons ? inst.state().icons->replaced : std::vector<std::wstring>{};
-    // Without --replace-icons the previous choice stays (a module change must not drop it); the default is none.
-    const installer::IconReplaceRequest replace =
-        requested != nullptr ? *requested : (inst.state().icons ? inst.state().icons->replace : installer::IconReplaceRequest{});
     icons::IconPlan plan;
     if (const HRESULT hr = icons::planIcons(c.root, dir, exts, keep, plan, replace, replacedKeep); FAILED(hr))
     {
@@ -1169,9 +1206,10 @@ int cmdInstall(const Options& o, const Context& c)
         return finish(r);
     }
 
-    if (o.replaceIcons && !o.icons && !inst.state().icons)
+    if ((o.replaceIcons || o.iconsExclude) && !o.icons && !inst.state().icons)
     {
-        return badArguments(L"--replace-icons s'utilise avec --icons (le pack d'icônes n'est pas installé)", "icons_required");
+        return badArguments(L"--replace-icons et --icons-exclude s'utilisent avec --icons (le pack d'icônes n'est pas installé)",
+                            "icons_required");
     }
 
     // Target modules: explicit list, else installed modules (+ those of --ext), else every WIC module found.
@@ -1216,7 +1254,8 @@ int cmdInstall(const Options& o, const Context& c)
     {
         return finish(r);
     }
-    if (!syncIcons(c, inst, o.icons, o.dryRun, r, o.replaceIcons ? &*o.replaceIcons : nullptr))
+    if (!syncIcons(c, inst, o.icons, o.dryRun, r, o.replaceIcons ? &*o.replaceIcons : nullptr,
+                   o.iconsExclude ? &*o.iconsExclude : nullptr))
     {
         return finish(r);
     }
@@ -2131,6 +2170,7 @@ json registeredInstallJson(const RegisteredInstall& e, std::string_view kind)
 bool versionLess(std::wstring_view a, std::wstring_view b)
 {
     const auto parts = [](std::wstring_view v) {
+        v = v.substr(0, std::min(v.find_first_of(L"+-"), v.size())); // SemVer: "-pre" and "+build" do not count here
         std::vector<unsigned long> p;
         size_t pos = 0;
         while (pos <= v.size())
@@ -2345,6 +2385,7 @@ int cmdStatus(const Options& o, const Context& c)
                                                 {"default", isDefault},
                                                 {"catalog_default", f.enabledByDefault},
                                                 {"selected", selected},
+                                                {"has_icon", !icons::logoFor(f, e).empty()},
                                                 {"windows_decoder", jstrOrNull(windowsDecoder)},
                                                 {"wic_choice", jstrOrNull(choice)},
                                                 {"wic_choice_sample", sample ? jstr(sample->wstring()) : json(nullptr)}});
@@ -2359,7 +2400,8 @@ int cmdStatus(const Options& o, const Context& c)
     }
     {
         json ic{{"enabled", state.icons.has_value()}, {"extensions", json::array()}, {"dir", nullptr},
-                {"replaced", json::array()}, {"replace", json{{"all", false}, {"extensions", json::array()}}}};
+                {"replaced", json::array()}, {"replace", json{{"all", false}, {"extensions", json::array()}}},
+                {"excluded", json::array()}};
         if (state.icons)
         {
             ic["dir"] = jstr(state.icons->dir);
@@ -2375,6 +2417,10 @@ int cmdStatus(const Options& o, const Context& c)
             for (const auto& e : state.icons->extensions)
             {
                 ic["extensions"].push_back(toUtf8(e));
+            }
+            for (const auto& e : state.icons->replace.exclude)
+            {
+                ic["excluded"].push_back(toUtf8(e));
             }
         }
         j["icons"] = std::move(ic);

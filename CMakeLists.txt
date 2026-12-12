@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.28)
 include(cmake/OmniOptions.cmake)
 
 project(OmniCodec
-    VERSION 0.1.0
+    VERSION 0.3.0
     DESCRIPTION "WIC codecs and Shell handlers for formats Windows does not support"
     LANGUAGES C CXX)
 

@@ -10,6 +10,19 @@ and [`docs/PROGRESS.md`](docs/PROGRESS.md).
 ## [Unreleased]
 
 ### Added
+- Formats page: Cards / List display (remembered), "select all" and "select none" icon buttons next to "Recommended", the
+  recommended selection pre-checked when nothing is activated yet, a puzzle piece (red when missing, green when present)
+  for formats that need Ghostscript (EPS) on the card and on each extension concerned, and one administrator prompt
+  to copy the decoders to the runtime folder and activate the formats when the start-up assistant was skipped.
+- "Icônes et aperçu" page (formerly Aperçu) with the icon pack options moved from Settings: full extension list with
+  per-extension exclusion and the choice "only if the file has no icon" / "also replace the icon of applications".
+  CLI: `install --icons --icons-exclude=.pcx,.tga` (kept in `install.json`, `status.icons.excluded`, applied to updates);
+  `status` extensions carry `has_icon`.
+- First-launch wizard (Welcome, Mode, Formats, Summary) shown before the interface, with a single administrator prompt and
+  none for Portable + Skip; it can be run again from the Status page.
+- Status page: dynamic Install / Update action showing the installed and the app version side by side; in Installer mode the
+  update also replaces the installed app when the exe is newer. The Microsoft Store extensions section lists every known
+  extension (get it in the Store, uninstall, advice on HEVC/HEIF) and a "Uninstall all" for the image extensions OmniCodec replaces.
 - Explorer properties for image formats: the Details tab, Preview Pane, tooltip and Extended Tiles property lists
   (`FullDetails`, `PreviewDetails`, `InfoTip`, `ExtendedTileInfo`) are registered with each image extension and restored
   on uninstall; the values themselves come from Windows' photo property handler. `omnicodec props` shows what the Shell
@@ -21,6 +34,8 @@ and [`docs/PROGRESS.md`](docs/PROGRESS.md).
 - CI and release workflows (`.github/workflows/`), `docs/RELEASING.md`.
 
 ### Changed
+- One project version (0.3.0) from `project(VERSION)` in CMake for the CLI, `install.json`, `vcpkg.json` and the app; SemVer comparison,
+  the "older/newer install" message only appears when versions really differ.
 - LibRaw is redistributed under its LGPL-2.1 option (not CDDL-1.0), which is compatible with the GPL.
 - Documentation cleanup: broken links, personal paths, stale statuses.
 

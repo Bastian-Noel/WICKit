@@ -8,6 +8,22 @@ public enum BadgeKind { Windows, OmniCodec, Missing, Neutral }
 /// <summary>Small label shown next to a module, format or extension.</summary>
 public sealed record Badge(string Text, BadgeKind Kind, string Tooltip);
 
+/// <summary>An external component (Ghostscript) a format needs, and whether it is installed on this machine.
+/// Shown as a puzzle piece: red when missing, green when present.</summary>
+public sealed record ComponentRequirement(string Id, string Name, bool Present)
+{
+    public string Tooltip => $"Nécessite {Name} — {(Present ? "installé" : "manquant")}";
+
+    internal static ComponentRequirement? Of(IEnumerable<FormatItem> formats)
+    {
+        var needed = formats.SelectMany(f => f.RequiresExternal.Select(c => (Component: c, Format: f))).ToList();
+        if (needed.Count == 0) return null;
+        var id = needed[0].Component;
+        var present = !needed.Any(n => n.Format.ExternalMissing.Contains(n.Component, StringComparer.OrdinalIgnoreCase));
+        return new ComponentRequirement(id, ModuleCatalog.ComponentName(id), present);
+    }
+}
+
 /// <summary>One extension checkbox.</summary>
 public sealed class ExtensionItem : Observable
 {
@@ -33,6 +49,16 @@ public sealed class ExtensionItem : Observable
     public ModuleItem Module { get; }
     public FormatItem Format { get; }
     public string Ext { get; }
+
+    /// <summary>The external component this very extension needs (formats.toml requires_external), or null.</summary>
+    public ComponentRequirement? Requirement => ComponentRequirement.Of([Format]);
+
+    /// <summary>The puzzle piece is shown next to the extension only when the module's other extensions do not
+    /// need the component (the card shows it alone when every extension needs it).</summary>
+    public bool ShowRequirement => Requirement is not null && Module.HasMixedRequirements;
+    public bool ShowComponentMissing => ShowRequirement && Requirement is { Present: false };
+    public bool ShowComponentOk => ShowRequirement && Requirement is { Present: true };
+    public string ComponentTooltip => Requirement?.Tooltip ?? "";
     /// <summary>Checked by default on this machine (excludes what Windows already handles and what lacks a component).</summary>
     public bool Default { get; }
 
@@ -138,6 +164,7 @@ public sealed class FormatItem : Observable
         Implemented = info.Implemented;
         Available = info.Available;
         ExternalMissing = info.ExternalMissing;
+        RequiresExternal = info.RequiresExternal;
         Extensions = info.Extensions.Select(e => new ExtensionItem(module, this, e)).ToList();
         var badges = new List<Badge>();
         if (!Implemented)
@@ -160,6 +187,8 @@ public sealed class FormatItem : Observable
     public bool Available { get; }
     /// <summary>External components this format needs and that are missing.</summary>
     public IReadOnlyList<string> ExternalMissing { get; }
+    /// <summary>External components this format needs, present or not.</summary>
+    public IReadOnlyList<string> RequiresExternal { get; }
     public IReadOnlyList<ExtensionItem> Extensions { get; }
     public IReadOnlyList<Badge> Badges { get; }
     public bool HasBadges => Badges.Count > 0;
@@ -245,8 +274,19 @@ public sealed class ModuleItem : Observable
 
     public bool IsAvailable => !IsUnavailable;
 
-    /// <summary>The extensions as small text under the title: ".tga .pcx … +N".</summary>
-    public string ExtensionsPreview => ModuleCatalog.PreviewExtensions(Extensions.Select(e => e.Ext));
+    /// <summary>The extensions as small text under the title: ".tga .pcx …" (no count: the card says it already).</summary>
+    public string ExtensionsPreview => ModuleCatalog.PreviewExtensions(Extensions.Select(e => e.Ext), 6, showCount: false);
+
+    /// <summary>The external component some format of this module needs (Ghostscript), or null.</summary>
+    public ComponentRequirement? Requirement => ComponentRequirement.Of(Formats);
+    public bool ShowComponentMissing => Requirement is { Present: false };
+    public bool ShowComponentOk => Requirement is { Present: true };
+    public string ComponentTooltip => Requirement?.Tooltip ?? "";
+
+    /// <summary>Some extensions need a component and some do not (EPS but not SVG): the puzzle piece is then repeated
+    /// next to each extension concerned.</summary>
+    public bool HasMixedRequirements =>
+        Formats.Any(f => f.RequiresExternal.Count > 0) && Formats.Any(f => f.RequiresExternal.Count == 0);
 
     /// <summary>Tooltip for the technical details (the file behind the module).</summary>
     public string TechnicalInfo => string.IsNullOrEmpty(Dll) ? Id : $"{Id} ({Dll})";
@@ -371,6 +411,36 @@ public sealed class SelectionModel
         }
     });
 
+    /// <summary>Nothing is activated yet: proposes the recommended selection as pending changes (the user confirms
+    /// with Apply). Returns false, and changes nothing, when formats are already activated.</summary>
+    public bool PreselectRecommendedIfNoneActive()
+    {
+        if (Extensions.Any(e => e.CurrentlyActive) || Modules.Any(m => m.Installed)) return false;
+        ApplyRecommended();
+        return true;
+    }
+
+    /// <summary>"Tout sélectionner": every usable module on, every extension that can be checked, checked.</summary>
+    public void SelectAll() => Bulk(() =>
+    {
+        foreach (var m in Modules)
+        {
+            foreach (var e in m.Extensions) e.IsChecked = e.Selectable;
+            m.IsEnabled = m.Extensions.Any(e => e.IsChecked) || (m.Installed && !m.Present);
+        }
+    });
+
+    /// <summary>"Tout désélectionner": every module off and every extension unchecked (what is installed is then removed
+    /// by Apply).</summary>
+    public void SelectNone() => Bulk(() =>
+    {
+        foreach (var m in Modules)
+        {
+            foreach (var e in m.Extensions) e.IsChecked = false;
+            m.IsEnabled = false;
+        }
+    });
+
     /// <summary>
     /// Search: the cards that contain a match are expanded, the others collapsed, and the matching extensions are
     /// highlighted. Clearing the search puts every card back to the state it had before the search began.
@@ -466,7 +536,9 @@ public sealed class SelectionModel
     }
 
     /// <summary>CLI commands that apply <paramref name="diff"/>: uninstall first, then install.</summary>
-    public static IReadOnlyList<CliCommand> BuildCommands(SelectionDiff diff)
+    /// <param name="runtimePackage">Folder of the package to copy first (<c>runtime install --from</c>) when the decoders
+    /// are not copied to the runtime folder yet: one batch, so one administrator prompt for everything.</param>
+    public static IReadOnlyList<CliCommand> BuildCommands(SelectionDiff diff, string? runtimePackage = null)
     {
         var commands = new List<CliCommand>();
         if (diff.ModulesRemoved.Count > 0)
@@ -486,6 +558,8 @@ public sealed class SelectionModel
             args.Add("--json");
             commands.Add(new CliCommand(args, RequiresElevation: true,
                 $"Installation des modules : {string.Join(", ", diff.ModulesToInstall)}"));
+            if (!string.IsNullOrWhiteSpace(runtimePackage))
+                commands.Insert(0, InstallCommands.RuntimeInstall(runtimePackage, InstallMode.Portable, null));
         }
         return commands;
     }
@@ -522,7 +596,7 @@ public sealed class SelectionModel
         }).ToList();
 
     /// <summary>The single elevated install that activates <paramref name="items"/> (keeps the modules' other extensions).</summary>
-    public static IReadOnlyList<CliCommand> BuildActivation(IEnumerable<ExtensionItem> items)
+    public static IReadOnlyList<CliCommand> BuildActivation(IEnumerable<ExtensionItem> items, string? runtimePackage = null)
     {
         var list = items.ToList();
         if (list.Count == 0) return [];
@@ -530,8 +604,11 @@ public sealed class SelectionModel
         var args = list.Select(e => "+" + e.Ext).Distinct().ToList();
         Validate(modules, IdPattern);
         Validate(args.Select(a => a[1..]), ExtPattern);
-        return [new CliCommand(["install", "--modules", string.Join(",", modules), "--ext", string.Join(",", args), "--json"],
-            RequiresElevation: true, $"Activation : {string.Join(", ", list.Select(e => e.Ext))}")];
+        var install = new CliCommand(["install", "--modules", string.Join(",", modules), "--ext", string.Join(",", args), "--json"],
+            RequiresElevation: true, $"Activation : {string.Join(", ", list.Select(e => e.Ext))}");
+        return string.IsNullOrWhiteSpace(runtimePackage)
+            ? [install]
+            : [InstallCommands.RuntimeInstall(runtimePackage, InstallMode.Portable, null), install];
     }
 
     private static HashSet<string> DesiredActive(ModuleItem m, bool excludeBlocked)

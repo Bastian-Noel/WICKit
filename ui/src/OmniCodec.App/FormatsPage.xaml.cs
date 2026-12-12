@@ -12,10 +12,13 @@ public sealed partial class FormatsPage : Page
     private MainWindow? _window;
     private bool _loadedOnce;
     private PendingActivation? _pending;
+    private bool _preselectDone;
+    private bool _settingView;
 
     public FormatsPage()
     {
         InitializeComponent();
+        ApplyView(_state.Settings.FormatsView);
         _state.BusyChanged += (_, _) => DispatcherQueue.TryEnqueue(UpdateControls);
     }
 
@@ -69,6 +72,10 @@ public sealed partial class FormatsPage : Page
         _model = new SelectionModel(result.Report!);
         foreach (var m in _model.Modules) m.IsExpanded = expanded.Contains(m.Id);
         _model.Changed += Model_Changed;
+        // First visit and nothing activated yet: the recommended selection is checked for the user (pending
+        // changes, confirmed by Apply). When formats are already active the installed state is shown as it is.
+        var preselected = !_preselectDone && _model.PreselectRecommendedIfNoneActive();
+        _preselectDone = true;
         AvailableList.ItemsSource = _model.AvailableModules.ToList();
         UnavailableList.ItemsSource = _model.UnavailableModules.ToList();
         ApplyFilter();
@@ -82,6 +89,9 @@ public sealed partial class FormatsPage : Page
                 "omnicodec.exe utilise un format de réponse plus récent que cette application ; certaines informations peuvent manquer.");
         RefreshPendingBanner();
         UpdateControls();
+        if (preselected && !ResultBar.IsOpen)
+            ShowResult(InfoBarSeverity.Informational, "Sélection recommandée pré-cochée",
+                "Vérifiez les formats cochés, puis cliquez sur Appliquer pour les activer.");
     }
 
     private void Model_Changed(object? sender, EventArgs e) => UpdateControls();
@@ -92,23 +102,36 @@ public sealed partial class FormatsPage : Page
         bool hasModel = _model is not null;
         var diff = _model?.ComputeDiff();
         ApplyButton.IsEnabled = !busy && diff is { IsEmpty: false };
-        RecommendedButton.IsEnabled = !busy && hasModel;
+        RecommendedButton.IsEnabled = SelectAllButton.IsEnabled = SelectNoneButton.IsEnabled = !busy && hasModel;
         AvailableList.IsEnabled = !busy;
         SearchBox.IsEnabled = hasModel;
         Busy.IsActive = busy;
         if (busy) return;   // DiffText shows the progress step meanwhile
         ApplyLabel.Text = diff is { IsEmpty: false } ? $"Appliquer ({diff.ChangeCount})" : "Appliquer";
-        DiffText.Text = diff is null || diff.IsEmpty ? (hasModel ? "Aucun changement" : "")
-            : DiffSummary(diff);
+        // The number of changes is already on the Apply button: nothing more to say next to it.
+        DiffText.Text = diff is null || diff.IsEmpty ? (hasModel ? "Aucun changement" : "") : "";
     }
 
-    private static string DiffSummary(SelectionDiff d)
+    private void ApplyView(FormatsView view)
     {
-        var parts = new List<string>();
-        if (d.ExtensionsAdded.Count > 0) parts.Add($"+{d.ExtensionsAdded.Count} extension(s)");
-        if (d.ExtensionsRemoved.Count > 0) parts.Add($"−{d.ExtensionsRemoved.Count} extension(s)");
-        if (parts.Count == 0) parts.Add("Modules modifiés");
-        return string.Join(", ", parts);
+        _settingView = true;
+        AvailableList.ItemTemplate = (DataTemplate)Resources[view == FormatsView.List ? "ModuleListTemplate" : "ModuleTemplate"];
+        ViewSelector.SelectedItem = view == FormatsView.List ? ListItem : CardsItem;
+        _settingView = false;
+    }
+
+    private void ViewSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (_settingView) return;
+        var view = ReferenceEquals(sender.SelectedItem, ListItem) ? FormatsView.List : FormatsView.Cards;
+        if (view == _state.Settings.FormatsView) return;
+        _state.Settings.FormatsView = view;
+        _state.SaveSettings();
+        // A new item template only applies to items generated afterwards: hand the same list over again.
+        var items = AvailableList.ItemsSource;
+        AvailableList.ItemsSource = null;
+        AvailableList.ItemTemplate = (DataTemplate)Resources[view == FormatsView.List ? "ModuleListTemplate" : "ModuleTemplate"];
+        AvailableList.ItemsSource = items;
     }
 
     private void SearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args) => ApplyFilter();
@@ -130,6 +153,15 @@ public sealed partial class FormatsPage : Page
 
     private void Recommended_Click(object sender, RoutedEventArgs e) => _model?.ApplyRecommended();
 
+    private void SelectAll_Click(object sender, RoutedEventArgs e) => _model?.SelectAll();
+
+    private void SelectNone_Click(object sender, RoutedEventArgs e) => _model?.SelectNone();
+
+    /// <summary>The package to copy first when the decoders are not copied to the runtime folder yet (the start-up
+    /// assistant was skipped): the copy and the activation then share one administrator prompt.</summary>
+    private string? RuntimePackageToCopy() =>
+        _state.LastStatus?.Report is { Runtime.Installed: false } ? _state.PackageDirectoryForInstall() : null;
+
     private async void Retry_Click(object sender, RoutedEventArgs e) => await ReloadAsync();
 
     private void OpenSettings_Click(object sender, RoutedEventArgs e) => _window?.NavigateTo("settings");
@@ -144,7 +176,7 @@ public sealed partial class FormatsPage : Page
         {
             XamlRoot = XamlRoot,
             Title = "Appliquer les modifications ?",
-            Content = BuildDiffView(diff),
+            Content = BuildDiffView(diff, RuntimePackageToCopy() is not null),
             PrimaryButtonText = "Appliquer",
             SecondaryButtonText = "Revenir à l'état installé",
             CloseButtonText = "Fermer",
@@ -175,7 +207,7 @@ public sealed partial class FormatsPage : Page
         IReadOnlyList<CliCommand> commands;
         try
         {
-            commands = SelectionModel.BuildCommands(applied);
+            commands = SelectionModel.BuildCommands(applied, RuntimePackageToCopy());
         }
         catch (ArgumentException ex)
         {
@@ -286,7 +318,7 @@ public sealed partial class FormatsPage : Page
     private async void PendingActivate_Click(object sender, RoutedEventArgs e)
     {
         if (_pending is not { } pending || _state.IsBusy) return;
-        var commands = SelectionModel.BuildActivation(pending.Extensions);
+        var commands = SelectionModel.BuildActivation(pending.Extensions, RuntimePackageToCopy());
         PendingBar.IsOpen = false;
         DiffText.Text = "Activation en cours…";
         IReadOnlyList<CliResult<CommandReport>> results;
@@ -319,7 +351,7 @@ public sealed partial class FormatsPage : Page
         ResultBar.IsOpen = true;
     }
 
-    private static UIElement BuildDiffView(SelectionDiff d)
+    private static UIElement BuildDiffView(SelectionDiff d, bool copyRuntime)
     {
         var panel = new StackPanel { Spacing = 12, MinWidth = 380 };
         void Section(string title, IReadOnlyList<string> items)
@@ -342,6 +374,12 @@ public sealed partial class FormatsPage : Page
             Section($"En attente de {ModuleCatalog.ComponentName(group.Key)}", group.Select(b => b.Ext).ToList());
         if (d.ExtensionsAdded.Count == 0 && d.ExtensionsRemoved.Count == 0 && d.Blocked.Count == 0)
             panel.Children.Add(new TextBlock { Text = "La sélection des modules change, sans effet sur les extensions.", TextWrapping = TextWrapping.Wrap });
+        if (copyRuntime && d.ModulesToInstall.Count > 0)
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Les décodeurs sont d'abord copiés dans C:\\Program Files\\OmniCodec, pour que les formats restent actifs même si ce fichier est déplacé.",
+                TextWrapping = TextWrapping.Wrap,
+            });
         panel.Children.Add(new TextBlock
         {
             Text = "Windows demandera l'autorisation administrateur pour cette seule opération.",

@@ -658,6 +658,12 @@ Conséquences : une extension qui avait déjà ses listes (par exemple `.arw` av
 remplacées pendant l'installation (sauvegarde puis restauration à la désinstallation). Ordre de recherche des listes non
 documenté par Microsoft : à observer (`docs/MANUAL_TESTS.md`).
 
+## 2026-12-12 — Page Formats (cartes/liste, composant requis) et page « Icônes et aperçu »
+Contexte : retours d'usage : trop de texte, composant Ghostscript visible seulement après avoir coché EPS, options d'icônes cachées dans Paramètres, « Appliquer » sans runtime copié ne passait pas par l'assistant.
+Décision : (1) Formats : affichage Cartes/Liste mémorisé (`app-settings.json`), boutons icône « Tout sélectionner / désélectionner », sélection recommandée pré-cochée à la première ouverture seulement si aucun format n'est activé (changements en attente). (2) Pièce de puzzle rouge/verte d'après `requires_external` / `external_missing` de `status` : sur la carte dès qu'un format en dépend, et sur chaque extension concernée seulement quand les autres extensions de la carte n'en dépendent pas ; seul EPS en dépend dans `formats.toml` (l'AI PDF non ; l'AI PostScript ancien en a besoin à l'exécution mais l'extension est la même, donc non signalé). (3) Appliquer sans runtime copié : `runtime install --from <paquet>` (mode portable) puis `install`, dans le même lot élevé : une autorisation. (4) Page « Icônes et aperçu » : options d'icônes déplacées de Paramètres ; `install --icons --icons-exclude=…` mémorisé dans `install.json` (`icons.excluded`), appliqué aux mises à jour ; `status` expose `has_icon` par extension pour lister toutes celles qui ont un logo. L'icône ne s'affiche que sans miniature : dit dans la page.
+Alternatives écartées : une commande élevée par case cochée ; deviner l'AI PostScript d'après le contenu du fichier.
+Conséquences : les choix d'icônes sont aussi gardés dans `app-settings.json` quand le pack est désactivé.
+
 ## 2026-12-12 — Rotation sans perte : valeur d'orientation seulement, structure TIFF classique seulement
 Contexte : « Faire pivoter » de l'Explorateur n'est pas documentée par Microsoft ; nos formats n'ont pas d'encodeur WIC.
 Décision : `omnicodec rotate FILE --left|--right|--180|--flip-h|--flip-v` change la valeur d'orientation (étiquette 274 de
@@ -674,3 +680,9 @@ déjà munis de la boîte (possible mais le gain est faible et la base de fichie
 Conséquences : nos décodeurs RAW appliquent l'orientation lue dans le fichier (LibRaw) : le résultat est visible dans
 l'Explorateur après vidage du cache de miniatures. Les valeurs d'orientation propres au constructeur (MakerNote) ne sont pas
 modifiées : un logiciel qui ne lirait que celles-là verrait l'ancienne orientation.
+
+## 2026-12-12 — Assistant de premier lancement, version unique, actions d'État dynamiques, extensions du Store
+Contexte : le dialogue Installer/Portable par-dessus Formats ne disait pas ce qui change dans Windows et n'activait aucun format ; les versions (CMake 0.1.0, app 0.3.0) divergeaient et déclenchaient de faux messages « plus ancienne/récente ».
+Décision : page plein écran avant l'interface (Accueil, Mode, Formats, Résumé) avec une seule élévation pour tout, aucune pour Portable + Passer ; version lue depuis `project(VERSION)` du CMake par l'app, test pour `vcpkg.json` et `registration.h` ; comparaison SemVer ; page État dynamique (Installer / Mettre à jour avec les deux versions, `--app` seulement pour un exe plus récent en mode Installer) ; liste de toutes les extensions Store connues, « Obtenir dans le Store » (identifiants vérifiés sur apps.microsoft.com) et « Tout désinstaller » limité aux extensions d'image entièrement remplacées.
+Alternatives écartées : garder le dialogue (trop pauvre) ; copier la version dans trois fichiers à la main ; proposer WebP et RAW dans le Store (OmniCodec les gère) ; retirer HEVC avec le reste (nécessaire pour HEIC).
+Conséquences : `AppSettings.WelcomeDone` ; un exe plus ancien ne remplace jamais l'app installée ; sans identifiant de fiche vérifié, on ouvre une recherche Store par nom (extension d'encodage H.264).

@@ -255,7 +255,8 @@ def main() -> int:
             expect(doc["runtime"] == {"installed": False, "path": None, "version": None, "mode": None,
                                       "update_available": False, "running_from_runtime": False}, "status: no runtime")
             expect(doc.get("icons") == {"enabled": False, "extensions": [], "dir": None, "replaced": [],
-                                        "replace": {"all": False, "extensions": []}}, "status: icons")
+                                        "replace": {"all": False, "extensions": []}, "excluded": []},
+                   "status: icons")
             expect(doc.get("context_menu") == {"enabled": False, "extensions": [], "exe": None}, "status: context_menu")
             legacy = next(m for m in doc["modules"] if m["id"] == "legacy")
             for f in ("id", "name", "dll", "present", "installed", "formats"):
@@ -265,9 +266,10 @@ def main() -> int:
             for f in ("id", "name", "implemented", "available", "extensions"):
                 expect(f in tga, f"status format field {f}")
             e = tga["extensions"][0]
-            for f in ("ext", "default", "selected", "windows_decoder", "wic_choice"):
+            for f in ("ext", "default", "selected", "has_icon", "windows_decoder", "wic_choice"):
                 expect(f in e, f"status extension field {f}")
             expect(e["ext"] == ".tga" and e["selected"] is False, "status: .tga not selected")
+            expect(e["has_icon"] is True, "status: .tga has an icon in the pack")
 
         # 3. Runtime install + Apps entry.
         set_value(CLASSES + r"\.tga", "Content Type", "image/targa")  # foreign value, must come back
